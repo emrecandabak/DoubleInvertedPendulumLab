@@ -6,10 +6,12 @@ namespace DipLabSim.Physics;
 /// Hybrid swing-up / balance controller (Swing-Up Switching Design Report). Each tick it is in one
 /// <see cref="SupervisorMode"/>:
 /// <list type="number">
-/// <item>SwingUp: the swing-up law acts. When V(z) = eᵀPe &lt; α·c_sat (Lyapunov pre-gate, P from the
-/// LQR Riccati solve) and the last capture test is at least 10 ms old, the mode becomes Capture.</item>
-/// <item>Capture: the swing-up law still acts while a predictive capture test simulates the saturated
-/// LQR on a private Euler–Lagrange plant with RK4 (h = 5 ms, horizon Th). Pass → Balance, fail → SwingUp.</item>
+/// <item>SwingUp: the swing-up law acts while a fast-forward lookahead rollout predicts whether an
+/// LQR capture window is approaching within <c>LookaheadHorizon</c>.</item>
+/// <item>Capture: either a future LQR switch window is predicted within the lookahead horizon or the
+/// current state is inside the Lyapunov pre-gate V(z) = eᵀPe &lt; α·c_sat. When inside the pre-gate,
+/// a predictive capture test simulates the saturated LQR on a private Euler–Lagrange plant with RK4
+/// immediately on the current tick (zero-tick delay). Pass → Balance immediately.</item>
 /// <item>Balance: the inner LQR acts. If V &gt; β·c_sat or |θᵢ| &gt; π/2 for the dwell time, the mode
 /// returns to SwingUp.</item>
 /// </list>
@@ -36,11 +38,16 @@ public sealed class SwingUpSupervisorController : IController
                 + "to swing-up. Larger β: bigger disturbances are tolerated before giving up. β is always larger than "
                 + "α (separate ranges), so the controller cannot chatter between the modes."
         },
+        new("LookaheadHorizon", "Swing-Up Lookahead Horizon", "T_look", "s", Category, 0.40, 0.0, 1.5, 0.05)
+        {
+            Help = "How far ahead the supervisor fast-forwards the swing-up trajectory to predict the next LQR switch window. "
+                + "When a capture window is predicted soon, Capture mode arms early and increases capture-test polling rate "
+                + "so narrow switch windows are not missed. Set to 0 to disable lookahead."
+        },
         new("HorizonTh", "Capture Test Horizon", "T_h", "s", Category, 1.5, 0.25, 5.0, 0.05)
         {
-            Help = "How far ahead the capture test simulates the LQR (in 5 ms steps). Too short: states the LQR could "
-                + "catch, but slowly, fail the decay test. Longer: a more reliable decision, but more computation "
-                + "per test."
+            Help = "How far ahead the capture test simulates the LQR (in 5 ms steps). On slower plants that are already "
+                + "decaying inside c_sat at T_h, the test automatically extends up to 2·T_h to verify convergence."
         },
         new("Rho", "Required V Decay over T_h", "ρ", "", Category, 0.3, 0.01, 0.99, 0.01)
         {
@@ -62,10 +69,18 @@ public sealed class SwingUpSupervisorController : IController
 
     private static readonly IReadOnlyList<ParameterDescriptor> ReadOnlyDescriptors = Array.AsReadOnly(Descriptors);
 
-    /// <summary>Shadow-simulation RK4 step (s).</summary>
+    /// <summary>Shadow-simulation RK4 step for the LQR capture test (s).</summary>
     public const double ShadowStep = 0.005;
-    /// <summary>Minimum time between two capture tests (s).</summary>
+    /// <summary>Minimum time between two capture tests in normal pre-gate polling (s).</summary>
     public const double CaptureTestInterval = 0.01;
+    /// <summary>High-resolution capture test interval when a predicted LQR window is imminent (s).</summary>
+    public const double ImminentCaptureTestInterval = 0.002;
+    /// <summary>Time threshold below which a predicted LQR switch window triggers high-resolution capture polling (s).</summary>
+    public const double ImminentWindowThreshold = 0.05;
+    /// <summary>RK4 step used by the fast-forward swing-up lookahead rollout (s).</summary>
+    public const double LookaheadStep = 0.01;
+    /// <summary>Minimum time between swing-up lookahead rollouts (s).</summary>
+    public const double LookaheadInterval = 0.025;
     /// <summary>Rail end used to clamp the cart in the shadow simulation (m). Matches the engine rail.</summary>
     public const double ShadowRailLimit = 1.8;
     /// <summary>The predicted cart position must stay below this (m), leaving a margin to the rail end.</summary>
@@ -74,6 +89,8 @@ public sealed class SwingUpSupervisorController : IController
     public const double AngleLimit = Math.PI / 2;
     // Absolute convergence floor so that a start at exactly upright (V(0) = 0) still passes.
     private const double ConvergedFloor = 1e-6;
+    // Cap candidate LQR capture evaluations per lookahead rollout to bound worst-case CPU time.
+    private const int MaxLookaheadCaptureChecks = 6;
 
     private readonly Dictionary<string, double> _parameters = new(StringComparer.Ordinal);
     private readonly Dictionary<string, double> _plantParameters = new(DpcLinearizer.DefaultPlantParameters, StringComparer.Ordinal);
@@ -88,15 +105,23 @@ public sealed class SwingUpSupervisorController : IController
     private double[] _work36 = null!;
     private double[] _work6 = null!;
 
-    private double _alpha, _beta, _horizon, _rho, _dwell, _maxForce;
-    private int _horizonSteps;
+    private double _alpha, _beta, _lookaheadHorizon, _horizon, _rho, _dwell, _maxForce;
+    private int _lookaheadSteps;
     private double _cSat;
 
-    private SupervisorMode _mode;
+    // Cross-thread telemetry fields accessed via Volatile for thread-safe UI reads.
+    private int _modeInt;
     private double _lastV;
+    private double _predictedWindowTime = double.NaN;
+    private double _predictedMinRatio = double.NaN;
+    private double _violationProgress;
+    private volatile bool _hasPredictedWindow;
+
     private double _timeSinceTest;
+    private double _timeSinceLookahead;
     private double _violationTime;
     private int _captureTestCount;
+    private int _lookaheadRolloutCount;
 
     public SwingUpSupervisorController() : this(new EnergyShapingSwingUpController()) { }
 
@@ -114,24 +139,83 @@ public sealed class SwingUpSupervisorController : IController
 
     public string Name => "Swing-Up Supervisor (Energy PFL → LQR)";
     public string Description =>
-        "Hybrid controller for starting from hanging. SwingUp: an energy-shaping law moves the cart to pump energy "
-        + "into the links. Capture: when the state is close to upright, it simulates the LQR T_h seconds ahead (default 1.5 s). Balance: "
-        + "only if that prediction converges does the LQR take over. If the pendulum is knocked over it returns to "
-        + "swing-up. The summary shows the current mode and V/c_sat. Swing-up from hanging is not guaranteed.";
+        "Hybrid controller for starting from hanging. SwingUp: energy-shaping + link-alignment PFL pumps the links "
+        + "while fast-forward lookahead predicts the next LQR switch window. Capture: validates the switch with a nonlinear "
+        + "LQR shadow simulation (no fixed angle threshold) and hands over immediately with zero-tick delay. Balance: "
+        + "LQR holds upright with hysteretic fallback on large pushes.";
 
-    public SupervisorMode Mode => _mode;
+    public SupervisorMode Mode => (SupervisorMode)Volatile.Read(ref _modeInt);
     /// <summary>Largest level c_sat = u_max² / (K P⁻¹ Kᵀ) inside which the LQR command stays unsaturated.</summary>
-    public double SaturationLevel => _cSat;
+    public double SaturationLevel => Volatile.Read(ref _cSat);
     /// <summary>V(z) evaluated on the most recent tick.</summary>
-    public double LastLyapunovValue => _lastV;
-    public double LyapunovRatio => _cSat > 0 ? _lastV / _cSat : double.PositiveInfinity;
-    /// <summary>Number of predictive capture tests run since the last <see cref="Reset"/>.</summary>
-    public int CaptureTestCount => _captureTestCount;
+    public double LastLyapunovValue => Volatile.Read(ref _lastV);
+    public double LyapunovRatio
+    {
+        get
+        {
+            double cSat = SaturationLevel;
+            return cSat > 0 ? LastLyapunovValue / cSat : double.PositiveInfinity;
+        }
+    }
+    /// <summary>True when the fast-forward swing-up rollout predicts an upcoming LQR capture window.</summary>
+    public bool HasPredictedSwitchWindow => _hasPredictedWindow;
+    /// <summary>Predicted time (s) until the next LQR capture window opens, 0 in Balance, or NaN if none predicted.</summary>
+    public double PredictedWindowTime => Volatile.Read(ref _predictedWindowTime);
+    /// <summary>Minimum V / c_sat predicted along the swing-up lookahead rollout, or NaN if unavailable.</summary>
+    public double PredictedMinLyapunovRatio => Volatile.Read(ref _predictedMinRatio);
+    /// <summary>Fraction (0..1) of fallback dwell time currently elapsed while in Balance.</summary>
+    public double FallbackViolationProgress => Volatile.Read(ref _violationProgress);
+    /// <summary>Number of current-state predictive capture tests run since the last <see cref="Reset"/>.</summary>
+    public int CaptureTestCount => Volatile.Read(ref _captureTestCount);
+    /// <summary>Number of fast-forward swing-up lookahead rollouts run since the last <see cref="Reset"/>.</summary>
+    public int LookaheadRolloutCount => Volatile.Read(ref _lookaheadRolloutCount);
     public LqrController BalanceController => _lqr;
     public IController SwingUpController => _swingUp;
 
-    public string GainsSummary =>
-        $"Mode: {_mode} | V/c_sat = {LyapunovRatio:F2} | c_sat = {_cSat:F1} | K = [{_k[0]:F2}, {_k[1]:F1}, {_k[2]:F1}, {_k[3]:F2}, {_k[4]:F1}, {_k[5]:F1}]";
+    /// <summary>Concise live status text describing the supervisor's predictive LQR switch state.</summary>
+    public string SwitchStatusSummary
+    {
+        get
+        {
+            var mode = Mode;
+            if (mode == SupervisorMode.Balance)
+            {
+                double progress = FallbackViolationProgress;
+                return progress > 0.01
+                    ? $"Fallback Dwell ({progress * 100.0:F0}%)"
+                    : "LQR Locked (Balancing)";
+            }
+
+            if (HasPredictedSwitchWindow)
+            {
+                double tWin = PredictedWindowTime;
+                return double.IsFinite(tWin) && tWin > 0.005
+                    ? $"LQR Window in {tWin:F2} s"
+                    : "LQR Window OPEN (Ready)";
+            }
+
+            if (mode == SupervisorMode.Capture)
+                return "Pre-Gate Active (Testing LQR)";
+
+            return _lookaheadHorizon > 0
+                ? $"Scanning (+{_lookaheadHorizon:F2} s)"
+                : "Energy Pumping";
+        }
+    }
+
+    public string GainsSummary
+    {
+        get
+        {
+            var mode = Mode;
+            string windowInfo = mode == SupervisorMode.Balance
+                ? "LQR Active"
+                : HasPredictedSwitchWindow && double.IsFinite(PredictedWindowTime)
+                    ? $"Win: {PredictedWindowTime:F2}s"
+                    : "Scanning";
+            return $"Mode: {mode} ({windowInfo}) | V/c_sat = {LyapunovRatio:F2} | c_sat = {SaturationLevel:F1} | K = [{_k[0]:F2}, {_k[1]:F1}, {_k[2]:F1}, {_k[3]:F2}, {_k[4]:F1}, {_k[5]:F1}]";
+        }
+    }
 
     public IReadOnlyList<ParameterDescriptor> GetParameterDescriptors() => ReadOnlyDescriptors;
 
@@ -161,6 +245,8 @@ public sealed class SwingUpSupervisorController : IController
             _parameters[item.Key] = item.DefaultValue;
         CacheParameters();
         _lqr.ResetParametersToDefaults();
+        if (_swingUp is EnergyShapingSwingUpController energy)
+            energy.ResetParametersToDefaults();
         ForwardMaxForce();
         RecomputeLyapunovFunction();
     }
@@ -195,11 +281,17 @@ public sealed class SwingUpSupervisorController : IController
 
     public void Reset()
     {
-        _mode = SupervisorMode.SwingUp;
-        _lastV = 0;
+        SetMode(SupervisorMode.SwingUp);
+        Volatile.Write(ref _lastV, 0.0);
+        _hasPredictedWindow = false;
+        Volatile.Write(ref _predictedWindowTime, double.NaN);
+        Volatile.Write(ref _predictedMinRatio, double.NaN);
+        Volatile.Write(ref _violationProgress, 0.0);
         _timeSinceTest = double.PositiveInfinity;
+        _timeSinceLookahead = double.PositiveInfinity;
         _violationTime = 0;
-        _captureTestCount = 0;
+        Volatile.Write(ref _captureTestCount, 0);
+        Volatile.Write(ref _lookaheadRolloutCount, 0);
         _swingUp.Reset();
         _lqr.Reset();
     }
@@ -207,49 +299,90 @@ public sealed class SwingUpSupervisorController : IController
     public double ComputeControlInput(in PendulumState state, in PendulumState reference, double dt)
     {
         double v = Lyapunov(state, reference);
-        _lastV = v;
+        Volatile.Write(ref _lastV, v);
         _timeSinceTest += dt;
+        _timeSinceLookahead += dt;
 
-        switch (_mode)
+        double cSat = _cSat;
+        var mode = (SupervisorMode)_modeInt;
+
+        if (mode == SupervisorMode.Balance)
         {
-            case SupervisorMode.SwingUp:
-                // Layer 1: cheap pre-gate, rate-limited so a rejected state is not re-tested every tick.
-                if (v < _alpha * _cSat && _timeSinceTest >= CaptureTestInterval)
-                    _mode = SupervisorMode.Capture;
-                return _swingUp.ComputeControlInput(state, reference, dt);
+            // Layer 3: hysteretic fallback with dwell time.
+            bool violated = v > _beta * cSat
+                || Math.Abs(DpcLinearizer.WrapAngle(state.Theta1 - reference.Theta1)) > AngleLimit
+                || Math.Abs(DpcLinearizer.WrapAngle(state.Theta2 - reference.Theta2)) > AngleLimit;
+            _violationTime = violated ? _violationTime + dt : 0;
+            double progress = !violated ? 0.0 : (_dwell > 1e-12 ? Math.Clamp(_violationTime / _dwell, 0.0, 1.0) : 1.0);
+            Volatile.Write(ref _violationProgress, progress);
 
-            case SupervisorMode.Capture:
-                // Layer 2: predictive capture test on the private nonlinear model.
+            if (violated && _violationTime >= _dwell - 1e-12)
+            {
+                SetMode(SupervisorMode.SwingUp);
+                _violationTime = 0;
+                Volatile.Write(ref _violationProgress, 0.0);
                 _timeSinceTest = 0;
-                if (RunCaptureTest(state, reference))
-                {
-                    _mode = SupervisorMode.Balance;
-                    _violationTime = 0;
-                    _lqr.Reset();
-                    return _lqr.ComputeControlInput(state, reference, dt);
-                }
-                _mode = SupervisorMode.SwingUp;
+                _timeSinceLookahead = double.PositiveInfinity;
+                _hasPredictedWindow = false;
+                Volatile.Write(ref _predictedWindowTime, double.NaN);
+                _swingUp.Reset();
                 return _swingUp.ComputeControlInput(state, reference, dt);
-
-            case SupervisorMode.Balance:
-                // Layer 3: hysteretic fallback with dwell time.
-                bool violated = v > _beta * _cSat
-                    || Math.Abs(DpcLinearizer.WrapAngle(state.Theta1 - reference.Theta1)) > AngleLimit
-                    || Math.Abs(DpcLinearizer.WrapAngle(state.Theta2 - reference.Theta2)) > AngleLimit;
-                _violationTime = violated ? _violationTime + dt : 0;
-                if (violated && _violationTime >= _dwell - 1e-12)
-                {
-                    _mode = SupervisorMode.SwingUp;
-                    _violationTime = 0;
-                    _timeSinceTest = 0;
-                    _swingUp.Reset();
-                    return _swingUp.ComputeControlInput(state, reference, dt);
-                }
-                return _lqr.ComputeControlInput(state, reference, dt);
-
-            default:
-                return 0.0;
+            }
+            return _lqr.ComputeControlInput(state, reference, dt);
         }
+
+        // SwingUp or Capture mode:
+        // 1. Count down any previously predicted switch window between lookahead refreshes.
+        if (_hasPredictedWindow)
+        {
+            double remaining = Volatile.Read(ref _predictedWindowTime) - dt;
+            if (remaining < -0.02)
+            {
+                _hasPredictedWindow = false;
+                Volatile.Write(ref _predictedWindowTime, double.NaN);
+            }
+            else
+            {
+                Volatile.Write(ref _predictedWindowTime, Math.Max(0.0, remaining));
+            }
+        }
+
+        double shadowStep = Math.Max(ShadowStep, dt);
+        bool inPreGate = v < _alpha * cSat;
+
+        // 2. Layer 1 + Layer 2 (zero-tick delay): when inside the Lyapunov pre-gate, test LQR capture immediately.
+        //    When lookahead predicts an imminent window, tighten polling to 2 ms so narrow windows are not skipped.
+        double captureInterval = _hasPredictedWindow && Volatile.Read(ref _predictedWindowTime) <= ImminentWindowThreshold
+            ? ImminentCaptureTestInterval
+            : CaptureTestInterval;
+
+        if (inPreGate && _timeSinceTest >= captureInterval)
+        {
+            _timeSinceTest = 0;
+            Volatile.Write(ref _captureTestCount, _captureTestCount + 1);
+            if (RunCaptureTestCore(state, reference, shadowStep))
+            {
+                SetMode(SupervisorMode.Balance);
+                _violationTime = 0;
+                Volatile.Write(ref _violationProgress, 0.0);
+                _hasPredictedWindow = false;
+                Volatile.Write(ref _predictedWindowTime, 0.0);
+                Volatile.Write(ref _predictedMinRatio, double.NaN);
+                _lqr.Reset();
+                return _lqr.ComputeControlInput(state, reference, dt);
+            }
+        }
+
+        // 3. Fast-forward swing-up lookahead rollout to predict the next LQR switch window ahead of time.
+        if (_lookaheadSteps > 0 && _timeSinceLookahead >= LookaheadInterval && _swingUp is EnergyShapingSwingUpController)
+        {
+            _timeSinceLookahead = 0;
+            PredictNextCaptureWindow(state, reference, shadowStep);
+        }
+
+        // Mode reflects whether we are actively in the pre-gate or tracking an upcoming predicted LQR switch window.
+        SetMode(inPreGate || _hasPredictedWindow ? SupervisorMode.Capture : SupervisorMode.SwingUp);
+        return _swingUp.ComputeControlInput(state, reference, dt);
     }
 
     /// <summary>V(z) = eᵀPe with e = z − z_ref and angle errors wrapped to [−π, π].</summary>
@@ -275,26 +408,113 @@ public sealed class SwingUpSupervisorController : IController
 
     /// <summary>
     /// Layer 2: simulates the saturated LQR from <paramref name="state"/> for T_h on the private plant
-    /// (RK4, h = 5 ms, cart clamped at ±1.8 m). Accepts only if |θᵢ| stays below π/2, |x| below 1.4 m,
-    /// and V(z(T_h)) &lt; ρ·V(z(0)). Stops at the first violation.
+    /// (RK4, h = 5 ms). Accepts only if |θᵢ| stays below π/2, |x| below 1.4 m, and V(z(T_h)) &lt; ρ·V(z(0)).
+    /// On slower plants where V is strictly decaying inside c_sat at T_h, extends up to 2·T_h to verify convergence.
     /// </summary>
     public bool RunCaptureTest(in PendulumState state, in PendulumState reference)
     {
-        _captureTestCount++;
+        Volatile.Write(ref _captureTestCount, _captureTestCount + 1);
+        return RunCaptureTestCore(state, reference, ShadowStep);
+    }
+
+    /// <summary>
+    /// Fast-forwards the swing-up trajectory on the private nonlinear model over [0, LookaheadHorizon]
+    /// to predict when the next verified LQR capture window will open. Zero heap allocations.
+    /// </summary>
+    public bool PredictNextCaptureWindow(in PendulumState state, in PendulumState reference)
+    {
+        if (_lookaheadSteps <= 0)
+        {
+            _hasPredictedWindow = false;
+            Volatile.Write(ref _predictedWindowTime, double.NaN);
+            Volatile.Write(ref _predictedMinRatio, double.NaN);
+            return false;
+        }
+        return PredictNextCaptureWindow(state, reference, ShadowStep);
+    }
+
+    private bool PredictNextCaptureWindow(in PendulumState state, in PendulumState reference, double lqrShadowStep)
+    {
+        Volatile.Write(ref _lookaheadRolloutCount, _lookaheadRolloutCount + 1);
+
+        double cSat = _cSat;
+        double preGateLimit = _alpha * cSat;
+        double minV = double.PositiveInfinity;
+        var s = state with { Time = 0 };
+        int checksUsed = 0;
+        int lastCheckStep = -2;
+
+        for (int step = 1; step <= _lookaheadSteps; step++)
+        {
+            double u = _swingUp.ComputeControlInput(s, reference, LookaheadStep);
+            s = _shadowSolver.Step(_shadowPlant, s, u, 0.0, LookaheadStep);
+            if (!double.IsFinite(s.X) || !double.IsFinite(s.Dx)
+                || !double.IsFinite(s.DTheta1) || !double.IsFinite(s.DTheta2))
+            {
+                break;
+            }
+            if (s.X >= ShadowRailLimit) s = s with { X = ShadowRailLimit, Dx = Math.Min(0.0, s.Dx) };
+            else if (s.X <= -ShadowRailLimit) s = s with { X = -ShadowRailLimit, Dx = Math.Max(0.0, s.Dx) };
+
+            double v = Lyapunov(s, reference);
+            if (v < minV) minV = v;
+
+            // Only run the heavier LQR shadow test on candidate points inside the pre-gate & capture bounds,
+            // spaced by at least 20 ms and capped per rollout to bound CPU time.
+            if (v < preGateLimit && WithinCaptureBounds(s, reference)
+                && checksUsed < MaxLookaheadCaptureChecks && step - lastCheckStep >= 2)
+            {
+                checksUsed++;
+                lastCheckStep = step;
+                if (RunCaptureTestCore(s, reference, lqrShadowStep))
+                {
+                    _hasPredictedWindow = true;
+                    Volatile.Write(ref _predictedWindowTime, step * LookaheadStep);
+                    Volatile.Write(ref _predictedMinRatio, cSat > 0 ? minV / cSat : double.PositiveInfinity);
+                    return true;
+                }
+            }
+        }
+
+        _hasPredictedWindow = false;
+        Volatile.Write(ref _predictedWindowTime, double.NaN);
+        Volatile.Write(ref _predictedMinRatio, cSat > 0 && double.IsFinite(minV) ? minV / cSat : double.NaN);
+        return false;
+    }
+
+    private bool RunCaptureTestCore(in PendulumState state, in PendulumState reference, double step)
+    {
         double v0 = Lyapunov(state, reference);
         var s = state with { Time = 0 };
         if (!WithinCaptureBounds(s, reference)) return false;
 
-        for (int i = 0; i < _horizonSteps; i++)
+        int baseSteps = Math.Max(1, (int)Math.Round(_horizon / step));
+        for (int i = 0; i < baseSteps; i++)
         {
-            double u = _lqr.ComputeControlInput(s, reference, ShadowStep);
-            s = _shadowSolver.Step(_shadowPlant, s, u, 0.0, ShadowStep);
-            if (s.X >= ShadowRailLimit) s = s with { X = ShadowRailLimit, Dx = Math.Min(0.0, s.Dx) };
-            else if (s.X <= -ShadowRailLimit) s = s with { X = -ShadowRailLimit, Dx = Math.Max(0.0, s.Dx) };
+            double u = _lqr.ComputeControlInput(s, reference, step);
+            s = _shadowSolver.Step(_shadowPlant, s, u, 0.0, step);
             if (!WithinCaptureBounds(s, reference)) return false;
         }
 
-        return Lyapunov(s, reference) < _rho * v0 + ConvergedFloor;
+        double target = _rho * v0 + ConvergedFloor;
+        double vEnd = Lyapunov(s, reference);
+        if (vEnd < target) return true;
+
+        // Plant-adaptive extension: on heavier/longer plants where LQR is already inside the unsaturated
+        // linear ellipsoid (vEnd < c_sat) and strictly decaying (vEnd < v0), allow up to 2·T_h to reach ρ·V(0).
+        if (vEnd < v0 && vEnd < _cSat)
+        {
+            for (int i = 0; i < baseSteps; i++)
+            {
+                double u = _lqr.ComputeControlInput(s, reference, step);
+                s = _shadowSolver.Step(_shadowPlant, s, u, 0.0, step);
+                if (!WithinCaptureBounds(s, reference)) return false;
+                if ((i & 7) == 7 && Lyapunov(s, reference) < target) return true;
+            }
+            return Lyapunov(s, reference) < target;
+        }
+
+        return false;
     }
 
     private static bool WithinCaptureBounds(in PendulumState s, in PendulumState reference) =>
@@ -303,6 +523,8 @@ public sealed class SwingUpSupervisorController : IController
         && Math.Abs(s.X) < CartMarginLimit
         && Math.Abs(DpcLinearizer.WrapAngle(s.Theta1 - reference.Theta1)) < AngleLimit
         && Math.Abs(DpcLinearizer.WrapAngle(s.Theta2 - reference.Theta2)) < AngleLimit;
+
+    private void SetMode(SupervisorMode mode) => Volatile.Write(ref _modeInt, (int)mode);
 
     public void Dispose()
     {
@@ -314,11 +536,12 @@ public sealed class SwingUpSupervisorController : IController
     {
         _alpha = _parameters["Alpha"];
         _beta = _parameters["Beta"];
+        _lookaheadHorizon = _parameters["LookaheadHorizon"];
         _horizon = _parameters["HorizonTh"];
         _rho = _parameters["Rho"];
         _dwell = _parameters["DwellTime"];
         _maxForce = _parameters["MaxForce"];
-        _horizonSteps = Math.Max(1, (int)Math.Round(_horizon / ShadowStep));
+        _lookaheadSteps = _lookaheadHorizon > 0 ? Math.Max(1, (int)Math.Round(_lookaheadHorizon / LookaheadStep)) : 0;
     }
 
     private void ForwardMaxForce()
@@ -371,6 +594,7 @@ public sealed class SwingUpSupervisorController : IController
         SmallLinearSystem.Solve(_work36, _work6, 6);
         double kPinvK = 0;
         for (int i = 0; i < 6; i++) kPinvK += _k[i] * _work6[i];
-        _cSat = kPinvK > 0 && double.IsFinite(kPinvK) ? _maxForce * _maxForce / kPinvK : 0.0;
+        double cSat = kPinvK > 0 && double.IsFinite(kPinvK) ? _maxForce * _maxForce / kPinvK : 0.0;
+        Volatile.Write(ref _cSat, cSat);
     }
 }

@@ -48,6 +48,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private double _pushDuration = 0.1;
     [ObservableProperty] private DisturbanceTarget _selectedDisturbanceTarget = DisturbanceTarget.UpperLinkTip;
     [ObservableProperty] private string _statusMessage = "Ready";
+    [ObservableProperty] private string _supervisorModeLabel = "SWING-UP";
+    [ObservableProperty] private string _supervisorSwitchStatus = "Scanning (+0.40 s)";
+    [ObservableProperty] private double _supervisorLyapunovRatio;
+    [ObservableProperty] private double _supervisorPreGateAlpha = 5.0;
+    [ObservableProperty] private bool _supervisorHasPredictedWindow;
+    [ObservableProperty] private double _supervisorPredictedWindowTime = double.NaN;
 
     public ObservableCollection<DoublePendulumPlant> AvailablePlants { get; } = new();
     public ObservableCollection<IOdeSolver> AvailableSolvers { get; } = new()
@@ -61,6 +67,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public ObservableCollection<ParameterItemViewModel> ControllerParameterItems { get; } = new();
     public ICollectionView ControllerParameterItemsView { get; }
     public bool HasControllerParameters => ControllerParameterItems.Count > 0;
+    public bool IsSwingUpSupervisorActive => SelectedController is SwingUpSupervisorController;
     public string ControllerGainsSummary => SelectedController switch
     {
         LqrController lqr => lqr.GainsSummary,
@@ -129,6 +136,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         _simulation.Pause();
         RebuildControllerParameterItems();
+        OnPropertyChanged(nameof(IsSwingUpSupervisorActive));
         Configure();
     }
     partial void OnSelectedSpeedChanged(double value) => _simulation.SpeedMultiplier = value;
@@ -164,6 +172,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _simulation.Configure(CurrentPlant, SelectedSolver, SelectedController, SelectedStep);
         foreach (var item in ControllerParameterItems) item.RefreshFromPlant();
         OnPropertyChanged(nameof(ControllerGainsSummary));
+        UpdateSupervisorTelemetry();
         ManualCartForce = 0;
         StatusMessage = $"{SelectedController.Name} | {CurrentPlant.Name} | {SelectedSolver.Name}";
     }
@@ -194,7 +203,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void OnControllerParameterItemChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(ParameterItemViewModel.Value))
+        {
             OnPropertyChanged(nameof(ControllerGainsSummary));
+            UpdateSupervisorTelemetry();
+        }
     }
     private static string BuildOverview(string intro, IEnumerable<IConfigurableComponent> components)
     {
@@ -229,8 +241,35 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         ControlForceU = frame.ControlForceU; DisturbanceForce = frame.DisturbanceForce;
         ActiveDisturbanceTarget = frame.DisturbanceTarget;
         OnPropertyChanged(nameof(CurrentState));
-        // Supervisor mode and V/c_sat change while running.
-        if (SelectedController is SwingUpSupervisorController) OnPropertyChanged(nameof(ControllerGainsSummary));
+        // Supervisor mode, predictive window and V/c_sat change while running.
+        if (SelectedController is SwingUpSupervisorController)
+        {
+            OnPropertyChanged(nameof(ControllerGainsSummary));
+            UpdateSupervisorTelemetry();
+        }
+    }
+    private void UpdateSupervisorTelemetry()
+    {
+        if (SelectedController is not SwingUpSupervisorController supervisor)
+        {
+            SupervisorModeLabel = string.Empty;
+            SupervisorSwitchStatus = string.Empty;
+            SupervisorLyapunovRatio = 0;
+            SupervisorHasPredictedWindow = false;
+            SupervisorPredictedWindowTime = double.NaN;
+            return;
+        }
+        SupervisorModeLabel = supervisor.Mode switch
+        {
+            SupervisorMode.Balance => "BALANCE",
+            SupervisorMode.Capture => "CAPTURE",
+            _ => "SWING-UP"
+        };
+        SupervisorSwitchStatus = supervisor.SwitchStatusSummary;
+        SupervisorLyapunovRatio = supervisor.LyapunovRatio;
+        SupervisorPreGateAlpha = supervisor.GetParameter("Alpha");
+        SupervisorHasPredictedWindow = supervisor.HasPredictedSwitchWindow;
+        SupervisorPredictedWindowTime = supervisor.PredictedWindowTime;
     }
     private void OnEngineStateChanged()
     {
@@ -246,6 +285,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         _simulation.Reset(new(0, ManualX, ManualTheta1, ManualTheta2, 0, 0, 0));
         ManualCartForce = 0;
+        UpdateSupervisorTelemetry();
         StatusMessage = "Reset to initial state (zero velocities); Play to simulate";
     }
     [RelayCommand] private void StopCartForce() => ManualCartForce = 0;

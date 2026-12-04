@@ -3,31 +3,38 @@ using DipLabSim.Core;
 namespace DipLabSim.Physics;
 
 /// <summary>
-/// Baseline swing-up law: energy shaping through collocated partial feedback linearization (PFL).
-/// A desired cart acceleration pumps the pendulum energy E_p toward E_up = g(d2 + d3) and a weak
-/// PD term keeps the cart centred; the acceleration is then mapped to cart force u through the
-/// mass matrix of the Euler–Lagrange model. This law alone does not guarantee entry into the
-/// LQR basin (see the switching report, Section 4); it is the swing-up stage of
-/// <see cref="SwingUpSupervisorController"/>.
+/// Energy-shaping and link-alignment swing-up law through collocated partial feedback linearization (PFL).
+/// A desired cart acceleration pumps pendulum energy E_p toward E_up = g(d2 + d3), aligns the two links
+/// in phase with relative-velocity coupling, smoothly kicks away from exact hanging rest, and keeps the
+/// cart centred with soft nonlinear rail repulsion. The acceleration is mapped to cart force u through
+/// the mass matrix of the Euler–Lagrange model. Stateless and zero-allocation per tick.
 /// </summary>
 public sealed class EnergyShapingSwingUpController : IController
 {
     private static readonly ParameterDescriptor[] Descriptors =
     [
-        new("KEnergy", "Energy Pumping Gain", "k_E", "1/(J·s)", "Swing-Up Law", 0.3, 0.0, 5.0, 0.01)
+        new("KEnergy", "Energy Pumping Gain", "k_E", "1/(J·s)", "Swing-Up Law", 0.9, 0.0, 5.0, 0.01)
         {
             Help = "How hard the cart is moved to add (or remove) pendulum energy. Larger: the energy reaches the "
                 + "upright level sooner, with larger cart motions."
         },
-        new("KCartX", "Cart Centring Stiffness", "k_x", "1/s²", "Swing-Up Law", 2.0, 0.0, 50.0, 0.1)
+        new("KAlign", "Link Phase Alignment Gain", "k_align", "m/s²", "Swing-Up Law", 1.5, 0.0, 10.0, 0.1)
         {
-            Help = "Pulls the cart back toward x = 0 during swing-up, to keep it away from the rail ends."
+            Help = "Encourages both links to swing in phase toward upright instead of folding out of phase."
         },
-        new("KCartV", "Cart Centring Damping", "k_v", "1/s", "Swing-Up Law", 3.0, 0.0, 50.0, 0.1)
+        new("KRelVel", "Relative Velocity Coupling", "k_rel", "m/s", "Swing-Up Law", 0.4, -2.0, 2.0, 0.05)
+        {
+            Help = "Couples relative link angular velocity into the cart swing-up acceleration to synchronize the links."
+        },
+        new("KCartX", "Cart Centring Stiffness", "k_x", "1/s²", "Swing-Up Law", 6.0, 0.0, 50.0, 0.1)
+        {
+            Help = "Pulls the cart back toward x = 0 during swing-up (with soft nonlinear rail repulsion) to keep it away from the rail ends."
+        },
+        new("KCartV", "Cart Centring Damping", "k_v", "1/s", "Swing-Up Law", 5.0, 0.0, 50.0, 0.1)
         {
             Help = "Damps the cart velocity during swing-up."
         },
-        new("MaxAccel", "Cart Acceleration Limit", "a_max", "m/s²", "Swing-Up Law", 15.0, 0.5, 50.0, 0.5)
+        new("MaxAccel", "Cart Acceleration Limit", "a_max", "m/s²", "Swing-Up Law", 20.0, 0.5, 50.0, 0.5)
         {
             Help = "Upper limit on the cart acceleration the swing-up law asks for."
         },
@@ -39,16 +46,17 @@ public sealed class EnergyShapingSwingUpController : IController
 
     private static readonly IReadOnlyList<ParameterDescriptor> ReadOnlyDescriptors = Array.AsReadOnly(Descriptors);
 
-    // Below this |w| the pumping direction is undefined (e.g. hanging at rest); a fixed
-    // direction is used so the law still injects energy instead of sitting still.
-    private const double MinPumpingRate = 0.05;
+    // Smooth startup kick applied only near hanging rest so the law leaves θ₁ = θ₂ = π without a discontinuity at w = 0.
+    private const double StartupSpeedThreshold = 0.3;
+    private const double StartupKickAccel = 3.0;
+    private const double RailSoftScale = 1.5;
 
     private readonly Dictionary<string, double> _parameters = new(StringComparer.Ordinal);
-    private double _kEnergy, _kCartX, _kCartV, _maxAccel, _maxForce;
+    private double _kEnergy, _kAlign, _kRelVel, _kCartX, _kCartV, _maxAccel, _maxForce;
     private double _d1, _d2, _d3, _d4, _d5, _d6, _g, _b, _c1, _c2;
 
     public string Name => "Energy-Shaping Swing-Up (PFL)";
-    public string Description => "Collocated PFL: cart acceleration pumps pendulum energy toward the upright level.";
+    public string Description => "Collocated PFL: energy shaping with link-phase alignment and soft rail centering.";
 
     public EnergyShapingSwingUpController()
     {
@@ -125,12 +133,24 @@ public sealed class EnergyShapingSwingUpController : IController
         // dE_p/dt = -xdd * w (undamped), so xdd = kE (E_p - E_up) w drives E_p to E_up.
         double energyError = PendulumEnergy(state) - UprightEnergy;
         double w = _d2 * c1 * state.DTheta1 + _d3 * c2 * state.DTheta2;
-        if (Math.Abs(w) < MinPumpingRate) w = Math.CopySign(MinPumpingRate, w);
 
-        double accel = _kEnergy * energyError * w
-            - _kCartX * (state.X - reference.X)
+        // Smooth startup kick only when hanging nearly at rest (avoids discontinuous jump at w = 0).
+        double speed = Math.Abs(state.DTheta1) + Math.Abs(state.DTheta2);
+        double kick = (c1 < -0.7 && c2 < -0.7 && speed < StartupSpeedThreshold)
+            ? -StartupKickAccel * (1.0 - speed / StartupSpeedThreshold)
+            : 0.0;
+
+        // Link phase alignment + relative angular velocity coupling keep both links swinging together.
+        double aAlign = _kAlign * sinDelta * c1
+            + _kRelVel * (state.DTheta1 - state.DTheta2) * cosDelta * c1;
+
+        // Soft nonlinear cart centering prevents hitting the ±1.8 m rail ends.
+        double xErr = state.X - reference.X;
+        double xNorm = xErr / RailSoftScale;
+        double aCart = -_kCartX * xErr * (1.0 + 2.0 * xNorm * xNorm)
             - _kCartV * (state.Dx - reference.Dx);
-        accel = Math.Clamp(accel, -_maxAccel, _maxAccel);
+
+        double accel = Math.Clamp(_kEnergy * energyError * w + aAlign + aCart + kick, -_maxAccel, _maxAccel);
 
         // Collocated PFL: with xdd fixed, solve the 2x2 link block for the link accelerations,
         // then read u from the cart row of M(q) qdd = rhs + H u.
@@ -160,6 +180,8 @@ public sealed class EnergyShapingSwingUpController : IController
     private void CacheParameters()
     {
         _kEnergy = _parameters["KEnergy"];
+        _kAlign = _parameters["KAlign"];
+        _kRelVel = _parameters["KRelVel"];
         _kCartX = _parameters["KCartX"];
         _kCartV = _parameters["KCartV"];
         _maxAccel = _parameters["MaxAccel"];

@@ -149,6 +149,88 @@ public class SwingUpSupervisorTests
         // Repeated shadow simulations ran inside the measured window: the rejected ones stop early
         // at the cart limit, and the accepted slow-state test runs the full horizon.
         Assert.True(supervisor.CaptureTestCount >= 30, $"Only {supervisor.CaptureTestCount} capture tests ran.");
+        Assert.True(supervisor.LookaheadRolloutCount >= 10, $"Only {supervisor.LookaheadRolloutCount} lookahead rollouts ran.");
+    }
+
+    [Fact]
+    public void EntersBalanceOnFirstTickWithoutOneTickSwingUpDelay()
+    {
+        var supervisor = new SwingUpSupervisorController();
+        var state = SlowCatchableState;
+
+        supervisor.ComputeControlInput(in state, in Reference, 0.001);
+        Assert.Equal(SupervisorMode.Balance, supervisor.Mode);
+        Assert.Equal(1, supervisor.CaptureTestCount);
+    }
+
+    [Fact]
+    public void SwingsUpFromHangingPredictsUpcomingLqrWindowAndStabilizesWithoutRailHit()
+    {
+        var plant = new NonlinearEulerLagrangePlant();
+        var supervisor = new SwingUpSupervisorController();
+        using var loop = new SimulationLoop(plant, new Rk4Solver(), supervisor);
+        loop.SetState(new PendulumState(0, 0, Math.PI, Math.PI, 0, 0, 0));
+
+        bool sawPredictedWindowBeforeBalance = false;
+        double maxPredictedLeadTime = 0;
+        double balanceEnteredAt = -1;
+        double maxAbsX = 0;
+
+        for (int i = 0; i < 15000; i++)
+        {
+            loop.StepOnce();
+            var s = loop.PausedState;
+            maxAbsX = Math.Max(maxAbsX, Math.Abs(s.X));
+
+            if (balanceEnteredAt < 0 && supervisor.Mode == SupervisorMode.Capture && supervisor.HasPredictedSwitchWindow)
+            {
+                sawPredictedWindowBeforeBalance = true;
+                maxPredictedLeadTime = Math.Max(maxPredictedLeadTime, supervisor.PredictedWindowTime);
+            }
+
+            if (balanceEnteredAt < 0 && supervisor.Mode == SupervisorMode.Balance)
+            {
+                balanceEnteredAt = s.Time;
+            }
+        }
+
+        Assert.True(sawPredictedWindowBeforeBalance, "Lookahead rollout never predicted an upcoming LQR window before Balance.");
+        Assert.True(maxPredictedLeadTime > 0.02, $"Expected predictive lead time > 20 ms, got {maxPredictedLeadTime:F3} s.");
+        Assert.InRange(balanceEnteredAt, 0.5, 12.0);
+        Assert.Equal(SupervisorMode.Balance, supervisor.Mode);
+        Assert.True(maxAbsX < SimulationLoop.CartBoundary - 1e-3, $"Cart touched rail during swing-up (max |x| = {maxAbsX:F3} m).");
+
+        var final = loop.PausedState;
+        Assert.InRange(Math.Abs(final.X), 0, 0.05);
+        Assert.InRange(Math.Abs(DpcAngle(final.Theta1)), 0, 0.02);
+        Assert.InRange(Math.Abs(DpcAngle(final.Theta2)), 0, 0.02);
+    }
+
+    [Fact]
+    public void AdaptiveCaptureExtensionAcceptsSlowModifiedPlantNearUpright()
+    {
+        var plant = new NonlinearEulerLagrangePlant();
+        plant.SetParameter("M", 4.0);
+        plant.SetParameter("L1", 1.1);
+        plant.SetParameter("l1", 0.55);
+        plant.SetParameter("L2", 1.1);
+        plant.SetParameter("l2", 0.55);
+
+        var supervisor = new SwingUpSupervisorController();
+        using var loop = new SimulationLoop(plant, new Rk4Solver(), supervisor);
+        loop.SetState(new PendulumState(0, 0, 0.01, 0.01, 0, 0, 0));
+
+        loop.StepOnce();
+        Assert.Equal(SupervisorMode.Balance, supervisor.Mode);
+
+        for (int i = 0; i < 8000; i++)
+        {
+            loop.StepOnce();
+            Assert.Equal(SupervisorMode.Balance, supervisor.Mode);
+        }
+        var final = loop.PausedState;
+        Assert.InRange(Math.Abs(DpcAngle(final.Theta1)), 0, 0.01);
+        Assert.InRange(Math.Abs(DpcAngle(final.Theta2)), 0, 0.01);
     }
 
     // 1,000 ticks: 300 swing-up (hanging), 400 repeated rejected capture tests, 300 balance.

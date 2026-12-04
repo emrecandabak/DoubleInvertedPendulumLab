@@ -482,6 +482,13 @@
                                                 DisturbanceForce="{Binding DisturbanceForce}"
                                                 DisturbanceTarget="{Binding ActiveDisturbanceTarget}"
                                                 ControllerName="{Binding SelectedController.Name}"
+                                                IsSwingUpSupervisorActive="{Binding IsSwingUpSupervisorActive}"
+                                                SupervisorModeLabel="{Binding SupervisorModeLabel}"
+                                                SupervisorSwitchStatus="{Binding SupervisorSwitchStatus}"
+                                                SupervisorLyapunovRatio="{Binding SupervisorLyapunovRatio}"
+                                                SupervisorPreGateAlpha="{Binding SupervisorPreGateAlpha}"
+                                                SupervisorHasPredictedWindow="{Binding SupervisorHasPredictedWindow}"
+                                                SupervisorPredictedWindowTime="{Binding SupervisorPredictedWindowTime}"
                                                 L1="{Binding L1}"
                                                 L2="{Binding L2}" />
                 </Border>
