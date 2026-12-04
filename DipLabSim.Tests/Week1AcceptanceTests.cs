@@ -115,9 +115,10 @@ public class UiAcceptanceTests
     public void IntegratedLqrAndCascadePidControllersAreSelectableAndConfigurable() => Sta(() =>
     {
         using var vm = new MainViewModel();
-        Assert.Equal(3, vm.AvailableControllers.Count);
+        Assert.Equal(4, vm.AvailableControllers.Count);
         Assert.Contains(vm.AvailableControllers, c => c is LqrController);
         Assert.Contains(vm.AvailableControllers, c => c is CascadePidController);
+        Assert.Contains(vm.AvailableControllers, c => c is SwingUpSupervisorController);
         Assert.Contains(vm.AvailableControllers, c => c is OpenLoopController);
 
         Assert.IsType<LqrController>(vm.SelectedController);
@@ -141,7 +142,29 @@ public class UiAcceptanceTests
         double updatedKp1 = vm.ControllerParameterItems.First(p => p.Key == "Kp1").Value;
         Assert.NotEqual(defaultKp1, updatedKp1);
 
+        vm.SelectedController = vm.AvailableControllers.First(c => c is SwingUpSupervisorController);
+        string[] supervisorKeys = ["Alpha", "Beta", "HorizonTh", "Rho", "DwellTime", "MaxForce"];
+        Assert.Equal(supervisorKeys, vm.ControllerParameterItems.Select(p => p.Key).ToArray());
+        Assert.Contains("V/c_sat", vm.ControllerGainsSummary);
+
         vm.SelectedController = vm.AvailableControllers.First(c => c is OpenLoopController);
         Assert.False(vm.HasControllerParameters);
+    });
+    [Fact]
+    public void EverySettingShowsHelpText() => Sta(() =>
+    {
+        using var vm = new MainViewModel();
+        Assert.All(vm.ParameterItems, p => Assert.True(p.HasHelp, p.Key));
+        Assert.All(vm.ParameterItems, p => Assert.Contains("Range:", p.HelpToolTip));
+        // COM distance is limited by the current link length, not the descriptor's 1.5 m maximum.
+        Assert.Contains("0.001 – 0.5 m", vm.ParameterItems.First(p => p.Key == "l1").HelpToolTip);
+        foreach (var controller in vm.AvailableControllers)
+        {
+            Assert.Contains(controller.Name, vm.ControllerOverview);
+            vm.SelectedController = controller;
+            Assert.All(vm.ControllerParameterItems, p => Assert.True(p.HasHelp, $"{controller.Name}: {p.Key}"));
+        }
+        foreach (var plant in vm.AvailablePlants)
+            Assert.Contains(plant.Name, vm.PlantOverview);
     });
 }

@@ -13,6 +13,8 @@ public class ControllerTests
         yield return [new LqrController(), new NewtonEulerPlant()];
         yield return [new CascadePidController(), new NonlinearEulerLagrangePlant()];
         yield return [new CascadePidController(), new NewtonEulerPlant()];
+        yield return [new SwingUpSupervisorController(), new NonlinearEulerLagrangePlant()];
+        yield return [new SwingUpSupervisorController(), new NewtonEulerPlant()];
     }
 
     [Theory]
@@ -88,6 +90,23 @@ public class ControllerTests
         Assert.InRange(Math.Abs(finalState.X), 0, 0.03);
         Assert.InRange(Math.Abs(finalState.Theta1), 0, 0.01);
         Assert.InRange(Math.Abs(finalState.Theta2), 0, 0.01);
+    }
+
+    [Fact]
+    public void EveryBuiltInParameterAndControllerIsExplained()
+    {
+        IConfigurableComponent[] components =
+        [
+            new NonlinearEulerLagrangePlant(), new NewtonEulerPlant(),
+            new OpenLoopController(), new LqrController(), new CascadePidController(),
+            new SwingUpSupervisorController(), new EnergyShapingSwingUpController()
+        ];
+        foreach (var component in components)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(component.Description), component.Name);
+            foreach (var descriptor in component.GetParameterDescriptors())
+                Assert.False(string.IsNullOrWhiteSpace(descriptor.Help), $"{component.Name}: {descriptor.Key} has no help text");
+        }
     }
 
     [Fact]
