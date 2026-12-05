@@ -31,13 +31,9 @@ public static class HelpTexts
         + "explicit solvers, possibly unstable. The controller is also evaluated every step, so dt is its sample "
         + "time as well.";
 
-    public const string Speed =
-        "Playback speed relative to real time. It changes only how fast the motion is shown; the physics uses "
-        + "the same fixed step dt, so the results are identical.";
-
     public const string PlayReset =
         "Play / Pause starts and stops the simulation. Plant, controller, solver, dt and initial state can only be "
-        + "changed while paused; speed and the Forces tab also work while running. "
+        + "changed while paused; the Forces tab also works while running. "
         + "Reset returns to the positions in the Initial State tab with all velocities zero.";
 
     public const string ResetPlantParameters =
@@ -114,4 +110,20 @@ public static class HelpTexts
 
     public const string PushDuration =
         "How long the link push lasts. A longer push with the same force gives a larger impulse.";
+
+    public const string ScopeYZoomIn =
+        "Zoom in Y-axis (narrow vertical range). Switches this plot to manual Y scale; scroll here or use Shift+Wheel on the plot.";
+
+    public const string ScopeYZoomOut =
+        "Zoom out Y-axis (widen vertical range). Switches this plot to manual Y scale; scroll here or use Shift+Wheel on the plot.";
+
+    public const string ScopeYAuto =
+        "Auto-scale Y-axis. Click to leave manual Y zoom and restore automatic vertical scaling.";
+
+    public const string ExportChartsPng =
+        "Export all three telemetry charts (cart position, pendulum angles, and cart/disturbance forces) as a single PNG image with their current Y-axis zoom.";
+
+    public const string BalanceIndicator =
+        "Green LED lights up when the double pendulum remains continuously balanced upright for 0.5 s while running: "
+        + "|wrap(θ₁)| ≤ 0.035 rad (~2°), |wrap(θ₂)| ≤ 0.035 rad (~2°), |θ̇₁|, |θ̇₂| ≤ 0.15 rad/s, and |ẋ| ≤ 0.15 m/s.";
 }

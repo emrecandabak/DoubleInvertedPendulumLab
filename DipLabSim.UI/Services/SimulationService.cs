@@ -16,7 +16,6 @@ public sealed class SimulationService : IDisposable
     public IController? Controller => _engine.Controller;
     public bool IsRunning => _engine.IsRunning;
     public string? Fault => _engine.Fault;
-    public double SpeedMultiplier { get => _engine.SpeedMultiplier; set => _engine.SpeedMultiplier = value; }
     public double ManualForce { get => _engine.ManualForce; set => _engine.ManualForce = value; }
 
     public SimulationService(IPlant plant, IOdeSolver solver, IController? controller = null)

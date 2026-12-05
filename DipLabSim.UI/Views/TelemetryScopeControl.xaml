@@ -4,8 +4,57 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:sp="clr-namespace:ScottPlot.WPF;assembly=ScottPlot.WPF"
+             xmlns:help="clr-namespace:DipLabSim.UI.Help"
              mc:Ignorable="d" 
              d:DesignHeight="400" d:DesignWidth="800">
+    <UserControl.Resources>
+        <Style x:Key="ScopeZoomButton" TargetType="Button">
+            <Setter Property="Background" Value="#22273D" />
+            <Setter Property="Foreground" Value="#F1F5F9" />
+            <Setter Property="BorderBrush" Value="#2A2F45" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4" SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#2F3654" />
+                                <Setter TargetName="border" Property="BorderBrush" Value="#00D2FF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#1A1E30" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ScopeAutoButton" TargetType="Button" BasedOn="{StaticResource ScopeZoomButton}">
+            <Setter Property="FontSize" Value="9" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <Style x:Key="ScopeAutoButtonActive" TargetType="Button" BasedOn="{StaticResource ScopeAutoButton}">
+            <Setter Property="Background" Value="#0A3C55" />
+            <Setter Property="BorderBrush" Value="#00D2FF" />
+            <Setter Property="Foreground" Value="#00D2FF" />
+        </Style>
+    </UserControl.Resources>
+
     <Grid Background="#12131C">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
@@ -16,22 +65,61 @@
         </Grid.RowDefinitions>
 
         <!-- Scope 1: Cart Position x(t) -->
-        <Border Grid.Row="0" Margin="2,1,2,1">
-            <sp:WpfPlot x:Name="CartPlot" />
-        </Border>
+        <Grid Grid.Row="0" Margin="2,1,2,1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="38" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Background="Transparent" PreviewMouseWheel="OnCartZoomStripMouseWheel">
+                <Button Content="+" Style="{StaticResource ScopeZoomButton}" Click="OnCartZoomInClick"
+                        ToolTip="{x:Static help:HelpTexts.ScopeYZoomIn}" />
+                <Button Content="−" Style="{StaticResource ScopeZoomButton}" Click="OnCartZoomOutClick"
+                        ToolTip="{x:Static help:HelpTexts.ScopeYZoomOut}" />
+                <Button x:Name="CartAutoYButton" Content="Auto" Style="{StaticResource ScopeAutoButtonActive}" Click="OnCartAutoYClick"
+                        ToolTip="{x:Static help:HelpTexts.ScopeYAuto}" />
+            </StackPanel>
+            <sp:WpfPlot Grid.Column="1" x:Name="CartPlot" PreviewMouseWheel="OnCartPlotPreviewMouseWheel" />
+        </Grid>
 
         <Border Grid.Row="1" Background="#232738" />
 
         <!-- Scope 2: Angles theta1(t) & theta2(t) -->
-        <Border Grid.Row="2" Margin="2,1,2,1">
-            <sp:WpfPlot x:Name="AnglesPlot" />
-        </Border>
+        <Grid Grid.Row="2" Margin="2,1,2,1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="38" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Background="Transparent" PreviewMouseWheel="OnAnglesZoomStripMouseWheel">
+                <Button Content="+" Style="{StaticResource ScopeZoomButton}" Click="OnAnglesZoomInClick"
+                        ToolTip="{x:Static help:HelpTexts.ScopeYZoomIn}" />
+                <Button Content="−" Style="{StaticResource ScopeZoomButton}" Click="OnAnglesZoomOutClick"
+                        ToolTip="{x:Static help:HelpTexts.ScopeYZoomOut}" />
+                <Button x:Name="AnglesAutoYButton" Content="Auto" Style="{StaticResource ScopeAutoButtonActive}" Click="OnAnglesAutoYClick"
+                        ToolTip="{x:Static help:HelpTexts.ScopeYAuto}" />
+            </StackPanel>
+            <sp:WpfPlot Grid.Column="1" x:Name="AnglesPlot" PreviewMouseWheel="OnAnglesPlotPreviewMouseWheel" />
+        </Grid>
 
         <Border Grid.Row="3" Background="#232738" />
 
         <!-- Scope 3: Control Input u(t) -->
-        <Border Grid.Row="4" Margin="2,1,2,1">
-            <sp:WpfPlot x:Name="ControlPlot" />
-        </Border>
+        <Grid Grid.Row="4" Margin="2,1,2,1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="38" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Background="Transparent" PreviewMouseWheel="OnControlZoomStripMouseWheel">
+                <Button Content="+" Style="{StaticResource ScopeZoomButton}" Click="OnControlZoomInClick"
+                        ToolTip="{x:Static help:HelpTexts.ScopeYZoomIn}" />
+                <Button Content="−" Style="{StaticResource ScopeZoomButton}" Click="OnControlZoomOutClick"
+                        ToolTip="{x:Static help:HelpTexts.ScopeYZoomOut}" />
+                <Button x:Name="ControlAutoYButton" Content="Auto" Style="{StaticResource ScopeAutoButtonActive}" Click="OnControlAutoYClick"
+                        ToolTip="{x:Static help:HelpTexts.ScopeYAuto}" />
+            </StackPanel>
+            <sp:WpfPlot Grid.Column="1" x:Name="ControlPlot" PreviewMouseWheel="OnControlPlotPreviewMouseWheel" />
+        </Grid>
     </Grid>
 </UserControl>

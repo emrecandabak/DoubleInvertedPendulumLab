@@ -58,18 +58,11 @@
                     </StackPanel>
                 </StackPanel>
 
-                <!-- Right Controls: Speed Selector -->
+                <!-- Right Controls: Export Charts -->
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                    <TextBlock Text="Speed:" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="12" />
-                    <ComboBox ItemsSource="{Binding AvailableSpeeds}" SelectedItem="{Binding SelectedSpeed}"
-                              Style="{StaticResource LabComboBox}" Width="70" VerticalAlignment="Center">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding StringFormat='{}{0}x'}" />
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                    <Label Style="{StaticResource HelpBadge}" ToolTip="{x:Static help:HelpTexts.Speed}" />
+                    <Button Content="Export PNG" Click="OnExportChartsClick" Style="{StaticResource LabButton}"
+                            ToolTip="{x:Static help:HelpTexts.ExportChartsPng}" />
+                    <Label Style="{StaticResource HelpBadge}" ToolTip="{x:Static help:HelpTexts.ExportChartsPng}" />
                 </StackPanel>
 
                 <!-- Center Section: Plant Selector, Controller Selector, Solver & Transport Buttons -->
@@ -476,14 +469,71 @@
 
                 <!-- TOP: SKIASHARP 2D VISUALIZER -->
                 <Border Grid.Row="0" Background="#0D0D14" ClipToBounds="True">
-                    <views:PendulumCanvasControl x:Name="PendulumCanvas"
-                                                State="{Binding CurrentState}"
-                                                ControlForceU="{Binding ControlForceU}"
-                                                DisturbanceForce="{Binding DisturbanceForce}"
-                                                DisturbanceTarget="{Binding ActiveDisturbanceTarget}"
-                                                ControllerName="{Binding SelectedController.Name}"
-                                                L1="{Binding L1}"
-                                                L2="{Binding L2}" />
+                    <Grid>
+                        <views:PendulumCanvasControl x:Name="PendulumCanvas"
+                                                    State="{Binding CurrentState}"
+                                                    ControlForceU="{Binding ControlForceU}"
+                                                    DisturbanceForce="{Binding DisturbanceForce}"
+                                                    DisturbanceTarget="{Binding ActiveDisturbanceTarget}"
+                                                    ControllerName="{Binding SelectedController.Name}"
+                                                    L1="{Binding L1}"
+                                                    L2="{Binding L2}" />
+
+                        <!-- Equilibrium / Balance Status LED Indicator (Below Track Center) -->
+                        <Border HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                                Margin="0,0,0,18" CornerRadius="16" Padding="14,6"
+                                ToolTip="{x:Static help:HelpTexts.BalanceIndicator}">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="#CC161926" />
+                                    <Setter Property="BorderBrush" Value="{StaticResource BorderDarkBrush}" />
+                                    <Setter Property="BorderThickness" Value="1" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsBalanced}" Value="True">
+                                            <Setter Property="Background" Value="#CC0A3C2A" />
+                                            <Setter Property="BorderBrush" Value="{StaticResource AccentGreenBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Width="12" Height="12" Margin="0,0,8,0" VerticalAlignment="Center">
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <Setter Property="Fill" Value="#475569" />
+                                            <Setter Property="Stroke" Value="#64748B" />
+                                            <Setter Property="StrokeThickness" Value="1" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsBalanced}" Value="True">
+                                                    <Setter Property="Fill" Value="#22C55E" />
+                                                    <Setter Property="Stroke" Value="#86EFAC" />
+                                                    <Setter Property="Effect">
+                                                        <Setter.Value>
+                                                            <DropShadowEffect Color="#22C55E" BlurRadius="12" ShadowDepth="0" Opacity="0.95" />
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>
+                                <TextBlock FontSize="12" FontWeight="Bold" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="NOT BALANCED" />
+                                            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsBalanced}" Value="True">
+                                                    <Setter Property="Text" Value="BALANCED" />
+                                                    <Setter Property="Foreground" Value="#22C55E" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
                 </Border>
 
                 <!-- WORKSPACE HORIZONTAL SPLITTER -->

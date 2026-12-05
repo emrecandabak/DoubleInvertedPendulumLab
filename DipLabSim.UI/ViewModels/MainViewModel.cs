@@ -13,8 +13,15 @@ namespace DipLabSim.UI.ViewModels;
 
 public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
+    public const double BalanceAngleToleranceRad = 0.035;
+    public const double BalanceAngularVelocityToleranceRadPerSec = 0.15;
+    public const double BalanceCartVelocityToleranceMetersPerSec = 0.15;
+    public const double BalanceHoldDurationSeconds = 0.5;
+
     private readonly SimulationService _simulation;
     private bool _synchronizing;
+    private double _balanceHoldStartTime = double.NaN;
+    private double _lastBalanceCheckTime = -1;
     private readonly DoublePendulumPlant _model1 = new NonlinearEulerLagrangePlant();
     private readonly DoublePendulumPlant _model2 = new NewtonEulerPlant();
     private readonly LqrController _lqrController = new();
@@ -26,8 +33,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private IOdeSolver _selectedSolver;
     [ObservableProperty] private IController _selectedController;
     [ObservableProperty] private double _selectedStep = 0.001;
-    [ObservableProperty] private double _selectedSpeed = 1;
     [ObservableProperty] private bool _isRunning;
+    [ObservableProperty] private bool _isBalanced;
     [ObservableProperty] private double _simulatedTime;
     [ObservableProperty] private double _currentX;
     [ObservableProperty] private double _currentTheta1;
@@ -54,7 +61,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         { new ForwardEulerSolver(), new HeunSolver(), new Rk4Solver(), new BackwardEulerSolver() };
     public ObservableCollection<IController> AvailableControllers { get; } = new();
     public double[] AvailableSteps { get; } = [0.0001, 0.0005, 0.001, 0.002, 0.005, 0.01];
-    public double[] AvailableSpeeds { get; } = [0.25, 0.5, 1, 2];
     public DisturbanceTarget[] DisturbanceTargets { get; } = Enum.GetValues<DisturbanceTarget>();
     public ObservableCollection<ParameterItemViewModel> ParameterItems { get; } = new();
     public ICollectionView ParameterItemsView { get; }
@@ -131,7 +137,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RebuildControllerParameterItems();
         Configure();
     }
-    partial void OnSelectedSpeedChanged(double value) => _simulation.SpeedMultiplier = value;
     partial void OnCartForceChanged(double value)
     {
         if (!double.IsFinite(value)) { CartForce = 5; return; }
@@ -228,13 +233,67 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         CurrentDx = frame.State.Dx; CurrentDTheta1 = frame.State.DTheta1; CurrentDTheta2 = frame.State.DTheta2;
         ControlForceU = frame.ControlForceU; DisturbanceForce = frame.DisturbanceForce;
         ActiveDisturbanceTarget = frame.DisturbanceTarget;
+        var state = frame.State;
+        UpdateBalanceState(in state, IsRunning);
         OnPropertyChanged(nameof(CurrentState));
         // Supervisor mode and V/c_sat change while running.
         if (SelectedController is SwingUpSupervisorController) OnPropertyChanged(nameof(ControllerGainsSummary));
     }
+
+    public void UpdateBalanceState(in PendulumState state, bool isRunning)
+    {
+        if (!isRunning)
+        {
+            ResetBalanceTracker();
+            return;
+        }
+
+        if (!double.IsFinite(state.Time) || state.Time < _lastBalanceCheckTime)
+        {
+            _balanceHoldStartTime = double.NaN;
+            IsBalanced = false;
+        }
+        _lastBalanceCheckTime = state.Time;
+
+        bool withinTolerance =
+            double.IsFinite(state.Time) &&
+            double.IsFinite(state.Theta1) &&
+            double.IsFinite(state.Theta2) &&
+            double.IsFinite(state.DTheta1) &&
+            double.IsFinite(state.DTheta2) &&
+            double.IsFinite(state.Dx) &&
+            Math.Abs(WrapAngle(state.Theta1)) <= BalanceAngleToleranceRad &&
+            Math.Abs(WrapAngle(state.Theta2)) <= BalanceAngleToleranceRad &&
+            Math.Abs(state.DTheta1) <= BalanceAngularVelocityToleranceRadPerSec &&
+            Math.Abs(state.DTheta2) <= BalanceAngularVelocityToleranceRadPerSec &&
+            Math.Abs(state.Dx) <= BalanceCartVelocityToleranceMetersPerSec;
+
+        if (!withinTolerance)
+        {
+            _balanceHoldStartTime = double.NaN;
+            IsBalanced = false;
+            return;
+        }
+
+        if (double.IsNaN(_balanceHoldStartTime))
+            _balanceHoldStartTime = state.Time;
+
+        IsBalanced = (state.Time - _balanceHoldStartTime) >= BalanceHoldDurationSeconds;
+    }
+
+    private void ResetBalanceTracker()
+    {
+        _balanceHoldStartTime = double.NaN;
+        _lastBalanceCheckTime = -1;
+        IsBalanced = false;
+    }
+
+    private static double WrapAngle(double radians) => Math.IEEERemainder(radians, 2.0 * Math.PI);
+
     private void OnEngineStateChanged()
     {
         IsRunning = _simulation.IsRunning;
+        if (!IsRunning) ResetBalanceTracker();
         StatusMessage = _simulation.Fault ?? (IsRunning ? $"Running — {SelectedController.Name}" : "Paused — edit initial state, model, controller or solver");
     }
     [RelayCommand] private void TogglePlayPause()
@@ -244,6 +303,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
     [RelayCommand] private void ResetSimulation()
     {
+        ResetBalanceTracker();
         _simulation.Reset(new(0, ManualX, ManualTheta1, ManualTheta2, 0, 0, 0));
         ManualCartForce = 0;
         StatusMessage = "Reset to initial state (zero velocities); Play to simulate";
