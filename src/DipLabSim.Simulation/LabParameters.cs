@@ -1,0 +1,190 @@
+namespace DipLabSim.Simulation;
+
+public enum PlantModelKind
+{
+    EulerLagrange = 0,
+    NewtonEuler = 1
+}
+
+public enum SolverKind
+{
+    ForwardEuler = 0,
+    Heun = 1,
+    Rk4 = 2,
+    BackwardEuler = 3
+}
+
+public enum ControllerKind
+{
+    Lqr = 0,
+    CascadePid = 1,
+    SwingUpSupervisor = 2,
+    OpenLoop = 3
+}
+
+/// <summary>
+/// Everything one run needs, in SI units. The page receives it as defaults, edits it and
+/// sends it back with Start. Carries the validation rules the server checks before a run.
+/// </summary>
+public sealed class LabParameters
+{
+    private static readonly DoublePendulumPlant ReferencePlant = new NonlinearEulerLagrangePlant();
+    private static readonly LqrController ReferenceLqr = new();
+    private static readonly CascadePidController ReferencePid = new();
+    private static readonly SwingUpSupervisorController ReferenceSupervisor = new();
+
+    /// <summary>Fixed integration step (s).</summary>
+    public double StepSize { get; set; } = 0.001;
+
+    /// <summary>Time at which the run stops (s). Default 120 s, up to 600 s.</summary>
+    public double FinalTime { get; set; } = 120.0;
+
+    /// <summary>Time between two frames sent to the page (s).</summary>
+    public double OutputInterval { get; set; } = 0.01;
+
+    /// <summary>Cart position reference at the start of the run, in m.</summary>
+    public double Reference { get; set; } = 0.0;
+
+    /// <summary>Selected plant formulation.</summary>
+    public PlantModelKind PlantModel { get; set; } = PlantModelKind.EulerLagrange;
+
+    /// <summary>Selected fixed-step ODE solver.</summary>
+    public SolverKind Solver { get; set; } = SolverKind.Rk4;
+
+    /// <summary>Selected feedback controller.</summary>
+    public ControllerKind Controller { get; set; } = ControllerKind.Lqr;
+
+    /// <summary>Initial horizontal cart position x(0) in m (within [-1.8, 1.8]).</summary>
+    public double InitialX { get; set; } = 0.0;
+
+    /// <summary>Initial lower-link angle theta1(0) from upright in rad.</summary>
+    public double InitialTheta1 { get; set; } = 0.05;
+
+    /// <summary>Initial upper-link angle theta2(0) from upright in rad.</summary>
+    public double InitialTheta2 { get; set; } = -0.03;
+
+    /// <summary>Physical parameters of the cart and two links, in SI units.</summary>
+    public Dictionary<string, double> PlantParameters { get; set; } = CreateDefaultDictionary(ReferencePlant);
+
+    /// <summary>Tuning parameters for the LQR controller.</summary>
+    public Dictionary<string, double> LqrParameters { get; set; } = CreateDefaultDictionary(ReferenceLqr);
+
+    /// <summary>Tuning parameters for the Cascade PID controller.</summary>
+    public Dictionary<string, double> CascadePidParameters { get; set; } = CreateDefaultDictionary(ReferencePid);
+
+    /// <summary>Tuning parameters for the Swing-Up Supervisor controller.</summary>
+    public Dictionary<string, double> SwingUpParameters { get; set; } = CreateDefaultDictionary(ReferenceSupervisor);
+
+    /// <summary>
+    /// The rules the server checks before a run starts. The page may check them too, for the
+    /// user's convenience, but the server never relies on it. An empty list means "start".
+    /// </summary>
+    public List<string> Problems()
+    {
+        var problems = new List<string>();
+
+        if (!double.IsFinite(StepSize) || !double.IsFinite(FinalTime) || !(StepSize > 0 && StepSize < FinalTime))
+            problems.Add("The step must be positive and smaller than the final time.");
+        else if (StepSize < 1e-4 || StepSize > 0.01)
+            problems.Add("The step size dt must be between 0.0001 s and 0.01 s.");
+
+        if (!double.IsFinite(FinalTime) || FinalTime <= 0)
+            problems.Add("The final time must be a positive finite number.");
+        else if (FinalTime > 600.0)
+            problems.Add("A run may last at most 600 s.");
+
+        if (!double.IsFinite(OutputInterval) || OutputInterval <= 0 || OutputInterval > 1.0)
+            problems.Add("The output interval must be between dt and 1.0 s.");
+        else if (double.IsFinite(StepSize) && StepSize > 0 && !IsWholeMultiple(OutputInterval, StepSize))
+            problems.Add("The output interval must be a whole number of steps.");
+
+        if (!Enum.IsDefined(PlantModel))
+            problems.Add("Unknown plant model selection.");
+        if (!Enum.IsDefined(Solver))
+            problems.Add("Unknown ODE solver selection.");
+        if (!Enum.IsDefined(Controller))
+            problems.Add("Unknown controller selection.");
+
+        if (!double.IsFinite(Reference) || Math.Abs(Reference) > 1.8)
+            problems.Add("The cart reference must be finite and within [-1.8, 1.8] m.");
+
+        if (!double.IsFinite(InitialX) || Math.Abs(InitialX) > 1.8)
+            problems.Add("Initial cart position x must be within [-1.8, 1.8] m.");
+        if (!double.IsFinite(InitialTheta1) || Math.Abs(InitialTheta1) > 10.0 * Math.PI)
+            problems.Add("Initial lower-link angle theta1 must be finite and within [-10π, 10π] rad.");
+        if (!double.IsFinite(InitialTheta2) || Math.Abs(InitialTheta2) > 10.0 * Math.PI)
+            problems.Add("Initial upper-link angle theta2 must be finite and within [-10π, 10π] rad.");
+
+        ValidateComponentParameters(PlantParameters, ReferencePlant.GetParameterDescriptors(), "Plant", problems);
+        if (PlantParameters is not null)
+        {
+            if (PlantParameters.TryGetValue("L1", out double l1) && PlantParameters.TryGetValue("l1", out double r1)
+                && double.IsFinite(l1) && double.IsFinite(r1) && r1 > l1 + 1e-12)
+            {
+                problems.Add("Lower link COM distance l1 cannot exceed link length L1.");
+            }
+            if (PlantParameters.TryGetValue("L2", out double l2) && PlantParameters.TryGetValue("l2", out double r2)
+                && double.IsFinite(l2) && double.IsFinite(r2) && r2 > l2 + 1e-12)
+            {
+                problems.Add("Upper link COM distance l2 cannot exceed link length L2.");
+            }
+        }
+
+        ValidateComponentParameters(LqrParameters, ReferenceLqr.GetParameterDescriptors(), "LQR", problems);
+        ValidateComponentParameters(CascadePidParameters, ReferencePid.GetParameterDescriptors(), "Cascade PID", problems);
+        ValidateComponentParameters(SwingUpParameters, ReferenceSupervisor.GetParameterDescriptors(), "Swing-Up Supervisor", problems);
+
+        return problems;
+    }
+
+    private static void ValidateComponentParameters(
+        Dictionary<string, double>? values,
+        IReadOnlyList<ParameterDescriptor> descriptors,
+        string groupLabel,
+        List<string> problems)
+    {
+        if (values is null)
+        {
+            problems.Add($"{groupLabel} parameter dictionary is missing.");
+            return;
+        }
+
+        foreach (var d in descriptors)
+        {
+            if (!values.TryGetValue(d.Key, out double val) || !double.IsFinite(val))
+            {
+                problems.Add($"{groupLabel} parameter '{d.Key}' ({d.DisplayName}) must be a finite number.");
+            }
+            else if (val < d.MinValue - 1e-12 || val > d.MaxValue + 1e-12)
+            {
+                problems.Add($"{groupLabel} parameter '{d.Key}' ({d.DisplayName}) must be in [{d.MinValue}, {d.MaxValue}] {d.Unit}".TrimEnd() + ".");
+            }
+        }
+
+        foreach (string key in values.Keys)
+        {
+            bool known = false;
+            for (int i = 0; i < descriptors.Count; i++)
+            {
+                if (descriptors[i].Key == key) { known = true; break; }
+            }
+            if (!known)
+                problems.Add($"Unknown {groupLabel} parameter '{key}'.");
+        }
+    }
+
+    private static Dictionary<string, double> CreateDefaultDictionary(IConfigurableComponent component)
+    {
+        var list = component.GetParameterDescriptors();
+        var dict = new Dictionary<string, double>(list.Count, StringComparer.Ordinal);
+        foreach (var d in list)
+            dict[d.Key] = component.GetParameter(d.Key);
+        return dict;
+    }
+
+    private static bool IsWholeMultiple(double value, double step)
+    {
+        double ratio = value / step;
+        return ratio >= 1.0 - 1e-9 && Math.Abs(ratio - Math.Round(ratio)) < 1e-6;
+    }
+}

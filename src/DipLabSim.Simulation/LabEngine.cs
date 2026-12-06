@@ -1,0 +1,384 @@
+using System.Collections.Concurrent;
+
+namespace DipLabSim.Simulation;
+
+/// <summary>
+/// Deterministic step-by-step DIPC simulation state (identical numerical step order to the
+/// WPF SimulationLoop, with no threads, clocks or timers). Named SimulationRun rather than
+/// Simulation to avoid namespace/type collision CS0118 in DipLabSim.Api (Guide Section 5.1).
+/// </summary>
+internal sealed class SimulationRun
+{
+    public const double CartBoundary = 1.8;
+
+    private readonly DoublePendulumPlant _plant;
+    private readonly IOdeSolver _solver;
+    private readonly IController _controller;
+    private readonly bool _isOpenLoop;
+    private readonly double _dt;
+    private readonly long _totalSteps;
+
+    private long _completedSteps;
+    private PendulumState _state;
+    private PendulumState _reference;
+    private double _manualForce;
+    private double _cartPulseForce;
+    private double _cartPulseUntil;
+    private double _disturbanceForce;
+    private double _disturbanceUntil;
+    private DisturbanceTarget _disturbanceTarget = DisturbanceTarget.UpperLinkTip;
+
+    private double _lastAppliedControlU;
+    private double _lastControllerForce;
+    private double _lastActiveManualForce;
+    private double _lastActiveDisturbance;
+
+    public SimulationRun(
+        DoublePendulumPlant plant,
+        IOdeSolver solver,
+        IController controller,
+        bool isOpenLoop,
+        double stepSize,
+        long totalSteps,
+        PendulumState initialState,
+        double initialReference)
+    {
+        _plant = plant;
+        _solver = solver;
+        _controller = controller;
+        _isOpenLoop = isOpenLoop;
+        _dt = stepSize;
+        _totalSteps = totalSteps;
+        _state = initialState with { X = Math.Clamp(initialState.X, -CartBoundary, CartBoundary) };
+        _reference = new PendulumState(0, Math.Clamp(initialReference, -CartBoundary, CartBoundary), 0, 0, 0, 0, 0);
+    }
+
+    public double StepSize => _dt;
+    public bool Finished => _completedSteps >= _totalSteps;
+
+    public void SetReference(double value)
+    {
+        if (!double.IsFinite(value)) return;
+        _reference = _reference with { X = Math.Clamp(value, -CartBoundary, CartBoundary) };
+    }
+
+    public void SetManualCartForce(double force)
+    {
+        if (!double.IsFinite(force)) return;
+        _manualForce = Math.Clamp(force, -30.0, 30.0);
+    }
+
+    public void PulseCart(double force, double duration)
+    {
+        if (!double.IsFinite(force) || !double.IsFinite(duration) || duration <= 0) return;
+        _cartPulseForce = Math.Clamp(force, -30.0, 30.0);
+        _cartPulseUntil = _state.Time + Math.Ceiling(Math.Clamp(duration, 0.001, 5.0) / _dt) * _dt;
+    }
+
+    public void PushLink(DisturbanceTarget target, double force, double duration)
+    {
+        if (!Enum.IsDefined(target) || !double.IsFinite(force) || !double.IsFinite(duration) || duration <= 0) return;
+        _disturbanceTarget = target;
+        _disturbanceForce = Math.Clamp(force, -30.0, 30.0);
+        _disturbanceUntil = _state.Time + Math.Ceiling(Math.Clamp(duration, 0.001, 5.0) / _dt) * _dt;
+    }
+
+    public void StepOnce()
+    {
+        double force = _state.Time < _disturbanceUntil - _dt * 1e-6 ? _disturbanceForce : 0.0;
+        _plant.DisturbanceTarget = _disturbanceTarget;
+        double cartPulse = _state.Time < _cartPulseUntil - _dt * 1e-6 ? _cartPulseForce : 0.0;
+        double controllerForce = _controller.ComputeControlInput(in _state, in _reference, _dt);
+        double activeManual = _manualForce + cartPulse;
+        double u = Math.Clamp(controllerForce + activeManual, -100.0, 100.0);
+
+        var next = _solver.Step(_plant, _state, u, force, _dt);
+        if (!IsFinite(next) || Math.Abs(next.X) > 100.0 || Math.Abs(next.Dx) > 1000.0
+            || Math.Abs(next.DTheta1) > 10000.0 || Math.Abs(next.DTheta2) > 10000.0)
+        {
+            throw new ArithmeticException("Simulation exceeded numerical/display limits. Reduce step or force, then reset.");
+        }
+
+        if (next.X >= CartBoundary)
+            next = next with { X = CartBoundary, Dx = next.Dx > 0 ? 0.0 : next.Dx };
+        else if (next.X <= -CartBoundary)
+            next = next with { X = -CartBoundary, Dx = next.Dx < 0 ? 0.0 : next.Dx };
+
+        _state = next;
+        _lastAppliedControlU = u;
+        _lastControllerForce = controllerForce;
+        _lastActiveManualForce = activeManual;
+        _lastActiveDisturbance = force;
+        _completedSteps++;
+    }
+
+    public Frame Snapshot() => CreateFrame(
+        in _state,
+        _isOpenLoop ? null : _reference.X,
+        _lastAppliedControlU,
+        _lastControllerForce,
+        _lastActiveManualForce,
+        _lastActiveDisturbance,
+        _disturbanceTarget,
+        _plant,
+        _controller);
+
+    internal static Frame CreateFrame(
+        in PendulumState s,
+        double? referenceX,
+        double controlU,
+        double controllerForce,
+        double manualCartForce,
+        double disturbanceForce,
+        DisturbanceTarget disturbanceTarget,
+        DoublePendulumPlant plant,
+        IController controller)
+    {
+        double l1 = plant.GetParameter("L1");
+        double l2 = plant.GetParameter("L2");
+        double j1x = s.X + l1 * Math.Sin(s.Theta1);
+        double j1y = l1 * Math.Cos(s.Theta1);
+        double tip2x = j1x + l2 * Math.Sin(s.Theta2);
+        double tip2y = j1y + l2 * Math.Cos(s.Theta2);
+
+        SupervisorMode? supMode = null;
+        string? supStatus = null;
+        double? lyapRatio = null;
+        double? preGateAlpha = null;
+        bool hasPredWin = false;
+        double? predWinTime = null;
+
+        if (controller is SwingUpSupervisorController sup)
+        {
+            supMode = sup.Mode;
+            supStatus = sup.SwitchStatusSummary;
+            double ratio = sup.LyapunovRatio;
+            lyapRatio = double.IsFinite(ratio) ? ratio : null;
+            preGateAlpha = sup.GetParameter("Alpha");
+            hasPredWin = sup.HasPredictedSwitchWindow;
+            double tWin = sup.PredictedWindowTime;
+            predWinTime = hasPredWin && double.IsFinite(tWin) ? tWin : null;
+        }
+
+        string gainsSummary = controller switch
+        {
+            LqrController lqr => lqr.GainsSummary,
+            CascadePidController pid => pid.GainsSummary,
+            SwingUpSupervisorController supervisor => supervisor.GainsSummary,
+            _ => "Open-loop mode (u = 0 N)"
+        };
+
+        return new Frame(
+            Time: s.Time,
+            X: s.X,
+            Theta1: s.Theta1,
+            Theta2: s.Theta2,
+            Dx: s.Dx,
+            DTheta1: s.DTheta1,
+            DTheta2: s.DTheta2,
+            Reference: referenceX,
+            Control: controlU,
+            ControllerForce: controllerForce,
+            ManualCartForce: manualCartForce,
+            DisturbanceForce: disturbanceForce,
+            DisturbanceTarget: disturbanceTarget,
+            L1: l1,
+            L2: l2,
+            Joint1X: j1x,
+            Joint1Y: j1y,
+            Tip2X: tip2x,
+            Tip2Y: tip2y,
+            SupervisorMode: supMode,
+            SupervisorStatus: supStatus,
+            LyapunovRatio: lyapRatio,
+            PreGateAlpha: preGateAlpha,
+            HasPredictedWindow: hasPredWin,
+            PredictedWindowTime: predWinTime,
+            GainsSummary: gainsSummary);
+    }
+
+    private static bool IsFinite(in PendulumState s) =>
+        double.IsFinite(s.Time) && double.IsFinite(s.X)
+        && double.IsFinite(s.Theta1) && double.IsFinite(s.Theta2)
+        && double.IsFinite(s.Dx) && double.IsFinite(s.DTheta1) && double.IsFinite(s.DTheta2);
+}
+
+/// <summary>
+/// One run. Run hands out one frame per output interval, as fast as it is asked, and knows
+/// nothing about clocks, threads, sockets or pages. Live inputs wait in a lock-free queue
+/// and are applied between two frames on the caller's own thread.
+/// </summary>
+public sealed class LabEngine
+{
+    private readonly LabParameters _parameters;
+    private readonly SimulationRun _simulation;
+    private readonly ConcurrentQueue<Action> _commands = new();
+
+    public LabEngine(LabParameters parameters)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        var problems = parameters.Problems();
+        if (problems.Count > 0)
+            throw new ArgumentException(string.Join(" ", problems), nameof(parameters));
+
+        _parameters = parameters;
+        _simulation = BuildRun(parameters);
+    }
+
+    /// <summary>Live cart position reference input (m). Takes effect before the next frame.</summary>
+    public void SetReference(double value) => _commands.Enqueue(() => ApplyReference(value));
+
+    /// <summary>Live continuous manual cart force (N). Takes effect before the next frame.</summary>
+    public void SetManualCartForce(double force) => _commands.Enqueue(() => ApplyManualCartForce(force));
+
+    /// <summary>Live momentary cart force pulse (N, s). Takes effect before the next frame.</summary>
+    public void PulseCart(double force, double duration) => _commands.Enqueue(() => ApplyPulseCart(force, duration));
+
+    /// <summary>Live horizontal force pulse at LowerLinkTip or UpperLinkTip (N, s). Takes effect before the next frame.</summary>
+    public void PushLink(DisturbanceTarget target, double force, double duration) =>
+        _commands.Enqueue(() => ApplyPushLink(target, force, duration));
+
+    /// <summary>
+    /// The whole run, one frame at a time. Nothing is computed until a frame is asked for.
+    /// </summary>
+    public IEnumerable<Frame> Run(CancellationToken cancel = default)
+    {
+        int stepsPerFrame = (int)Math.Round(_parameters.OutputInterval / _simulation.StepSize);
+
+        yield return Snapshot();
+        while (!_simulation.Finished && !cancel.IsCancellationRequested)
+        {
+            while (_commands.TryDequeue(out var command)) command();
+
+            for (int k = 0; k < stepsPerFrame && !_simulation.Finished; k++)
+                _simulation.StepOnce();
+
+            yield return Snapshot();
+        }
+    }
+
+    // ---- rig-specific construction, live inputs, and frame snapshot ----
+
+    internal static (DoublePendulumPlant plant, IOdeSolver solver, IController controller, bool isOpenLoop) BuildComponents(
+        LabParameters parameters)
+    {
+        DoublePendulumPlant plant = parameters.PlantModel switch
+        {
+            PlantModelKind.NewtonEuler => new NewtonEulerPlant(),
+            _ => new NonlinearEulerLagrangePlant()
+        };
+
+        // Apply L1/L2 before l1/l2 so COM clamping never rejects valid pairs.
+        foreach (var d in plant.GetParameterDescriptors())
+        {
+            if (d.Key != "l1" && d.Key != "l2" && parameters.PlantParameters.TryGetValue(d.Key, out double v))
+                plant.SetParameter(d.Key, v);
+        }
+        if (parameters.PlantParameters.TryGetValue("l1", out double r1))
+            plant.SetParameter("l1", Math.Min(r1, plant.GetParameter("L1")));
+        if (parameters.PlantParameters.TryGetValue("l2", out double r2))
+            plant.SetParameter("l2", Math.Min(r2, plant.GetParameter("L2")));
+
+        IOdeSolver solver = parameters.Solver switch
+        {
+            SolverKind.ForwardEuler => new ForwardEulerSolver(),
+            SolverKind.Heun => new HeunSolver(),
+            SolverKind.BackwardEuler => new BackwardEulerSolver(),
+            _ => new Rk4Solver()
+        };
+
+        var plantDict = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var d in plant.GetParameterDescriptors())
+            plantDict[d.Key] = plant.GetParameter(d.Key);
+
+        IController controller;
+        bool isOpenLoop = false;
+        switch (parameters.Controller)
+        {
+            case ControllerKind.CascadePid:
+            {
+                var pid = new CascadePidController();
+                pid.Initialize(plantDict);
+                foreach (var d in pid.GetParameterDescriptors())
+                {
+                    if (parameters.CascadePidParameters.TryGetValue(d.Key, out double v))
+                        pid.SetParameter(d.Key, Math.Clamp(v, d.MinValue, d.MaxValue));
+                }
+                pid.Reset();
+                controller = pid;
+                break;
+            }
+            case ControllerKind.SwingUpSupervisor:
+            {
+                var sup = new SwingUpSupervisorController();
+                sup.Initialize(plantDict);
+                foreach (var d in sup.GetParameterDescriptors())
+                {
+                    if (parameters.SwingUpParameters.TryGetValue(d.Key, out double v))
+                        sup.SetParameter(d.Key, Math.Clamp(v, d.MinValue, d.MaxValue));
+                }
+                sup.Reset();
+                controller = sup;
+                break;
+            }
+            case ControllerKind.OpenLoop:
+            {
+                var open = new OpenLoopController();
+                open.Initialize(plantDict);
+                open.Reset();
+                controller = open;
+                isOpenLoop = true;
+                break;
+            }
+            default:
+            {
+                var lqr = new LqrController();
+                foreach (var d in lqr.GetParameterDescriptors())
+                {
+                    if (parameters.LqrParameters.TryGetValue(d.Key, out double v))
+                        lqr.SetParameter(d.Key, Math.Clamp(v, d.MinValue, d.MaxValue));
+                }
+                lqr.Initialize(plantDict);
+                lqr.Reset();
+                controller = lqr;
+                break;
+            }
+        }
+
+        return (plant, solver, controller, isOpenLoop);
+    }
+
+    private static SimulationRun BuildRun(LabParameters parameters)
+    {
+        var (plant, solver, controller, isOpenLoop) = BuildComponents(parameters);
+        int stepsPerFrame = (int)Math.Round(parameters.OutputInterval / parameters.StepSize);
+        long totalFrames = (long)Math.Round(parameters.FinalTime / parameters.OutputInterval);
+        long totalSteps = totalFrames * stepsPerFrame;
+        var initialState = new PendulumState(
+            0.0,
+            parameters.InitialX,
+            parameters.InitialTheta1,
+            parameters.InitialTheta2,
+            0.0,
+            0.0,
+            0.0);
+
+        return new SimulationRun(
+            plant,
+            solver,
+            controller,
+            isOpenLoop,
+            parameters.StepSize,
+            totalSteps,
+            initialState,
+            parameters.Reference);
+    }
+
+    private void ApplyReference(double value) => _simulation.SetReference(value);
+    private void ApplyManualCartForce(double force) => _simulation.SetManualCartForce(force);
+    private void ApplyPulseCart(double force, double duration) => _simulation.PulseCart(force, duration);
+    private void ApplyPushLink(DisturbanceTarget target, double force, double duration) =>
+        _simulation.PushLink(target, force, duration);
+
+    private Frame Snapshot() => _simulation.Snapshot();
+}

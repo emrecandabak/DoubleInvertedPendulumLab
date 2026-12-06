@@ -1,104 +1,133 @@
-# DipLabSim — Double Inverted Pendulum Lab
+# DipLabSim — Double Inverted Pendulum Virtual Laboratory (Web & Desktop)
 
-C# / .NET 10 / WPF masaüstü simülatörü. İki bağımsız doğrusal olmayan model,
-dört solver ve manuel açık çevrim kuvvet girişi içerir.
+Modular Double Inverted Pendulum on a Cart (DIPC) laboratory built on **.NET 10** (`DipLabSim.Simulation` + `DipLabSim.Api`) and **React 19 + TypeScript + Vite + Tailwind CSS 4 + Plotly.js + SignalR** (`DipLabSim.Web`), alongside the original desktop **WPF** simulator (`DipLabSim.UI`).
 
-## Windows'ta çalıştırma (VS Code yeterli)
+---
 
-1. [.NET 10 SDK, Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0) kurun (Runtime değil SDK).
-2. VS Code'u yeniden açın. Terminalde `dotnet --list-sdks` ile `10.0.xxx` göründüğünü doğrulayın.
-3. Bu dalı indirin/clone edin; terminali repo kökünde açın.
-4. Çalıştırın:
+## Build and Start (Web Laboratory — 4 Commands)
+
+Requires **.NET 10 SDK** and **64-bit Node.js (v20.19+ / v22+ / v24+)**. From a fresh clone at the repository root:
+
+```powershell
+dotnet build DipLabSim.slnx
+cd src/DipLabSim.Web && npm install
+```
+
+Then start the API server (`http://localhost:5063`) in Terminal 1 and the Vite page (`http://localhost:5173`) in Terminal 2:
+
+```powershell
+dotnet run --project src/DipLabSim.Api
+```
+
+```powershell
+npm --prefix src/DipLabSim.Web run dev
+```
+
+Open **`http://localhost:5173`** in your browser.
+
+> **Note on Node.js architecture (Windows):** Tailwind CSS 4 uses native `win32-x64` binaries (`lightningcss` / `@tailwindcss/oxide`). Make sure `node -p "process.arch"` prints `x64` (for example, Visual Studio 2026's bundled x64 Node at `C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Microsoft\VisualStudio\NodeJs` or official 64-bit Node LTS).
+
+---
+
+## Repository Structure (`WEB.S.1`–`WEB.S.9`)
+
+```text
+DoubleInvertedPendulumLab/
+  DipLabSim.slnx                        # Web solution: DipLabSim.Simulation + DipLabSim.Api
+  README.md
+  src/
+    DipLabSim.Simulation/               # Pure net10.0 library (zero project/package references)
+    DipLabSim.Api/                      # ASP.NET Core Web API + SignalR hub (port 5063)
+    DipLabSim.Web/                      # React 19 + TypeScript + Vite + Tailwind CSS 4 (port 5173)
+      vite.config.ts
+      src/
+        types/lab.ts                    # camelCase SI mirror of C# records
+        api/labApi.ts                   # HTTP calls under /api/simulation/
+        hooks/useSimulation.ts          # SignalR connection + bounded useRef frame buffer + rAF loop
+        components/params/              # 4-tab sidebar (Plant, Controller, Initial State, Forces) + '?' help
+        components/animation/           # SVG rig + Telemetry HUD + Swing-Up Switch HUD
+        components/charts/              # 3-panel synchronized Plotly scope
+        App.tsx
+  tests/
+    DipLabSim.WebVerification.Tests/    # Automated parity, HTTP, failure-path & 30 s SignalR pace tests
+  DipLabSim.Core/                       # Original desktop core contracts
+  DipLabSim.Physics/                    # Original desktop physics & controllers
+  DipLabSim.Engine/                     # Original desktop background channel loop
+  DipLabSim.UI/                         # Original desktop WPF UI (dotnet run --project DipLabSim.UI)
+```
+
+---
+
+## Web API & SignalR Contract
+
+### HTTP Endpoints (`/api/simulation/...`)
+
+| Method | Path | Input | Result |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/simulation/defaults` | — | Default `LabParameters` (`finalTime = 120` s, `stepSize = 0.001` s, `outputInterval = 0.01` s) |
+| `GET` | `/api/simulation/metadata` | — | Plant/solver/controller options, `ParameterDescriptor` bounds/units, and `?` help texts |
+| `POST` | `/api/simulation/preview` | `LabParameters` | Server-validated `t = 0` `Frame` (or `HTTP 400` with `Problems()` list) |
+| `POST` | `/api/simulation/auto-calculate` | `LabParameters` | Re-tuned controller parameters + `t = 0` `Frame` (or `HTTP 400`) |
+| `POST` | `/api/simulation/run` | `LabParameters` | Full `Frame[]` run at once (or `HTTP 400` with `Problems()` list) |
+
+### SignalR Hub (`/hubs/simulation`)
+
+| Direction | Message & Arguments | Effect |
+| :--- | :--- | :--- |
+| Page → Server | `StartSimulation(parameters)` | Validates `Problems()`, cancels any prior run, starts 1.0x real-time `Task.Run` |
+| Page → Server | `PauseSimulation()`, `ResumeSimulation()` | Pauses/resumes `RunLoop`; pause time is excluded from wall-clock due-time pacing |
+| Page → Server | `StopSimulation()` | Cancels the active `RunSession` immediately |
+| Page → Server | `SetReference(value)` | Queues live cart position reference `x_ref ∈ [-1.8, 1.8]` m |
+| Page → Server | `SetManualCartForce(force)` | Queues continuous manual cart force `∈ [-30, 30]` N (`0` stops force) |
+| Page → Server | `PulseCart(force, duration)` | Queues momentary rectangular cart force pulse |
+| Page → Server | `PushLink(target, force, duration)` | Queues horizontal force pulse at `LowerLinkTip` or `UpperLinkTip` |
+| Server → Page | `FrameBatch(Frame[])` | ~66 ms batch (`7` frames at `10 ms` output interval, ~14.3 batches/s) |
+| Server → Page | `SimulationComplete()` | Run reached `FinalTime` |
+| Server → Page | `SimulationError(message)` | Parameter/input validation refusal or numerical solver exception |
+
+---
+
+## Verification & Deliverable Measurements (`WEB.D.4`)
+
+Reproduce all parity, validation, failure-path, and 30 s live pacing measurements with:
+
+```powershell
+dotnet test tests/DipLabSim.WebVerification.Tests -c Release --logger "console;verbosity=detailed"
+```
+
+### 1. Desktop (WPF) vs. Web (`LabEngine`) Final-State Parity (`10.0 s`, `dt = 0.001 s`, RK4)
+
+Both engines execute identical C# physics/solver/controller code and match to all 17 IEEE-754 digits:
+
+| Scenario | Engine | `x` [m] | `θ₁` [rad] | `θ₂` [rad] | `ẋ` [m/s] | `θ̇₁` [rad/s] | `θ̇₂` [rad/s] |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **LQR** (`x₀=0.25, θ₁=0.05, θ₂=-0.03`) | **Desktop WPF** | `0.00016202987108677127` | `1.171994488776742E-05` | `1.1425026229237478E-05` | `-0.0001714561285014546` | `-1.2945878482316498E-06` | `-7.5293522354309349E-07` |
+| **LQR** (`x₀=0.25, θ₁=0.05, θ₂=-0.03`) | **Web `LabEngine`** | `0.00016202987108677127` | `1.171994488776742E-05` | `1.1425026229237478E-05` | `-0.0001714561285014546` | `-1.2945878482316498E-06` | `-7.5293522354309349E-07` |
+| **Swing-Up Supervisor** (`θ₁=π, θ₂=π`) | **Desktop WPF** | `0.033934692380317794` | `-18.841006901281332` | `-6.274571714979456` | `-0.067978191604187763` | `-0.0068321619809117448` | `-0.0067492785217523905` |
+| **Swing-Up Supervisor** (`θ₁=π, θ₂=π`) | **Web `LabEngine`** | `0.033934692380317794` | `-18.841006901281332` | `-6.274571714979456` | `-0.067978191604187763` | `-0.0068321619809117448` | `-0.0067492785217523905` |
+
+### 2. Live 30 s SignalR Run + 1 s Pause Measurements (`OutputInterval = 10 ms`)
+
+Measured by `WebPortVerificationTests.Step4_Step6_Step7_Live30sSignalRRunPacePauseLiveInputsStopAndFailurePaths`:
+
+| Check | Measured Result | Expected |
+| :--- | :--- | :--- |
+| **Frames** | `3,001` frames for `30.0 s` at `10 ms`, across `429` batches (`7` frames/batch) | Every frame (`3,001`) |
+| **Message rate** | `14.27` batches/s while running | ~15 batches/s |
+| **Wall-clock pace (pre-pause)** | `wall - t_sim` stayed in `[-0.0048 s, +0.0114 s]`, mean `+0.0032 s` | Within `±0.1 s` |
+| **Pause (`~1.09 s` total hold)** | `0` batches arrived during pause; post-pause mean offset `+1.1035 s` | `0` batches; shifts by pause length |
+| **Whole run duration** | `31.127 s` wall time for `30.0 s` simulated + `1.09 s` paused (`+0.038 s` drift) | `~31.09 s` (`±0.1 s`) |
+| **Live inputs** | Both `PushLink` and `SetReference` appeared in the next batch | Next batch |
+| **Stop & Disconnect** | `0` batches after `StopSimulation`; `ActiveSessionCount == 0` on disconnect | Clean stop |
+
+---
+
+## Desktop WPF Version
+
+The original WPF application and test suites remain available in the repository:
 
 ```powershell
 dotnet run --project DipLabSim.UI/DipLabSim.UI.csproj
-```
-
-İlk restore için internet gerekir. Visual Studio zorunlu değildir. WPF penceresi
-Windows'ta açılır; GitHub Pages'te veya tarayıcıda çalışmaz.
-GitHub Actions başarılı olduğunda ilgili run'ın Artifacts bölümündeki
-`DipLabSim-Windows-x64` paketini indirip ZIP'i tamamen çıkartarak
-`DipLabSim.UI.exe` dosyasını SDK kurmadan da çalıştırabilirsiniz.
-
-## İlk deneme
-
-- Varsayılan RK4, dt = 0.001 s ve küçük başlangıç açılarıyla **Play**: kontrolsüz sarkaç devrilir.
-- **Pause**: model, solver, dt ve fiziksel parametreler düzenlenebilir.
-- **Initial State**: x, θ₁, θ₂ başlangıç konumları; hızlar sıfırdır.
-  **Reset** bu ayarlara ve t = 0'a döner. **Upright** tam dik dengedir;
-  ideal aritmetikte dış giriş olmadan düşmesi beklenmez. **Perturbed** düşüşü gösterir.
-- **Forces**: arabaya ±30 N aralığında sürekli kuvvet verin; **Stop force** ile sıfırlayın.
-  Cart ← / → butonları aşağıdaki kuvvet büyüklüğünü kullanır.
-- **LowerLinkTip**: alt çubuğun üst ucu / iki çubuğun ortak eklemi.
-  **UpperLinkTip**: üst çubuğun serbest ucu.
-- Play sırasında hedefi, büyüklüğü ve süreyi seçip **Push ← / →** ile yatay kuvvet darbesi uygulayın.
-  Bu, kuvvet [N] × süre [s] ile tanımlanan dikdörtgen darbedir; açıyı elle sıçratmaz.
-  Süre dt'nin tam katına yukarı yuvarlanır; yeni darbe eskisinin yerini alır.
-- Kırmızı ok bozucunun uygulandığı ucu ve yönünü gösterir. Grafikler x, mutlak açılar,
-  araba kuvveti ve link bozucusunu gösterir. Açılar hesapta sarılmaz.
-- Sayısal taşma / geri Euler yakınsamama durumunda simülasyon durur ve durum çubuğu
-  nedeni gösterir. dt'yi veya kuvveti azaltıp Reset uygulayın.
-
-## Modeller ve solverlar
-
-Her iki model aynı kütle, geometri, COM ataleti, yerçekimi ve sürtünme parametrelerini
-kullanır. Model seçimi sırasında parametreler korunur. Varsayılanlar rapor 2 tablosudur:
-M=1.5, m1=0.5, m2=0.75 kg; L1=0.5, L2=0.75 m; l1=0.25, l2=0.375 m;
-J1=0.010417, J2=0.035156 kg·m²; g=9.81 m/s². Varsayılan sürtünme sıfırdır.
-Uzunluk/kütle düzenlemek ataleti otomatik yeniden hesaplamaz; J ve COM bağımsız girdilerdir.
-COM mesafesi çubuk uzunluğunu aşamaz; çubuk kısalırsa COM buna sınırlandırılır.
-
-- **Euler–Lagrange**: enerji türetiminden simetrik 3×3 kütle sistemi.
-- **Newton–Euler**: her çubuğun COM ivmesi, kuvvet ve moment dengeleri;
-  eklem reaksiyonları bağımsız olarak elenir. Model 1'in türev fonksiyonunu çağırmaz.
-- **Forward Euler**: 1. mertebe, açık yöntem.
-- **Heun**: 2. mertebe açık predictor/corrector.
-- **RK4**: 4. mertebe, varsayılan açık yöntem.
-- **Backward Euler**: 1. mertebe örtük yöntem; sönümlü Newton iterasyonu ile
-  `y - x - dt*f(t+dt,y) = 0` çözülür. Yakınsamazsa hata bildirir.
-
-Büyük dt özellikle ileri Euler'de yapay enerji artışı oluşturabilir; geri Euler
-sayısal sönüm ekleyebilir. Devrilmenin fiziksel olması tek başına solver doğruluğu kanıtı değildir.
-
-Koordinatlar: `q=[x, θ1, θ2]`, her iki açı düşey yukarıdan ölçülen **mutlak** açıdır;
-pozitif x / kuvvet sağa, pozitif açı sağa yatıştır. Üst eklem sürtünmesi
-`c2*(ω2-ω1)` göreli hızına etkir. Hedef uçtaki yatay F bozucusu, sanal işten:
-
-- Alt uç: `Qdist=[F, F*L1*cos(θ1), 0]`.
-- Üst uç: `Qdist=[F, F*L1*cos(θ1), F*L2*cos(θ2)]`.
-
-Bu nedenle link bozucusu arabanın hareketini de etkiler. Sistemde eklem motoru yoktur.
-Ray sonu çarpışması ve yerle temas modellenmez; çubuklar tam dönüş yapabilir.
-
-## Görseldeki mimari
-
-- `DipLabSim.Core`: dış paket bağımlılığı olmayan ortak sözleşmeler.
-- `DipLabSim.Physics`: iki model + dört solver; yalnızca Core'a proje referansı.
-- `DipLabSim.Engine`: sabit dt ile arka plan thread'i; yalnızca Core'a proje referansı.
-- `DipLabSim.UI`: composition root, MVVM, SkiaSharp, ScottPlot; WPF adaptörü
-  bounded `Channel<SimulationFrame>` üzerinden son kareyi render hızında okur.
-
-Fizik dt'si ekran yenilemesinden bağımsızdır. Hız çarpanı adım büyüklüğünü değil,
-gerçek zamana göre atılan adım sayısını değiştirir. Parametre düzenlemek için thread durdurulur.
-Windows üzerinde hard real-time garantisi yoktur; uzun OS duraklamasında catch-up sınırlandırılır.
-Grafikler render hızında örneklenir; tam 1 kHz veri kaydı değildir. Çok kısa kuvvet darbeleri
-grafikte görünmeyebilir ama fizik adımlarına uygulanır. Grafik belleği sınırlı tutulur.
-
-Görseldeki `Extensibility`, DLL/gRPC kontrolcü çalıştırma ve 200 Hz kapalı çevrim
-kontrol döngüsü bu açık çevrim tesliminde henüz uygulanmamıştır. Mevcut controller
-scanner gelecekteki entegrasyon için korunmuştur; arayüz bu sürümde açık çevrimi gösterir.
-
-## Doğrulama
-
-```powershell
 dotnet test DipLabSim.Numerics.Tests
 dotnet test DipLabSim.Tests
 ```
-
-Numerics testleri Windows UI gerektirmez: iki modelin rastgele durum/parametrelerde
-türev eşdeğerliği; enerji-güç dengesi (iki bozucu hedefi ve sürtünmeyle); 5 saniye
-enerji korunumu; analitik osilatörde solver yakınsama mertebeleri; örtük yöntem
-başarısızlığı; sıfır heap allocation; darbe süresi, reset ve worker pause/resume.
-UI testleri Windows ve gerçek STA thread kullanır. CI hem Linux numerics hem Windows
-build/UI testleri çalıştırır. MATLAB referansı verilmediği için MATLAB'a karşı
-`<1e-6` doğrulama iddiasında bulunulmaz; hocanın model düzeltmeleri henüz bilinmemektedir.
