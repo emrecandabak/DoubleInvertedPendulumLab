@@ -32,3 +32,8 @@ TestResults/
 
 ## WPF temporary projects
 *_wpftmp.csproj
+
+## Web frontend
+node_modules/
+dist/
+artifacts/

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/DipLabSim.Simulation/DipLabSim.Simulation.csproj" />
+  <Project Path="src/DipLabSim.Api/DipLabSim.Api.csproj" />
+</Solution>

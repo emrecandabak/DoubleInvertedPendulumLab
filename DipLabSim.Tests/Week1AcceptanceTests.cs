@@ -143,12 +143,16 @@ public class UiAcceptanceTests
         Assert.NotEqual(defaultKp1, updatedKp1);
 
         vm.SelectedController = vm.AvailableControllers.First(c => c is SwingUpSupervisorController);
-        string[] supervisorKeys = ["Alpha", "Beta", "HorizonTh", "Rho", "DwellTime", "MaxForce"];
+        string[] supervisorKeys = ["Alpha", "Beta", "LookaheadHorizon", "HorizonTh", "Rho", "DwellTime", "MaxForce"];
         Assert.Equal(supervisorKeys, vm.ControllerParameterItems.Select(p => p.Key).ToArray());
         Assert.Contains("V/c_sat", vm.ControllerGainsSummary);
+        Assert.True(vm.IsSwingUpSupervisorActive);
+        Assert.Equal("SWING-UP", vm.SupervisorModeLabel);
+        Assert.Contains("Scanning", vm.SupervisorSwitchStatus);
 
         vm.SelectedController = vm.AvailableControllers.First(c => c is OpenLoopController);
         Assert.False(vm.HasControllerParameters);
+        Assert.False(vm.IsSwingUpSupervisorActive);
     });
     [Fact]
     public void EverySettingShowsHelpText() => Sta(() =>

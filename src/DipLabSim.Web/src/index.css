@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+* {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: #0D0E15;
+  color: #F1F5F9;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+/* Custom dark scrollbars matching WPF laboratory style */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #11131E;
+}
+::-webkit-scrollbar-thumb {
+  background: #2A2F45;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3E4668;
+}
+
+/* Custom range slider matching WPF LabSlider */
+input[type="range"].lab-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 5px;
+  background: #22283D;
+  border-radius: 3px;
+  outline: none;
+}
+input[type="range"].lab-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #00D2FF;
+  border: 1.5px solid #0A3C55;
+  cursor: pointer;
+}
+input[type="range"].lab-slider:disabled {
+  opacity: 0.45;
+}
+input[type="range"].lab-slider:disabled::-webkit-slider-thumb {
+  cursor: not-allowed;
+}
