@@ -159,7 +159,7 @@ solvers do not (Experiment~1);
 \textbf{You hand in}
 \begin{itemize}
 \item the filled-in \emph{Write down} boxes of the four experiments;
-\item one screenshot per experiment (Section~\ref{sec:handin});
+\item one plot (PNG) or screenshot per experiment (Section~\ref{sec:handin});
 \item the saved parameter file (\texttt{.json}) of each run you report, so that the assistant can repeat it;
 \item short answers to the \emph{Think about it} questions.
 \end{itemize}
@@ -436,6 +436,8 @@ during the experiments.
 The three plots share the time axis, which runs from 0 to \field{T\_final}. The legend below them gives the colours:
 cart $x$ (blue), reference $x^\ast$ (green, dashed), link~1 $\theta_1$ (cyan), link~2 $\theta_2$ (amber), control $u$
 (pink) and link disturbance $F$ (orange). The plots keep the whole run until the next \reset.
+Move the mouse over a plot to show its toolbar: the \textbf{camera icon} downloads the plots as a PNG file, and the
+\textbf{zoom}, \textbf{pan} and \textbf{autoscale} buttons work on both axes.
 
 \begin{center}\includegraphics[width=\linewidth]{footer}\end{center}
 The status bar shows the state of the run on the left and the current values on the right. Red messages
@@ -802,7 +804,7 @@ and the LQR gain $K$.}\label{fig:e4_balance}
 \begin{itemize}
 \item The first capture test starts after about \textbf{1.9 s}; the supervisor reaches \textsf{BALANCE} after about
 \textbf{6.3 s} and keeps it.
-\item The cart travels up to about \textbf{1.05 m} from the centre, and the force reaches the 80 N limit during the
+\item During the swing-up the cart travels up to about \textbf{0.92 m} from the centre, and the force reaches the 80 N limit during the
 swing.
 \item The angles in the telemetry box may show several turns (e.g. $-18.8$ rad): the links went over the top. In the
 plots the angles are shown as they are; $\theta=\pm2\pi$ is upright too.
@@ -833,10 +835,11 @@ as the angles are small?
 initial state, reference) to \texttt{diplabsim-parameters.json} in your download folder. Rename it, e.g.
 \texttt{exp2\_R10.json}. \btn{Load} (only while \textsf{IDLE}) reads such a file back; the server checks every value
 first and refuses the file with a message if one is out of range.
-\item \textbf{Screenshot.} The web laboratory has no export button yet. Take a screenshot of the browser window: Windows
-\texttt{Win+Shift+S}, macOS \texttt{Cmd+Shift+4}. Take it before \reset, because \reset\ clears the plots. A short
-\field{T\_final} makes the plots easier to read.
-\item \textbf{Hand in} one PDF with: the four \emph{Write down} boxes, one screenshot per experiment, the answers to
+\item \textbf{Plots and screenshots.} Move the mouse over the plots and click the camera icon to download them as
+PNG. For the whole window (rig, telemetry, panels) take a screenshot: Windows \texttt{Win+Shift+S}, macOS
+\texttt{Cmd+Shift+4}. Do both before \reset, because \reset\ clears the plots. A short \field{T\_final} makes the
+plots easier to read.
+\item \textbf{Hand in} one PDF with: the four \emph{Write down} boxes, one plot or screenshot per experiment, the answers to
 the questions; plus the \texttt{.json} files of the runs you report.
 \end{itemize}
 
