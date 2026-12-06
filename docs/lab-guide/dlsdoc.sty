@@ -1,0 +1,146 @@
+% dlsdoc.sty -- shared layout for the DipLabSim V-model documents
+% (DLS-REQ, DLS-CON, DLS-TST). Compile each document with pdflatex.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{dlsdoc}[2026/11/01 DipLabSim document layout]
+
+\RequirePackage[utf8]{inputenc}
+\RequirePackage[T1]{fontenc}
+\RequirePackage{lmodern}
+\RequirePackage[english]{babel}
+\RequirePackage[a4paper,margin=2.3cm,headheight=14pt]{geometry}
+\RequirePackage{amsmath,amssymb}
+\RequirePackage{booktabs,longtable,array,tabularx,multirow}
+\RequirePackage[table]{xcolor}
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\RequirePackage{listings}
+\RequirePackage{enumitem}
+\RequirePackage{fancyhdr}
+\RequirePackage{caption}
+\RequirePackage{siunitx}
+\RequirePackage[hidelinks]{hyperref}
+
+\definecolor{dlsblue}{RGB}{0,84,147}
+\definecolor{dlsgray}{RGB}{110,110,110}
+\definecolor{dlslight}{RGB}{232,240,248}
+
+% ---- editable project data -------------------------------------------------
+\newcommand{\dlsteam}{Team DipLab}
+\newcommand{\dlsmembers}{\textit{(add team member names here)}}
+\newcommand{\dlsdate}{8 November 2026}
+\newcommand{\dlsversion}{1.0}
+\newcommand{\dlscourse}{KON 445E -- Integrated Software Solutions for Control and Visualization}
+
+% ---- requirement / test codes ----------------------------------------------
+\newcommand{\dls}[1]{DLS.#1}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+\setlist{itemsep=0.15em,topsep=0.3em}
+\captionsetup{font=small,labelfont=bf}
+\renewcommand{\arraystretch}{1.15}
+\sisetup{group-separator={\,},group-minimum-digits=5}
+
+% ---- header and footer -----------------------------------------------------
+\newcommand{\dlsheader}[2]{% #1 document title, #2 document code
+  \pagestyle{fancy}\fancyhf{}
+  \fancyhead[L]{\small DipLabSim -- #1}
+  \fancyhead[R]{\small #2 $\cdot$ version \dlsversion}
+  \fancyfoot[C]{\small\thepage}
+  \renewcommand{\headrulewidth}{0.4pt}}
+
+% ---- title block -----------------------------------------------------------
+\newcommand{\dlstitle}[3]{% #1 title, #2 code, #3 related documents
+  \thispagestyle{fancy}
+  {\small\color{dlsgray}\dlscourse\par}
+  \vspace{1.2em}
+  {\Huge\bfseries\color{dlsblue} DipLabSim\par}
+  \vspace{0.2em}
+  {\Large Double Inverted Pendulum Laboratory Simulator\par}
+  \vspace{0.6em}
+  {\LARGE #1\par}
+  \vspace{1.2em}
+  \begin{tabular}{@{}p{3.6cm}p{11.5cm}@{}}
+    Document          & #2, version \dlsversion \\
+    Date              & \dlsdate \\
+    Status            & Baseline, submitted for review \\
+    Prepared by       & \dlsteam{} -- \dlsmembers \\
+    Related documents & #3 \\
+  \end{tabular}
+  \vspace{1em}}
+
+% ---- V-model figure ----------------------------------------------------------
+\newcommand{\dlsvmodel}{%
+\begin{center}
+\begin{tikzpicture}[font=\small,
+  box/.style={draw,rounded corners=2pt,align=center,minimum width=3.4cm,minimum height=0.95cm,fill=dlslight},
+  here/.style={box,fill=dlsblue!25,very thick},
+  arr/.style={-{Stealth[length=2.2mm]}},
+  pair/.style={dashed,dlsgray}]
+  \node[box] (req) at (0,3.0) {Requirements\\DLS-REQ};
+  \node[box] (con) at (1.4,1.8) {Concept design\\DLS-CON};
+  \node[box] (des) at (2.8,0.6) {Design document\\DLS-DES (next stage)};
+  \node[box] (imp) at (5.6,-0.6) {Implementation\\code and unit tests};
+  \node[box] (ut)  at (8.4,0.6) {Unit tests\\defined in DLS-DES};
+  \node[box] (it)  at (9.8,1.8) {Integration tests\\defined in DLS-TST};
+  \node[box] (at)  at (11.2,3.0) {Acceptance tests\\defined in DLS-TST};
+  \draw[arr] (req) -- (con); \draw[arr] (con) -- (des); \draw[arr] (des) -- (imp);
+  \draw[arr] (imp) -- (ut); \draw[arr] (ut) -- (it); \draw[arr] (it) -- (at);
+  \draw[pair] (req) -- (at); \draw[pair] (con) -- (it); \draw[pair] (des) -- (ut);
+  \node[font=\footnotesize,dlsgray,align=center] at (5.6,-1.65) {Test report DLS-TRP (after implementation): results of all three levels};
+\end{tikzpicture}
+\end{center}}
+
+% ---- requirement tables -----------------------------------------------------
+% \begin{reqtable}{caption}{label} \req{F.1}{text}{method} ... \end{reqtable}
+\newenvironment{reqtable}[2]{%
+  \begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.12\textwidth}
+                      >{\raggedright\arraybackslash}p{0.65\textwidth}
+                      >{\raggedright\arraybackslash}p{0.17\textwidth}@{}}
+  \caption{#1}\label{#2}\\
+  \toprule \textbf{Num.} & \textbf{Requirement} & \textbf{Validation method}\\ \midrule
+  \endfirsthead
+  \toprule \textbf{Num.} & \textbf{Requirement} & \textbf{Validation method}\\ \midrule
+  \endhead
+  \bottomrule
+  \endlastfoot}
+  {\end{longtable}}
+\newcommand{\req}[3]{\textbf{\dls{#1}} & #2 & #3 \\ \addlinespace[3pt]}
+
+% generic three-column coded table: code | text | traces to
+% \begin{codetable}{caption}{label}{header 2}{header 3}
+\newenvironment{codetable}[4]{%
+  \begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.12\textwidth}
+                      >{\raggedright\arraybackslash}p{0.62\textwidth}
+                      >{\raggedright\arraybackslash}p{0.20\textwidth}@{}}
+  \caption{#1}\label{#2}\\
+  \toprule \textbf{Num.} & \textbf{#3} & \textbf{#4}\\ \midrule
+  \endfirsthead
+  \toprule \textbf{Num.} & \textbf{#3} & \textbf{#4}\\ \midrule
+  \endhead
+  \bottomrule
+  \endlastfoot}
+  {\end{longtable}}
+\newcommand{\crow}[3]{\textbf{\dls{#1}} & #2 & #3 \\ \addlinespace[3pt]}
+
+% note under a table: \note{F.6}{text}
+\newcommand{\note}[2]{{\small\textbf{\dls{#1}.} #2\par}}
+
+% ---- result boxes for test sheets -------------------------------------------
+\newcommand{\cbox}{\raisebox{-0.15ex}{\framebox(8,8){}}}
+\newcommand{\okfail}{\cbox~OK\quad\cbox~$\times$}
+
+% ---- code listings ----------------------------------------------------------
+\lstdefinelanguage{CSharp}{
+  morekeywords={public,interface,readonly,record,struct,double,string,void,in,out,
+    namespace,enum,static,sealed,bool,int,get,set,init,class,new,return,abstract},
+  sensitive=true, morecomment=[l]{//}, morestring=[b]"}
+\lstdefinelanguage{Proto}{
+  morekeywords={syntax,package,service,rpc,returns,message,repeated,double,string,int32,bool},
+  sensitive=true, morecomment=[l]{//}, morestring=[b]"}
+\lstset{basicstyle=\ttfamily\footnotesize, keywordstyle=\color{dlsblue}\bfseries,
+  commentstyle=\color{dlsgray}\itshape, columns=fullflexible, keepspaces=true,
+  frame=single, rulecolor=\color{dlsgray!50}, xleftmargin=4pt, xrightmargin=4pt,
+  aboveskip=0.6em, belowskip=0.6em, breaklines=true}
+
+\endinput

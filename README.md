@@ -25,6 +25,8 @@ npm --prefix src/DipLabSim.Web run dev
 
 Open **`http://localhost:5173`** in your browser.
 
+> **Students:** the illustrated lab guide [`docs/lab-guide/DLS-LAB_lab_guide.pdf`](docs/lab-guide/DLS-LAB_lab_guide.pdf) walks through installation, the screen and four experiments, with expected results.
+
 > **Note on Node.js architecture (Windows):** Tailwind CSS 4 uses native `win32-x64` binaries (`lightningcss` / `@tailwindcss/oxide`). Make sure `node -p "process.arch"` prints `x64` (for example, Visual Studio 2026's bundled x64 Node at `C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Microsoft\VisualStudio\NodeJs` or official 64-bit Node LTS).
 
 ---
@@ -50,6 +52,12 @@ DoubleInvertedPendulumLab/
         App.tsx
   tests/
     DipLabSim.WebVerification.Tests/    # Automated parity, HTTP, failure-path & 30 s SignalR pace tests
+  docs/
+    lab-guide/                          # Student lab guide DLS-LAB (PDF + LaTeX + screenshots)
+    test-results/                       # Recorded DLS-TRP harness output (results.json)
+  tools/
+    TestHarness/                        # DLS-TRP integration / acceptance test driver
+    LabGuideCheck/                      # Computes the expected values printed in the lab guide
   DipLabSim.Core/                       # Original desktop core contracts
   DipLabSim.Physics/                    # Original desktop physics & controllers
   DipLabSim.Engine/                     # Original desktop background channel loop

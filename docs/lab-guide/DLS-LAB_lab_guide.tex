@@ -1,0 +1,949 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{dlsdoc}
+\usepackage{graphicx,float,xurl}
+\usepackage[most]{tcolorbox}
+\usepackage{fontawesome5}
+\usepackage{pifont}
+\renewcommand{\dlsmembers}{Denizhan Turan, Erdem Durak, Enes \"Ozg\"un, Emre Candabako\u{g}lu, Afra Nur Korkmaz, Emre Halil}
+\renewcommand{\dlsdate}{7 December 2026}
+\renewcommand{\dlsversion}{1.0}
+\dlsheader{Laboratory Guide}{DLS-LAB}
+\graphicspath{{img/}}
+\DeclareUnicodeCharacter{2192}{\ensuremath{\rightarrow}}
+\DeclareUnicodeCharacter{2190}{\ensuremath{\leftarrow}}
+
+% ---- colours of the web laboratory --------------------------------------------
+\definecolor{uidark}{HTML}{22273D}\definecolor{uiedge}{HTML}{3E4668}
+\definecolor{uicyan}{HTML}{00A8CC}\definecolor{uiamber}{HTML}{E08A00}
+\definecolor{uired}{HTML}{E0245E}\definecolor{uigreen}{HTML}{10B981}
+\definecolor{callout}{HTML}{FF7A00}
+
+% ---- inline user-interface elements ---------------------------------------------
+\DeclareRobustCommand{\btn}[1]{\tikz[baseline=(b.base)]\node[fill=uidark,draw=uiedge,rounded corners=2pt,text=white,
+  font=\sffamily\footnotesize\bfseries,inner sep=2.2pt,inner xsep=4pt](b){\strut #1};}
+\newcommand{\tabname}[1]{\textsf{\textbf{\color{uicyan}#1}}~tab}
+\newcommand{\field}[1]{\textsf{#1}}
+\DeclareRobustCommand{\callno}[1]{\tikz[baseline=(n.base)]\node[circle,fill=callout,text=white,font=\sffamily\scriptsize\bfseries,inner sep=1.2pt,minimum size=13pt](n){#1};}
+\newcommand{\blank}[1][2.2cm]{\rule[-2pt]{#1}{0.5pt}}
+\newcommand{\play}{\btn{\ding{228}~Play}}
+\newcommand{\reset}{\btn{Reset}}
+\newcommand{\pause}{\btn{Pause}}
+
+% ---- boxes ------------------------------------------------------------------------
+\tcbset{dlsbox/.style={enhanced,breakable,boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,
+  fonttitle=\bfseries\sffamily\small,coltitle=white,before skip=8pt,after skip=8pt}}
+\newtcolorbox{goal}{dlsbox,colback=dlslight,colframe=dlsblue,title={\faBullseye\ \ Goal}}
+\newtcolorbox{theory}{dlsbox,colback=white,colframe=dlsblue!60,title={\faBook\ \ The idea in a few lines}}
+\newtcolorbox{expect}{dlsbox,colback=green!4,colframe=green!45!black,title={\faEye\ \ What you should see}}
+\newtcolorbox{record}{dlsbox,colback=orange!5,colframe=orange!80!black,title={\faPen\ \ Write down}}
+\newtcolorbox{question}{dlsbox,colback=white,colframe=gray!60,title={\faQuestionCircle\ \ Think about it}}
+\newtcolorbox{tip}{dlsbox,colback=yellow!6,colframe=yellow!55!black,title={\faLightbulb\ \ Tip}}
+\newtcolorbox{warn}{dlsbox,colback=red!4,colframe=red!60!black,title={\faExclamationTriangle\ \ Careful}}
+\newtcolorbox{setup}{dlsbox,colback=gray!4,colframe=uidark,title={\faCogs\ \ Settings for this experiment}}
+
+\newcommand{\shot}[3][\linewidth]{% width, file, caption
+  \begin{figure}[H]\centering\includegraphics[width=#1]{#2}\caption{#3}\label{fig:#2}\end{figure}}
+
+\lstdefinestyle{term}{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{uidark},
+  basicstyle=\ttfamily\footnotesize\color{white},frame=single,rulecolor=\color{uiedge},
+  columns=fullflexible,keepspaces=true,breaklines=true,xleftmargin=4pt,xrightmargin=4pt,aboveskip=6pt,belowskip=6pt,
+  literate={→}{{$\rightarrow$}}1}
+
+% ---- the rig ----------------------------------------------------------------------
+\definecolor{c1}{HTML}{3FA7D6}\definecolor{c2}{HTML}{E08A1E}
+\newcommand{\dipcfigure}[1]{%
+\begin{tikzpicture}[scale=#1,>=Latex,line cap=round,line join=round]
+  \draw[gray!65,thick] (-2.6,0) -- (4.0,0);
+  \draw[gray!45,dashed] (0,0.48) -- (0,5.6);
+  \draw[fill=dlslight,draw=dlsblue,very thick,rounded corners=2pt] (-.85,.28) rectangle (.85,.94);
+  \foreach \xx in {-.51,.51}{\draw[fill=white,draw=dlsblue,thick] (\xx,.24) circle (.13);}
+  \coordinate (O) at (0,.94); \coordinate (J) at (1.22,3.22); \coordinate (T) at (2.75,4.83);
+  \draw[line width=6pt,color=c1] (O)--(J);
+  \draw[line width=6pt,color=c2] (J)--(T);
+  \fill[white,draw=black,thick] (O) circle (.085); \fill[white,draw=black,thick] (J) circle (.085);
+  \fill[c2] (T) circle (.085);
+  \fill[dlsblue] (.61,2.08) circle (.07) node[right,xshift=3pt] {$G_1$};
+  \fill[orange!70!black] (1.985,4.025) circle (.07) node[right,xshift=3pt] {$G_2$};
+  \draw[<->,gray!85] (-.52,.94)-- node[left] {$L_1$} (.70,3.22);
+  \draw[<->,gray!85] (1.36,3.5)-- node[above left] {$L_2$} (2.89,5.11);
+  \draw[->,very thick,green!50!black] (-1.75,.64)--(-.95,.64) node[midway,above] {$u$};
+  \draw[->,very thick,red!75!black] (1.75,4.83)--(2.6,4.83) node[midway,above] {$F$};
+  \draw[->,thick] (2.85,.34)--(3.7,.34) node[right] {$+x$};
+  \draw[densely dashed,gray!50] (J)--($(J)+(0,2.15)$);
+  \draw[->,thick] (0,1.80) arc[start angle=90,end angle=62.0,radius=.86]; \node at (.38,1.96) {$\theta_1$};
+  \draw[->,thick] (1.22,4.0) arc[start angle=90,end angle=46.5,radius=.78]; \node at (1.62,4.18) {$\theta_2$};
+  \node[below] at (0,.12) {cart $M$};
+  \node[right] at (1.00,2.53) {$m_1,J_1$};
+  \node[right] at (2.52,4.40) {$m_2,J_2$};
+  \draw[gray!65,thick] (-2.6,-.05)--(-2.6,.35) (4.0,-.05)--(4.0,.35);
+  \node[below,font=\small,gray] at (-2.6,-.02) {$-1.8$ m}; \node[below,font=\small,gray] at (4.0,-.02) {$+1.8$ m};
+\end{tikzpicture}}
+% small pictogram of the pendulum for a pair of angles (degrees)
+\newcommand{\pict}[3]{% angle1, angle2, label
+\begin{tikzpicture}[scale=0.85,line cap=round]
+  \draw[gray!60,thick] (-1.3,0)--(1.3,0);
+  \draw[fill=dlslight,draw=dlsblue,thick,rounded corners=1pt] (-.45,.05) rectangle (.45,.4);
+  \coordinate (O) at (0,.4);
+  \coordinate (J) at ($(O)+({sin(#1)},{cos(#1)})$);
+  \coordinate (T) at ($(J)+({1.2*sin(#2)},{1.2*cos(#2)})$);
+  \draw[line width=3pt,c1] (O)--(J); \draw[line width=3pt,c2] (J)--(T);
+  \fill[white,draw=black] (O) circle (.07); \fill[white,draw=black] (J) circle (.07);
+  \node[font=\footnotesize,align=center,text width=2.6cm,anchor=north] at (0,-1.85) {#3};
+\end{tikzpicture}}
+
+\begin{document}
+
+% ================================================================== title page
+\begin{titlepage}
+\centering
+{\small\color{dlsgray} Istanbul Technical University $\cdot$ Faculty of Electrical and Electronics Engineering\par
+Control and Automation Engineering\par}
+\vspace{0.6em}
+{\small\color{dlsgray}\dlscourse\par}
+\vspace{2.2em}
+{\fontsize{40}{44}\selectfont\bfseries\color{dlsblue} DipLabSim\par}
+\vspace{0.4em}
+{\Large Virtual Laboratory: Double Inverted Pendulum on a Cart\par}
+\vspace{1.4em}
+{\LARGE\bfseries Laboratory Guide for Students\par}
+\vspace{0.4em}
+{\large From the first start to four complete experiments\par}
+\vspace{1.8em}
+\includegraphics[width=0.92\linewidth]{e4_balance}\par
+\vspace{0.4em}
+{\small\color{dlsgray}The web laboratory after a swing-up: the supervisor has caught the links and the LQR holds them upright.\par}
+\vfill
+\begin{tabular}{@{}lp{12.2cm}@{}}
+Document & DLS-LAB, version \dlsversion\\
+Software & DipLabSim web laboratory, branch \texttt{master}, commit \texttt{c864f3f} (6 December 2026)\\
+Date & \dlsdate\\
+Prepared by & \dlsteam{} -- \dlsmembers\\
+\end{tabular}
+\end{titlepage}
+
+% ================================================================== at a glance
+\section*{At a glance}
+
+\begin{tcolorbox}[dlsbox,colback=dlslight,colframe=dlsblue,title={\faClipboardList\ \ What this laboratory is about}]
+A cart moves on a short rail and carries two links joined in series. The only thing you can push is the cart.
+Without a controller the links fall within a fraction of a second. In this laboratory you will
+\begin{enumerate}[leftmargin=1.4em]
+\item watch the system fall, and see that two independently derived models give the same motion while the numerical
+solvers do not (Experiment~1);
+\item balance it with an optimal state-feedback controller (LQR), push it, and move it (Experiment~2);
+\item balance it with three nested PID loops and see what integral action does (Experiment~3);
+\item swing it up from hanging with the team's hybrid swing-up supervisor (Experiment~4).
+\end{enumerate}
+\end{tcolorbox}
+
+\begin{center}\small
+\begin{tabular}{@{}clllr@{}}
+\toprule
+& \textbf{Experiment} & \textbf{Controller} & \textbf{Start from} & \textbf{Time}\\ \midrule
+1 & Open-loop dynamics, models and solvers & None (Open-Loop) & Perturbed, Hanging & 25 min\\
+2 & LQR: balance, disturbance, reference & LQR & Perturbed & 30 min\\
+3 & Cascade PID and integral action & Cascade PID & Perturbed & 25 min\\
+4 & Swing-up from hanging & Swing-Up Supervisor & Hanging & 25 min\\ \bottomrule
+\end{tabular}
+\end{center}
+
+\begin{minipage}[t]{0.48\linewidth}
+\textbf{You need}
+\begin{itemize}
+\item a Windows, macOS or Linux computer with a web browser (Edge, Chrome, Firefox);
+\item the laboratory running (Section~\ref{sec:start}: a prepared lab PC, or 10 minutes of installation on your own computer);
+\item this guide and a pen, or the PDF and a text editor.
+\end{itemize}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\linewidth}
+\textbf{You hand in}
+\begin{itemize}
+\item the filled-in \emph{Write down} boxes of the four experiments;
+\item one screenshot per experiment (Section~\ref{sec:handin});
+\item the saved parameter file (\texttt{.json}) of each run you report, so that the assistant can repeat it;
+\item short answers to the \emph{Think about it} questions.
+\end{itemize}
+\end{minipage}
+
+\medskip
+\textbf{How to read this guide.} Buttons are drawn like \play, \reset\ or \btn{Push →}. Tabs of the settings panel are
+written as \tabname{Forces}, fields as \field{T\_final [s]}. Orange numbers \callno{3} refer to the numbered areas of
+Figure~\ref{fig:overview}. If you have never used the laboratory, read Sections~\ref{sec:system} to \ref{sec:quick}
+first (20 minutes); they make the experiments quick.
+
+\tableofcontents
+\newpage
+
+% ================================================================== 1 system
+\section{The system you will study}\label{sec:system}
+
+\begin{minipage}[c]{0.44\linewidth}
+\centering\resizebox{0.95\linewidth}{!}{\dipcfigure{1}}
+\captionof{figure}{The cart with two links. $u$ is the force on the cart, $F$ an optional push at a link tip.
+Angles are measured from the upward vertical, clockwise positive.}\label{fig:rig}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.53\linewidth}
+\footnotesize
+\begin{tabular}{@{}lp{3.0cm}l@{}}
+\toprule
+Symbol & Meaning & Default \\ \midrule
+$M$ & cart mass & 1.5 kg\\
+$m_1,\ m_2$ & link masses & 0.5, 0.75 kg\\
+$L_1,\ L_2$ & link lengths & 0.5, 0.75 m\\
+$l_1,\ l_2$ & joint to centre of mass & 0.25, 0.375 m\\
+$J_1,\ J_2$ & inertia about the centre & 0.0104, 0.0352 kg\,m$^2$\\
+$g$ & gravity & 9.81 m/s$^2$\\
+$b,\ c_1,\ c_2$ & cart and joint damping & 0 (no friction)\\
+rail & travel of the cart & $\pm 1.8$ m\\ \bottomrule
+\end{tabular}
+\captionof{table}{Default plant parameters. All of them can be changed in the \tabname{Plant}.}\label{tab:plant}
+\end{minipage}
+
+\subsection{State and sign conventions}
+The simulator describes the system by six numbers, the \emph{state}
+\[ z=[\,x,\ \theta_1,\ \theta_2,\ \dot x,\ \dot\theta_1,\ \dot\theta_2\,]^T .\]
+\begin{itemize}
+\item $x$ [m] is the cart position, positive to the right, with rail stops at $\pm1.8$ m.
+\item $\theta_1$ and $\theta_2$ [rad] are the \textbf{absolute} angles of the lower and the upper link, both measured from
+the upward vertical: $0$ is upright, $\pm\pi$ is hanging down, positive is clockwise (the link leans to the right).
+$\theta_2$ is \emph{not} measured relative to the lower link.
+\item $u$ [N] is the horizontal force on the cart. There is no motor at the joints: the links can only be moved by
+moving the cart.
+\end{itemize}
+
+\begin{center}
+\pict{0}{0}{Upright\\$(0,\,0)$}\hspace{1mm}
+\pict{3}{-2}{Perturbed\\$(0.05,\,-0.03)$}\hspace{1mm}
+\pict{180}{180}{Hanging\\$(\pi,\,\pi)$}\hspace{1mm}
+\pict{25}{60}{Both lean right\\$\theta_1,\theta_2>0$}\hspace{1mm}
+\pict{0}{-40}{Upper link left\\$\theta_1=0,\ \theta_2<0$}
+\captionof{figure}{The three starting positions offered as presets, and the sign of the angles.}\label{fig:pict}
+\end{center}
+
+\subsection{Why it falls}
+Linearised around the upright position, the reference system has the eigenvalues
+$\pm10.39$, $\pm4.10$, $0$ and $0$ rad/s. The eigenvalue $+10.39$ means that a small tilt grows like $e^{10.39\,t}$: it
+\textbf{doubles every 67 ms}. A human cannot react that fast, and neither can a slow controller: the controller of this
+laboratory acts every 1 ms. The two zero eigenvalues belong to the cart position, which has no restoring force at all.
+
+\subsection{The four controllers}
+\begin{center}\small
+\begin{tabular}{@{}p{2.6cm}p{1.9cm}p{6.6cm}p{3.0cm}@{}}
+\toprule
+\textbf{Controller} & \textbf{Works from} & \textbf{Idea} & \textbf{Main settings}\\ \midrule
+None (Open-Loop) & -- & $u=0$. Shows the natural motion. & --\\
+LQR & near upright & $u=-K\,(z-z_{\mathrm{ref}})$. $K$ minimises $\int (z^TQz+Ru^2)\,dt$ for the model linearised at
+upright. & weights $Q$, $R$, limit $u_{\max}$\\
+Cascade PID & near upright & Three loops: cart position $\to$ target angle of link 2 $\to$ target angle of link 1 $\to$
+cart force. & $K_p, K_i, K_d$ of each loop\\
+Swing-Up Supervisor & hanging or anywhere & Pumps energy into the links, predicts when the LQR can catch them, tests the
+catch on a copy of the plant, then hands over to the LQR. & $\alpha$, $\beta$, $T_h$, $\rho$, $t_{\mathrm{dwell}}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+All controllers limit the force to $u_{\max}=80$ N by default.
+
+% ================================================================== 2 start
+\section{Starting the laboratory}\label{sec:start}
+
+The laboratory runs in two parts (Figure~\ref{fig:arch}). A \textbf{server} written in C\# computes the motion in real
+time; a \textbf{web page} in your browser shows it and sends your commands. Both run on your own computer.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\small,node distance=1.2cm,
+  box/.style={draw=dlsblue,fill=dlslight,rounded corners=3pt,align=center,minimum height=1.45cm,text width=4.0cm},
+  arr/.style={-{Stealth[length=2.4mm]},thick}]
+  \node[box] (api) {\faServer\ \textbf{Terminal 1: server}\\{\footnotesize\texttt{DipLabSim.Api}\\\texttt{http://localhost:5063}}};
+  \node[box,right=0.7cm of api] (web) {\faCode\ \textbf{Terminal 2: page}\\{\footnotesize\texttt{DipLabSim.Web} (Vite)\\\texttt{http://localhost:5173}}};
+  \node[box,right=1.5cm of web] (br) {\faGlobe\ \textbf{Your browser}\\{\footnotesize opens\\\texttt{http://localhost:5173}}};
+  \draw[arr] (web) -- node[above,font=\scriptsize,align=center]{serves\\the page} (br);
+  \draw[arr,<->] (api.south) |- ++(0,-0.6) -| node[pos=0.25,below,font=\footnotesize]{settings, commands and 100 frames per second (SignalR)} (br.south);
+\end{tikzpicture}
+\caption{The parts of the web laboratory. Both terminals must stay open while you work.}\label{fig:arch}
+\end{figure}
+
+\subsection{On a prepared laboratory PC}
+If the assistant has started the laboratory, just open \url{http://localhost:5173} in the browser and continue with
+Section~\ref{sec:check}.
+
+\subsection{On your own computer: first-time installation (about 10 minutes)}
+\begin{enumerate}
+\item Install the \textbf{.NET 10 SDK} (\url{https://dotnet.microsoft.com/download}; choose \emph{SDK}, not
+\emph{Runtime}).
+\item Install \textbf{Node.js} LTS, 64-bit (\url{https://nodejs.org}).
+\item Install \textbf{Git} (\url{https://git-scm.com}) or download the code as a ZIP file from GitHub.
+\item Open a terminal (Windows: \emph{PowerShell}; macOS/Linux: \emph{Terminal}) and check the three programs.
+Each command must print a version number:
+\begin{lstlisting}[style=term]
+dotnet --version        -> 10.0.xxx
+node -p "process.arch"  -> x64   (on Apple silicon: arm64)
+git --version           -> git version 2.xx
+\end{lstlisting}
+\item Get the code and build it once:
+\begin{lstlisting}[style=term]
+git clone https://github.com/emrecandabak/DoubleInvertedPendulumLab.git
+cd DoubleInvertedPendulumLab
+dotnet build DipLabSim.slnx
+npm --prefix src/DipLabSim.Web install
+\end{lstlisting}
+The last command downloads the libraries of the page (about 1--2 minutes, internet needed).
+\end{enumerate}
+
+\subsection{Every time: start the two parts}
+Open \textbf{two} terminals in the folder \texttt{DoubleInvertedPendulumLab}.
+\begin{center}
+\begin{minipage}[t]{0.485\linewidth}
+\textbf{Terminal 1 -- the server}
+\begin{lstlisting}[style=term]
+dotnet run --project src/DipLabSim.Api
+...
+Now listening on: http://localhost:5063
+Application started.
+\end{lstlisting}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.485\linewidth}
+\textbf{Terminal 2 -- the page}
+\begin{lstlisting}[style=term]
+npm --prefix src/DipLabSim.Web run dev
+...
+VITE v6.4.6  ready in 700 ms
+  ->  Local:   http://localhost:5173/
+\end{lstlisting}
+\end{minipage}
+\end{center}
+Wait for the two lines \texttt{Now listening on} and \texttt{Local:}, then open \url{http://localhost:5173} in the
+browser. To finish, press \texttt{Ctrl+C} in both terminals.
+
+\subsection{Check that it works}\label{sec:check}
+You should now see the screen of Figure~\ref{fig:overview}: the pendulum standing on the cart, the status
+\textsf{\textbf{IDLE}} and the message \emph{Ready -- 1.0x real-time server engine connected} at the bottom left.
+
+\begin{minipage}[c]{0.40\linewidth}
+\includegraphics[width=\linewidth]{noserver}
+\captionof{figure}{The page cannot reach the server.}\label{fig:noserver}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.56\linewidth}
+If you see Figure~\ref{fig:noserver} instead, the page is running but the server is not: start Terminal~1 (or look there
+for an error message), wait for \texttt{Now listening on}, then press \btn{Retry Connection to Server}.
+If the browser says \emph{this site can't be reached}, Terminal~2 is not running.
+\end{minipage}
+
+% ================================================================== 3 screen
+\section{The screen}\label{sec:screen}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{overview}
+\caption{The web laboratory. The numbers are explained in Table~\ref{tab:areas}.}\label{fig:overview}
+\end{figure}
+
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}cp{3.3cm}p{10.9cm}@{}}
+\toprule
+& \textbf{Area} & \textbf{What it does}\\ \midrule
+\callno{1} & Plant & Which equations of motion are solved: \emph{Model 1: Euler--Lagrange} or \emph{Model 2: Newton--Euler}.\\
+\callno{2} & Controller & LQR, Cascade PID, Swing-Up Supervisor or None (Open-Loop).\\
+\callno{3} & Solver & Numerical method: Forward Euler, Heun, Runge--Kutta 4 (recommended), Backward Euler.\\
+\callno{4} & dt [s] & Step of the solver: 0.0001 to 0.01 s, default 0.001 s. The controller also acts every step.\\
+\callno{5} & T\_final [s] & Length of the run (1 to 600 s). The plots always show the whole run, so a short
+\field{T\_final} gives more readable plots.\\
+\callno{6} & \play\ / \pause\ / \btn{Resume}, \reset & Start, hold and continue a run; \reset\ ends it and puts the
+pendulum back to the initial state.\\
+\callno{7} & \btn{Save}, \btn{Load} & Save all settings to a \texttt{.json} file, or load such a file.\\
+\callno{8} & Tabs & \tabname{Plant}, \tabname{Controller}, \tabname{Initial State}, \tabname{Forces}.\\
+\callno{9} & Settings panel & The contents of the selected tab (Section~\ref{sec:tabs}).\\
+\callno{10} & Telemetry box & Live time, cart position, both angles (rad and degrees), cart force and link lengths.\\
+\callno{11} & Rig view & The cart on its rail (ticks every 0.5 m) with the lower link (cyan) and the upper link (amber).\\
+\callno{12} & Plots & $x(t)$; $\theta_1(t)$ and $\theta_2(t)$; cart force $u(t)$ and link push $F(t)$.\\
+\callno{13} & Status & State of the run (\textsf{IDLE}, \textsf{RUNNING}, \textsf{PAUSED}, \textsf{COMPLETE},
+\textsf{ERROR}) and the last message.\\
+\callno{14} & Live values & $t$, $x$, $\theta_1$, $\theta_2$ and $u$ of the current frame.\\
+\callno{15} & Splitters & Drag to resize the rig view and the plots (also the bar between panel and rig); double-click
+restores the default size.\\ \bottomrule
+\end{tabular}
+\caption{Areas of the screen.}\label{tab:areas}
+\end{table}
+
+\subsection{Running, pausing and resetting}
+\begin{minipage}[c]{0.52\linewidth}
+\begin{tikzpicture}[font=\sffamily\scriptsize,>=Stealth,
+  st/.style={draw,rounded corners=3pt,minimum width=1.75cm,minimum height=0.65cm,font=\sffamily\scriptsize\bfseries}]
+  \node[st,fill=orange!15,draw=orange!80!black] (idle) at (0,0) {IDLE};
+  \node[st,fill=green!12,draw=green!50!black] (run) at (3.1,0) {RUNNING};
+  \node[st,fill=orange!25,draw=orange!80!black] (pau) at (3.1,-1.6) {PAUSED};
+  \node[st,fill=cyan!12,draw=cyan!60!black] (fin) at (6.1,0) {COMPLETE};
+  \draw[->,thick] (idle) -- node[above]{Play} (run);
+  \draw[->,thick] (run.250) -- node[left]{Pause} (pau.110);
+  \draw[->,thick] (pau.70) -- node[right]{Resume} (run.290);
+  \draw[->,thick] (run) -- node[above]{t = T\_final} (fin);
+  \draw[->,thick] (pau.west) -| node[pos=0.3,below]{Reset} (idle.south);
+  \draw[->,thick] (fin.north) |- ++(0,0.55) -| node[pos=0.25,above]{Reset (also from RUNNING)} (idle.north);
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.45\linewidth}\small
+\begin{itemize}
+\item The simulation runs at \textbf{real time}: 1 s of simulation takes 1 s.
+\item \textbf{Settings are locked while a run exists} (\textsf{RUNNING} or \textsf{PAUSED}): the selectors turn grey. Press
+\reset\ first, then change them.
+\item The \tabname{Forces} works only while the run is \textsf{RUNNING}.
+\item \reset\ always starts from the \tabname{Initial State} with zero velocities.
+\end{itemize}
+\end{minipage}
+
+\subsection{The four tabs of the settings panel}\label{sec:tabs}
+\begin{figure}[H]\centering
+\begin{minipage}[t]{0.235\linewidth}\centering\includegraphics[width=\linewidth]{tab_plant}\\[2pt]\small(a) Plant\end{minipage}\hfill
+\begin{minipage}[t]{0.235\linewidth}\centering\includegraphics[width=\linewidth]{tab_controller}\\[2pt]\small(b) Controller\end{minipage}\hfill
+\begin{minipage}[t]{0.235\linewidth}\centering\includegraphics[width=\linewidth]{tab_initial}\\[2pt]\small(c) Initial State\end{minipage}\hfill
+\begin{minipage}[t]{0.235\linewidth}\centering\includegraphics[width=\linewidth]{tab_forces}\\[2pt]\small(d) Forces\end{minipage}
+\caption{The four tabs. Every setting has a slider and a number box; both do the same.}\label{fig:tabs}
+\end{figure}
+
+\begin{description}[leftmargin=0pt,itemsep=3pt]
+\item[(a) Plant.] The 13 physical parameters of Table~\ref{tab:plant}, grouped into masses, geometry, inertias,
+environment and damping. \btn{Reset Parameters to Default} restores all of them. A centre-of-mass distance can never be
+larger than its link: shortening a link also shortens $l_i$. The inertias are \emph{not} recomputed when you change a
+mass or a length; change them yourself if you want a uniform rod ($J=mL^2/12$).
+\item[(b) Controller.] A short description of the selected controller, a live summary of its gains (for the LQR the
+vector $K$), and its settings. \btn{Auto-Calculate for Model} re-tunes the controller for the current plant parameters;
+\btn{Reset Defaults} restores the controller settings.
+\item[(c) Initial State.] Four presets -- \btn{Upright (0, 0)}, \btn{Hanging ($\pi$, $\pi$)}, \btn{Perturbed},
+\btn{Zero All} -- and sliders for $x(0)$, $\theta_1(0)$ and $\theta_2(0)$. The rig view shows the new position at once.
+Velocities always start at zero.
+\item[(d) Forces.] Live inputs during a run:
+\begin{itemize}
+\item \textbf{Live cart reference} $x_{\mathrm{ref}}$: where the controller should bring the cart (slider or
+\btn{-0.5 m} \btn{0.0 m} \btn{+0.5 m}). It can also be set before a run.
+\item \textbf{Cart force}: a constant force (\btn{Cart ←}, \btn{Stop force}, \btn{Cart →}) or a short pulse
+(\btn{Pulse Cart ←}, \btn{Pulse Cart →}), size from the \field{Cart force [N]} slider (0--30 N).
+\item \textbf{Link disturbance}: a horizontal push at the \field{UpperLinkTip} (free end) or \field{LowerLinkTip}
+(middle joint), 0--30 N, 0.001--5 s, with \btn{Push ←} and \btn{Push →}. It appears as a red arrow in the rig view.
+\end{itemize}
+The total of controller force and manual cart force is limited to $\pm100$ N.
+\end{description}
+
+\subsection{Help on every setting}
+\begin{minipage}[c]{0.55\linewidth}
+\includegraphics[width=\linewidth]{help}
+\captionof{figure}{Pointing at \textbf{?} opens a short explanation.}\label{fig:help}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.41\linewidth}
+Every selector and every setting has a small \textbf{?} next to it. Point at it with the mouse to see what the
+setting does, its unit and its valid range. This is the quickest way to answer a ``what does this do?'' question
+during the experiments.
+\end{minipage}
+
+\subsection{The plots and the status bar}
+The three plots share the time axis, which runs from 0 to \field{T\_final}. The legend below them gives the colours:
+cart $x$ (blue), reference $x^\ast$ (green, dashed), link~1 $\theta_1$ (cyan), link~2 $\theta_2$ (amber), control $u$
+(pink) and link disturbance $F$ (orange). The plots keep the whole run until the next \reset.
+
+\begin{center}\includegraphics[width=\linewidth]{footer}\end{center}
+The status bar shows the state of the run on the left and the current values on the right. Red messages
+(\textsf{ERROR}, or a red \emph{Server Alert} bar under the top bar) always say what was refused and why; see
+Section~\ref{sec:trouble}.
+
+% ================================================================== 4 quick start
+\section{Your first run in one minute}\label{sec:quick}
+\begin{enumerate}
+\item Press \reset. Choose \field{Controller}: \emph{LQR}, \field{Solver}: \emph{Runge--Kutta 4}, \field{dt}: 0.001.
+\item Type \texttt{20} into \field{T\_final [s]}.
+\item In the \tabname{Initial State} press \btn{Perturbed}: the links lean slightly ($+2.9^\circ$ and $-1.7^\circ$).
+\item Press \play. The cart makes a short move and the links stand still within about 2 s (Figure~\ref{fig:e2_balanced}).
+\item Open the \tabname{Forces} and press \btn{Push →}. The red arrow pushes the upper tip; the controller catches it.
+\item Press \reset. You are ready for the experiments.
+\end{enumerate}
+
+\shot{e2_balanced}{The first run: LQR from the Perturbed start, 3.9 s after Play. The plots show the short
+correction at the start; the links are upright and the cart is back near 0.}
+
+% ================================================================== 5 experiments
+\section{Experiment 1 -- Open-loop dynamics, models and solvers}\label{sec:e1}
+
+\begin{goal}
+See how fast the unstable system falls without control, check that two independently derived models give the same
+motion, and see how the choice of numerical solver changes a long simulation.
+\end{goal}
+
+\begin{theory}
+The simulator offers two derivations of the same equations of motion: \textbf{Model 1} from energies
+(Euler--Lagrange) and \textbf{Model 2} from forces and moments on each body (Newton--Euler). They share no equation, so
+if both give the same motion, a mistake in either would have to be repeated exactly in the other. A \textbf{solver}
+advances the state by one step $dt$: Forward Euler $z_{k+1}=z_k+dt\,f(z_k)$ is first order and adds energy to a
+swinging pendulum; Backward Euler is first order and removes energy; Heun (2nd order) and Runge--Kutta 4 (4th order)
+are much more accurate.
+\end{theory}
+
+\begin{setup}
+\field{Plant}: Model 1 $\cdot$ \field{Controller}: None (Open-Loop) $\cdot$ \field{Solver}: Runge--Kutta 4 $\cdot$
+\field{dt}: 0.001 $\cdot$ \field{T\_final}: \textbf{1} $\cdot$ \tabname{Initial State}: \btn{Perturbed}
+\end{setup}
+
+\subsection*{Part A: the fall}
+\begin{enumerate}
+\item Set up as above and press \play. The run lasts one second.
+\item Watch the links fall (Figure~\ref{fig:e1fall}). When the run stops (\textsf{COMPLETE}), read the telemetry box.
+\item In the angle plot, find the time at which one of the links first passes $0.5$ rad ($29^\circ$).
+\end{enumerate}
+
+\begin{figure}[H]\centering
+\begin{minipage}{0.49\linewidth}\includegraphics[width=\linewidth]{e1_falling}\end{minipage}\hfill
+\begin{minipage}{0.49\linewidth}\includegraphics[width=\linewidth]{e1_fallen}\end{minipage}
+\caption{Open loop from the Perturbed start (here with \field{T\_final} = 5 s). Left: 1.3 s after Play, the links have
+fallen to opposite sides. Right: after 3.9 s the links swing around the cart.}\label{fig:e1fall}
+\end{figure}
+
+\subsection*{Part B: two models}
+\begin{enumerate}[resume]
+\item Press \reset, choose \field{Plant}: \emph{Model 2: Newton--Euler}, press \play\ again.
+\item Compare the telemetry box at $t=1$ s with the result of Model 1.
+\end{enumerate}
+
+\subsection*{Part C: four solvers}
+\begin{enumerate}[resume]
+\item Press \reset. Back to Model 1. Set \field{dt} to \textbf{0.005} and \field{T\_final} to \textbf{20}.
+\item In the \tabname{Initial State} press \btn{Hanging ($\pi$, $\pi$)}, then move the \field{Link 1 Angle} slider to
+about $2.84$ rad ($163^\circ$): the lower link is lifted by $17^\circ$ to the left.
+\item Run with \emph{Forward Euler}, then \reset, \emph{Heun}, \reset, \emph{Runge--Kutta 4}, \reset,
+\emph{Backward Euler}. Each time, look at the swing in the angle plot at the end of the run.
+\end{enumerate}
+
+\begin{expect}
+\begin{itemize}
+\item One link passes 0.5 rad after only about \textbf{0.34 s}, although the start was a tilt of less than $3^\circ$.
+\item Model 1 and Model 2 show \textbf{the same numbers} at $t=1$ s (about $x=0.056$ m, $\theta_1=4.10$ rad): the two
+derivations agree to better than $10^{-10}$.
+\item With $dt=0.005$ s, \textbf{Forward Euler} makes the swing grow (from about $17^\circ$ to about $100^\circ$ in 20 s),
+\textbf{Backward Euler} lets it die out (to about $3^\circ$), \textbf{Heun} and \textbf{RK4} keep it at about $17^\circ$.
+\end{itemize}
+\end{expect}
+
+\begin{record}
+Time at which a link first passes 0.5 rad: \blank\ s\par\smallskip
+At $t=1$ s \quad Model 1: $x=$ \blank[1.6cm] m, $\theta_1=$ \blank[1.6cm] rad \qquad
+Model 2: $x=$ \blank[1.6cm] m, $\theta_1=$ \blank[1.6cm] rad\par\smallskip
+Swing of link 1 at the end [$^\circ$]: \quad FE \blank[1.4cm] \quad Heun \blank[1.4cm] \quad RK4 \blank[1.4cm]
+\quad BE \blank[1.4cm]
+\end{record}
+
+\begin{question}
+\begin{enumerate}
+\item The eigenvalue $+10.39$ rad/s predicts that a tilt doubles every 67 ms. Is your fall time consistent with it?
+\item Why does agreement between two \emph{different} derivations make you trust the model more than running one model
+twice?
+\item Which solver would you choose for a long run, and why is a smaller $dt$ not always the answer?
+\end{enumerate}
+\end{question}
+
+% ------------------------------------------------------------------------------
+\section{Experiment 2 -- LQR: balancing, disturbances and reference}\label{sec:e2}
+
+\begin{goal}
+Balance the pendulum with the linear quadratic regulator, measure how it rejects a push, move the cart to a new
+position, and see how the weight $R$ changes the behaviour.
+\end{goal}
+
+\begin{theory}
+The LQR uses all six states: $u=-K\,(z-z_{\mathrm{ref}})$, limited to $\pm u_{\max}$. The gain $K$ minimises
+\[ J=\int_0^\infty \big(z^TQz+R\,u^2\big)\,dt ,\qquad Q=\mathrm{diag}(Q_x,Q_{\theta_1},Q_{\theta_2},Q_{\dot x},
+Q_{\dot\theta_1},Q_{\dot\theta_2}) ,\]
+for the model linearised at upright. Large entries of $Q$ punish errors; a large $R$ punishes force. With the default
+weights the \tabname{Controller} shows $K=[3.33,\ -260.0,\ 305.2,\ 7.51,\ -9.2,\ 44.3]$. The LQR only works near
+upright; it cannot swing the links up.
+\end{theory}
+
+\begin{setup}
+\field{Plant}: Model 1 $\cdot$ \field{Controller}: LQR $\cdot$ \field{Solver}: Runge--Kutta 4 $\cdot$ \field{dt}: 0.001
+$\cdot$ \field{T\_final}: 20 $\cdot$ \tabname{Initial State}: \btn{Perturbed} $\cdot$ controller settings: \btn{Reset Defaults}
+\end{setup}
+
+\subsection*{Part A: balancing}
+\begin{enumerate}
+\item Press \play\ and watch the first two seconds (Figure~\ref{fig:e2_balanced}).
+\item From the plots, read how long the angles take to stay within $\pm1^\circ$ ($\pm0.0175$ rad), the largest cart
+excursion and the largest force.
+\end{enumerate}
+
+\subsection*{Part B: a push on the upper tip}
+\begin{enumerate}[resume]
+\item While the pendulum balances (after about 4 s), open the \tabname{Forces}. Keep \field{Target}:
+\field{UpperLinkTip}, \field{Link force magnitude} 2 N, \field{Link push duration} 0.1 s, and press \btn{Push →}.
+\item Watch the red arrow and the reaction (Figure~\ref{fig:e2push}). Read the largest angle and the largest force after
+the push.
+\end{enumerate}
+
+\begin{figure}[H]\centering
+\begin{minipage}{0.49\linewidth}\includegraphics[width=\linewidth]{e2_push}\end{minipage}\hfill
+\begin{minipage}{0.49\linewidth}\includegraphics[width=\linewidth]{e2_recovered}\end{minipage}
+\caption{Left: 0.6 s after a 2 N push to the right on the upper tip; the controller drives the cart to the right to get
+under the links. Right: 4 s later the pendulum is upright again.}\label{fig:e2push}
+\end{figure}
+
+\subsection*{Part C: moving the cart}
+\begin{enumerate}[resume]
+\item Still running, press \btn{+0.5 m} under \emph{Live cart reference}. Watch the cart in the rig view and the
+dashed reference in the position plot (Figure~\ref{fig:e2_reference}). Look carefully at the first moment after the
+click: in which direction does the cart move first?
+\end{enumerate}
+
+\shot[0.8\linewidth]{e2_reference}{Reference step to $x_{\mathrm{ref}}=0.5$ m during the run. The cart follows the dashed
+reference while the links stay upright.}
+
+\subsection*{Part D: the weight $R$}
+\begin{enumerate}[resume]
+\item Press \reset\ and \btn{0.0 m} for the reference. In the \tabname{Controller} set \field{Control Effort Weight (R)}
+from 1 to \textbf{10}. Repeat Parts A to C and compare.
+\item Repeat Part B with \field{Target}: \field{LowerLinkTip}.
+\end{enumerate}
+
+\begin{expect}
+\begin{center}\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & $R=1$ (default) & $R=10$\\ \midrule
+time until both angles stay within $\pm1^\circ$ & about 1.8 s & about 2.3 s\\
+largest cart excursion at the start & about 0.23 m & about 0.43 m\\
+largest force at the start & about 18 N & about 17 N\\
+after a 2 N push on the upper tip: largest angle / force & about $11^\circ$ / 47 N & about $13^\circ$ / 38 N\\
+after a 2 N push on the lower tip: largest angle / force & about $8^\circ$ / 21 N & about $10^\circ$ / 20 N\\
+time to reach 0.48 m after the reference step & about 4.2 s & about 6.2 s\\ \bottomrule
+\end{tabular}
+\end{center}
+At the reference step the cart first moves a little \emph{backwards}: it must tilt the links towards the target before
+it can accelerate there.
+\end{expect}
+
+\begin{record}
+\begin{tabular}{@{}lcc@{}}
+& $R=1$ & $R=10$\\
+Settling time (angles within $\pm1^\circ$) [s] & \blank & \blank\\[3pt]
+Largest $|x|$ at the start [m] & \blank & \blank\\[3pt]
+Largest $|u|$ after the upper-tip push [N] & \blank & \blank\\[3pt]
+Largest angle after the upper-tip push [$^\circ$] & \blank & \blank\\[3pt]
+Time to reach the new reference [s] & \blank & \blank\\
+\end{tabular}
+\end{record}
+
+\begin{question}
+\begin{enumerate}
+\item Why is a push on the upper tip harder for the controller than the same push on the lower tip?
+\item Explain with $J$ why a larger $R$ gives smaller forces but larger and slower cart motion.
+\item Why must the cart first move away from the new reference? (Think of balancing a broom on your hand.)
+\end{enumerate}
+\end{question}
+
+% ------------------------------------------------------------------------------
+\section{Experiment 3 -- Cascade PID and integral action}\label{sec:e3}
+
+\begin{goal}
+Balance the pendulum with three nested PID loops, apply a constant force to the cart, and see how the integral term of
+the cart loop changes the steady offset. Then change the plant and let the controller re-tune itself.
+\end{goal}
+
+\begin{theory}
+\begin{minipage}[c]{0.55\linewidth}
+Each loop gives the set point of the next one:
+\begin{align*}
+\theta_2^\ast &= K_{p,x}e_x+K_{i,x}\!\textstyle\int\! e_x+K_{d,x}\dot e_x,\\
+\theta_1^\ast &= K_{p,2}e_2+K_{i,2}\!\textstyle\int\! e_2+K_{d,2}\dot e_2,\\
+u &= K_{p,1}e_1+K_{i,1}\!\textstyle\int\! e_1+K_{d,1}\dot e_1,
+\end{align*}
+with $e_x=x_{\mathrm{ref}}-x$, $e_2=\theta_2^\ast-\theta_2$, $e_1=\theta_1^\ast-\theta_1$ (signs as in the code).
+The default gains are derived from an LQR design, so the result is close to the LQR; all integral gains start at 0.
+\end{minipage}\hfill
+\begin{minipage}[c]{0.42\linewidth}\centering
+\begin{tikzpicture}[font=\scriptsize,>=Stealth,
+  b/.style={draw=dlsblue,fill=dlslight,rounded corners=2pt,minimum width=1.25cm,minimum height=0.6cm,align=center}]
+  \node[b] (o) at (0,1.6) {cart loop};
+  \node[b] (m) at (0,0.6) {link 2 loop};
+  \node[b] (i) at (0,-0.4) {link 1 loop};
+  \node[b,fill=orange!15,draw=orange!70!black] (p) at (0,-1.4) {cart + links};
+  \draw[->] (-1.6,1.6) node[left]{$x_{\mathrm{ref}}$} -- (o);
+  \draw[->] (o) -- node[right]{$\theta_2^\ast$} (m);
+  \draw[->] (m) -- node[right]{$\theta_1^\ast$} (i);
+  \draw[->] (i) -- node[right]{$u$} (p);
+  \draw[->] (p.east) -- ++(0.9,0) |- node[pos=0.25,right]{$x$} (o.east);
+  \draw[->] (p.east)++(0.55,0) |- node[pos=0.6,above]{$\theta_2$} (m.east);
+  \draw[->] (p.east)++(0.25,0) |- node[pos=0.7,above]{$\theta_1$} (i.east);
+\end{tikzpicture}
+\end{minipage}
+\end{theory}
+
+\begin{setup}
+\field{Controller}: Cascade PID $\cdot$ \field{Solver}: Runge--Kutta 4 $\cdot$ \field{dt}: 0.001 $\cdot$
+\field{T\_final}: 30 $\cdot$ \tabname{Initial State}: \btn{Perturbed} $\cdot$ \tabname{Forces}: reference \btn{0.0 m},
+\field{Cart force} 5 N $\cdot$ controller settings: \btn{Reset Defaults}
+\end{setup}
+
+\begin{minipage}[t]{0.30\linewidth}\vspace{0pt}
+\includegraphics[width=\linewidth]{tab_pid}
+\captionof{figure}{\tabname{Controller} of the cascade PID.}\label{fig:tabpid}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.66\linewidth}\vspace{0pt}
+\subsection*{Part A: constant force on the cart}
+\begin{enumerate}
+\item Press \play. The pendulum balances, like with the LQR.
+\item After about 4 s, open the \tabname{Forces} and press \btn{Cart →}: a constant 5 N pushes the cart to the right.
+\item Wait until the cart stops (Figure~\ref{fig:e3_offset}). Read its final position, then press \btn{Stop force}.
+\end{enumerate}
+\subsection*{Part B: integral action}
+\begin{enumerate}[resume]
+\item Press \reset. In the \tabname{Controller} set \field{Outer Cart Integral} ($K_{i,x}$) to \textbf{0.02}.
+\item Repeat Part A and compare the final position.
+\item Try $K_{i,x}=0.05$. What happens now?
+\end{enumerate}
+\subsection*{Part C: a heavier upper link}
+\begin{enumerate}[resume]
+\item Press \reset, restore $K_{i,x}=0$ (\btn{Reset Defaults}). In the \tabname{Plant} set \field{Upper Link Mass}
+$m_2=0.9$ kg. Run once with the default gains.
+\item Press \reset, then \btn{Auto-Calculate for Model} in the \tabname{Controller}. Note how the inner-loop gains change
+and run again.
+\end{enumerate}
+\end{minipage}
+
+\shot{e3_offset}{Cascade PID with a constant 5 N cart force, $K_{i,x}=0$: the cart settles about 1.65 m to the right
+with the links upright. The controller balances the force by leaning the links slightly against it.}
+
+\begin{expect}
+\begin{itemize}
+\item Without the force the cascade PID balances in about 1.8 s, very much like the LQR.
+\item With 5 N on the cart and $K_{i,x}=0$ the cart comes to rest at about \textbf{1.65 m}, close to the rail stop.
+\item With $K_{i,x}=0.02$ the offset drops to about \textbf{0.66 m}; with $0.05$ the response oscillates and the cart
+reaches the end of the rail ($1.8$ m) before it settles.
+\item With $m_2=0.9$ kg the default gains still balance. \btn{Auto-Calculate} raises the inner gains (for example
+$K_{p,1}$ from 257.9 to about 290 N/rad and $K_{d,1}$ from 9.43 to about 10.4 N\,s/rad).
+\end{itemize}
+\end{expect}
+
+\begin{record}
+Final cart position with 5 N: \quad $K_{i,x}=0$: \blank\ m \qquad $K_{i,x}=0.02$: \blank\ m\par\smallskip
+Behaviour with $K_{i,x}=0.05$: \blank[9cm]\par\smallskip
+$K_{p,1}$ and $K_{d,1}$ after Auto-Calculate ($m_2=0.9$ kg): \blank[1.8cm] N/rad, \blank[1.8cm] N\,s/rad
+\end{record}
+
+\begin{question}
+\begin{enumerate}
+\item With a constant force on the cart, why can the pendulum still be upright and at rest? Which force balances the
+5 N?
+\item The integral term reduces the offset but does not remove it in 30 s here. Which loops have no integral term, and
+why could that matter? Why does a large $K_{i,x}$ make the system oscillate?
+\item What does the LQR do with the same constant force? (Try it: Experiment 2 settings, \btn{Cart →}.)
+\end{enumerate}
+\end{question}
+
+% ------------------------------------------------------------------------------
+\section{Experiment 4 -- Swing-up from hanging}\label{sec:e4}
+
+\begin{goal}
+Start with both links hanging down and bring them to the upright position with the team's swing-up supervisor.
+Follow the three modes of the supervisor and see when it hands over to the LQR.
+\end{goal}
+
+\begin{theory}
+The supervisor switches between three modes (Figure~\ref{fig:modes}). In \textbf{SwingUp} it moves the cart so that
+the energy of the links grows towards the energy of the upright position (energy shaping with partial feedback
+linearisation). It measures how close the state is to upright with the Lyapunov function of the LQR, $V=e^TPe$, and
+compares it with $c_{\mathrm{sat}}$, the largest level the LQR can handle without hitting $u_{\max}$. When
+$V<\alpha\,c_{\mathrm{sat}}$ it enters \textbf{Capture}: it simulates the LQR on a copy of the plant for $T_h=1.5$ s and
+hands over only if that test succeeds. In \textbf{Balance} the LQR holds the links; after a large disturbance
+($V>\beta\,c_{\mathrm{sat}}$ or an angle beyond $90^\circ$ for $t_{\mathrm{dwell}}$) it falls back to SwingUp.
+\end{theory}
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\small,>=Stealth,
+  m/.style={draw,rounded corners=4pt,minimum width=2.8cm,minimum height=1.0cm,align=center,thick}]
+  \node[m,draw=orange!80!black,fill=orange!10] (s) at (0,0) {\textbf{SwingUp}\\\footnotesize pump energy};
+  \node[m,draw=dlsblue,fill=dlslight] (c) at (5,0) {\textbf{Capture}\\\footnotesize test LQR on a copy};
+  \node[m,draw=green!50!black,fill=green!8] (b) at (10,0) {\textbf{Balance}\\\footnotesize LQR holds upright};
+  \draw[->,thick] (s) -- node[above]{$V<\alpha\,c_{\mathrm{sat}}$} (c);
+  \draw[->,thick] (c) -- node[above]{test passed} (b);
+  \draw[->,thick] (c.south) to[bend left=25] node[below]{test failed} (s.south);
+  \draw[->,thick] (b.north) to[bend right=18] node[above]{$V>\beta\,c_{\mathrm{sat}}$ or $|\theta|>90^\circ$ for $t_{\mathrm{dwell}}$} (s.north);
+\end{tikzpicture}
+\caption{Modes of the Swing-Up Supervisor.}\label{fig:modes}
+\end{figure}
+
+\begin{setup}
+\tabname{Plant}: \btn{Reset Parameters to Default} $\cdot$ \field{Controller}: Swing-Up Supervisor $\cdot$
+\field{Solver}: Runge--Kutta 4 $\cdot$ \field{dt}: 0.001 $\cdot$ \field{T\_final}: 20 $\cdot$ \tabname{Initial State}:
+\btn{Hanging ($\pi$, $\pi$)}
+\end{setup}
+
+\begin{enumerate}
+\item \emph{First, the LQR alone.} Choose \field{Controller}: LQR, start from \btn{Hanging}, press \play. Nothing
+useful happens: the LQR was designed for upright. Press \reset.
+\item Choose \field{Controller}: Swing-Up Supervisor. The \emph{Swing-Up Switch} panel appears at the top right of the
+rig view (Figure~\ref{fig:e4_setup}). Open the \tabname{Controller}: its summary line shows the mode and $V/c_{\mathrm{sat}}$.
+\item Press \play. Watch the cart swing the links higher and higher (Figure~\ref{fig:e4run}).
+\item Follow the panel: \textsf{SWING-UP} with \emph{Scanning} and the predicted time of the next window, then the
+gate, then \textsf{BALANCE} with \emph{LQR-Locked}. Note the times.
+\item When the links are balanced, open the \tabname{Forces} and give a 2 N \btn{Push →} on the upper tip: the
+supervisor stays in Balance. Then set \field{Link force magnitude} to 25 N and \field{Link push duration} to 0.3 s and
+push again: the links fall, and the supervisor goes back to SwingUp.
+\end{enumerate}
+
+\shot[0.8\linewidth]{e4_setup}{Hanging start with the supervisor selected. The Swing-Up Switch panel shows the gate: far
+from upright, $V/c_{\mathrm{sat}}$ is huge.}
+
+\begin{figure}[H]\centering
+\begin{minipage}{0.49\linewidth}\includegraphics[width=\linewidth]{e4_swingup}\end{minipage}\hfill
+\begin{minipage}{0.49\linewidth}\includegraphics[width=\linewidth]{e4_capture}\end{minipage}
+\caption{SwingUp mode. Left: 1.4 s after Play the cart has started to pump. Right: 3.8 s, the links go over the top; the
+panel shows \emph{Scanning} with the next predicted window in 0.40 s.}\label{fig:e4run}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{e4_balance}
+\caption{11.5 s after Play the links are balanced. \callno{A} The Swing-Up Switch panel: mode \textsf{BALANCE},
+\emph{LQR-Locked}. \callno{B} The summary line in the \tabname{Controller}: mode, $V/c_{\mathrm{sat}}$, $c_{\mathrm{sat}}=210.8$
+and the LQR gain $K$.}\label{fig:e4_balance}
+\end{figure}
+
+\begin{expect}
+\begin{itemize}
+\item The first capture test starts after about \textbf{1.9 s}; the supervisor reaches \textsf{BALANCE} after about
+\textbf{6.3 s} and keeps it.
+\item The cart travels up to about \textbf{1.05 m} from the centre, and the force reaches the 80 N limit during the
+swing.
+\item The angles in the telemetry box may show several turns (e.g. $-18.8$ rad): the links went over the top. In the
+plots the angles are shown as they are; $\theta=\pm2\pi$ is upright too.
+\item A 2 N push is rejected in Balance; the 25 N, 0.3 s push sends the supervisor back to SwingUp.
+\end{itemize}
+\end{expect}
+
+\begin{record}
+Time of the first Capture: \blank\ s \qquad Time of Balance: \blank\ s\par\smallskip
+Largest cart excursion $|x|$: \blank\ m \qquad Does the force reach $u_{\max}$? \blank[2cm]\par\smallskip
+Modes seen after the 25 N push: \blank[8cm]
+\end{record}
+
+\begin{question}
+\begin{enumerate}
+\item Why can the LQR not swing the links up, although it balances them so well?
+\item Why does the supervisor test the LQR on a \emph{copy} of the plant before switching, instead of switching as soon
+as the angles are small?
+\item Change $\alpha$ (\field{Pre-Gate Factor}) from 5 to 2 and run again. Is the capture earlier or later? Why?
+\end{enumerate}
+\end{question}
+
+% ================================================================== 6 hand in
+\section{Saving your work and handing it in}\label{sec:handin}
+
+\begin{itemize}
+\item \textbf{Parameter file.} \btn{Save} writes all settings (plant, controller, solver, $dt$, \field{T\_final},
+initial state, reference) to \texttt{diplabsim-parameters.json} in your download folder. Rename it, e.g.
+\texttt{exp2\_R10.json}. \btn{Load} (only while \textsf{IDLE}) reads such a file back; the server checks every value
+first and refuses the file with a message if one is out of range.
+\item \textbf{Screenshot.} The web laboratory has no export button yet. Take a screenshot of the browser window: Windows
+\texttt{Win+Shift+S}, macOS \texttt{Cmd+Shift+4}. Take it before \reset, because \reset\ clears the plots. A short
+\field{T\_final} makes the plots easier to read.
+\item \textbf{Hand in} one PDF with: the four \emph{Write down} boxes, one screenshot per experiment, the answers to
+the questions; plus the \texttt{.json} files of the runs you report.
+\end{itemize}
+
+% ================================================================== 7 trouble
+\section{If something does not work}\label{sec:trouble}
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{error}
+\caption{A refused input: \field{T\_final} was set to 900 s, longer than the server allows. The red bar under the top
+bar says why; press \btn{Dismiss}.}\label{fig:error}
+\end{figure}
+
+\begin{center}\small
+\begin{longtable}{@{}p{4.6cm}p{4.4cm}p{6.0cm}@{}}
+\toprule
+\textbf{What you see} & \textbf{Why} & \textbf{What to do}\\ \midrule
+\endhead
+\emph{Cannot reach the DipLabSim API server} (Figure~\ref{fig:noserver}) & The server (Terminal 1) is not running. &
+Start it, wait for \texttt{Now listening on}, press \btn{Retry Connection to Server}.\\
+Browser: \emph{this site can't be reached} & The page (Terminal 2) is not running. & Start Terminal 2.\\
+Selectors and sliders are grey & A run exists (\textsf{RUNNING} or \textsf{PAUSED}). & Press \reset.\\
+\btn{Push} and \btn{Cart} buttons do nothing & The run is not \textsf{RUNNING}. & Press \play\ or \btn{Resume} first.\\
+Red \emph{Server Alert}, e.g. \emph{A run may last at most 600 s} & A setting is outside its allowed range. & Read the
+message, correct the value, press \btn{Dismiss}.\\
+The run stops with \textsf{ERROR} and a message about numerical limits & The solver diverged: large $dt$, or an
+extreme plant or force. & \reset, choose RK4 and $dt=0.001$.\\
+The plots are squeezed at the left & \field{T\_final} is much longer than the part you look at. & Use a shorter
+\field{T\_final} (10--30 s).\\
+The links fall although a controller is selected & The start is too far from upright for LQR or PID, or the plant was
+changed a lot. & Start from \btn{Perturbed}; use \btn{Auto-Calculate for Model}; use the Swing-Up Supervisor from
+hanging.\\
+Strange characters in names, e.g. \texttt{Cart \^{a}\textdagger\textquoteright{} Link 2} & A known text-encoding fault of this version (GitHub
+issue \#3). & Read it as \emph{Cart → Link 2}; it does not affect the results.\\
+Decimals shown with a comma (\texttt{0,1}) & The browser uses your language settings. & Type numbers as the box
+shows them.\\
+\texttt{npm install} fails with \emph{lightningcss} or \emph{oxide} & A 32-bit Node.js is installed. & Install the
+64-bit Node.js LTS; \texttt{node -p "process.arch"} must print \texttt{x64}.\\
+Port 5063 or 5173 already in use & An old server is still running. & Close the old terminal or stop the process,
+then start again.\\ \bottomrule
+\end{longtable}
+\end{center}
+
+% ================================================================== 8 reference
+\section{Reference}\label{sec:ref}
+
+\subsection{Plant parameters}
+\begin{center}\small
+\begin{tabular}{@{}llllll@{}}
+\toprule
+\textbf{Group} & \textbf{Parameter} & \textbf{Symbol} & \textbf{Unit} & \textbf{Default} & \textbf{Range}\\ \midrule
+Masses & cart mass & $M$ & kg & 1.5 & 0.1 -- 10\\
+ & lower / upper link mass & $m_1$, $m_2$ & kg & 0.5, 0.75 & 0.01 -- 2\\
+Geometry & lower / upper link length & $L_1$, $L_2$ & m & 0.5, 0.75 & 0.05 -- 1.5\\
+ & joint to centre of mass & $l_1$, $l_2$ & m & 0.25, 0.375 & 0.001 -- $L_i$\\
+Inertias & inertia about the centre of mass & $J_1$, $J_2$ & kg\,m$^2$ & 0.010417, 0.035156 & $10^{-6}$ -- 1\\
+Environment & gravity & $g$ & m/s$^2$ & 9.81 & 0 -- 20\\
+Damping & cart viscous damping & $b$ & N\,s/m & 0 & 0 -- 5\\
+ & cart/lower joint, lower/upper joint & $c_1$, $c_2$ & N\,m\,s/rad & 0 & 0 -- 0.5\\ \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Controller settings}
+\begin{center}\small
+\begin{tabular}{@{}lp{6.3cm}ll@{}}
+\toprule
+\textbf{Controller} & \textbf{Setting} & \textbf{Default} & \textbf{Range}\\ \midrule
+LQR & $Q_x$, $Q_{\theta_1}$, $Q_{\theta_2}$ (position and angle weights) & 12, 60, 120 & 0.1/1 -- 500/2000\\
+ & $Q_{\dot x}$, $Q_{\dot\theta_1}$, $Q_{\dot\theta_2}$ (velocity weights) & 8, 6, 12 & 0 -- 500\\
+ & $R$ (control effort weight) & 1 & 0.01 -- 50\\
+ & $u_{\max}$ (saturation) & 80 N & 5 -- 100 N\\ \midrule
+Cascade PID & cart loop $K_{p,x}$, $K_{i,x}$, $K_{d,x}$ & 0.0101, 0, 0.0234 & 0 -- 2 (0.5 for $K_i$)\\
+ & link 2 loop $K_{p,2}$, $K_{i,2}$, $K_{d,2}$ & 1.163, 0, 0.1681 & 0 -- 20\\
+ & link 1 loop $K_{p,1}$, $K_{i,1}$, $K_{d,1}$ & 257.92, 0, 9.43 & 0 -- 5000\\
+ & $u_{\max}$ & 80 N & 5 -- 100 N\\ \midrule
+Swing-Up & $\alpha$ pre-gate factor ($V<\alpha c_{\mathrm{sat}}$) & 5 & 1 -- 9\\
+Supervisor & $\beta$ fallback factor ($V>\beta c_{\mathrm{sat}}$) & 10 & 10 -- 50\\
+ & $T_{\mathrm{look}}$ look-ahead horizon & 0.4 s & 0 -- 1.5 s\\
+ & $T_h$ capture test horizon & 1.5 s & 0.25 -- 5 s\\
+ & $\rho$ required decay of $V$ over $T_h$ & 0.3 & 0.01 -- 0.99\\
+ & $t_{\mathrm{dwell}}$ fallback dwell time & 0.05 s & 0 -- 0.5 s\\
+ & $u_{\max}$ & 80 N & 5 -- 100 N\\ \bottomrule
+\end{tabular}
+\end{center}
+
+\clearpage
+\subsection{Run settings and live inputs}
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Setting} & \textbf{Values} & \textbf{Default}\\ \midrule
+Solver & Forward Euler, Heun, Runge--Kutta 4, Backward Euler & Runge--Kutta 4\\
+$dt$ & 0.0001, 0.0005, 0.001, 0.002, 0.005, 0.01 s & 0.001 s\\
+\field{T\_final} & 1 -- 600 s & 120 s\\
+Frames sent to the page & every 0.01 s (100 per second) & --\\
+Initial state & $x\in[-1.8,1.8]$ m, $\theta_1,\theta_2\in[-\pi,\pi]$ rad, velocities 0 & Perturbed $(0, 0.05, -0.03)$\\
+Reference $x_{\mathrm{ref}}$ & $-1.8$ -- $1.8$ m, also during a run & 0\\
+Cart force / pulse & 0 -- 30 N; pulse 0.001 -- 5 s & 5 N, 0.1 s\\
+Link push & upper or lower tip, 0 -- 30 N, 0.001 -- 5 s & upper tip, 2 N, 0.1 s\\
+Total cart force & clipped to $\pm100$ N & --\\ \bottomrule
+\end{tabular}
+\end{center}
+
+\appendix
+\section{The desktop version}
+The repository also contains the original Windows desktop application (WPF) with the same simulation core. Start it
+with \texttt{dotnet run --project DipLabSim.UI} (Windows only). Its window has the same parts -- selectors at the top,
+the four tabs on the left, the rig view and three plots on the right -- so the experiments of this guide can be done
+there in the same way. Use the web laboratory unless the assistant tells you otherwise; the numbers in this guide were
+measured with it.
+
+\end{document}
