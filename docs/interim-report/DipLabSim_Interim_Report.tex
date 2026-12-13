@@ -14,6 +14,7 @@
 \usepackage{enumitem}
 \usepackage{fancyhdr}
 \usepackage{caption}
+\usepackage{float}
 \usepackage[hidelinks]{hyperref}
 % Long file and class names may move to the next line instead of running into the margin.
 \setlength{\emergencystretch}{3em}
@@ -309,7 +310,7 @@ DipLabSim uses a \emph{ports and adapters} architecture (Figure~\ref{fig:desktop
 \subsection{Week-by-week progress}
 Table~\ref{tab:progress} summarises the term from Week 1 through final verification on 13 December 2026.
 
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
 \caption{Progress over the term (from reports and repository commit history).}
 \label{tab:progress}
@@ -334,7 +335,9 @@ Week 2 (Oct.) & Newton--Euler derivation and equivalence proof; reference parame
 \section{Technologies and architecture}
 
 \subsection{Technology choices}
-\begin{table}[htbp]
+All parts of DipLabSim are written in C\# on .NET 10, so the same physics, solver and controller code runs in the desktop application and in the web server. Each layer uses the library best suited to its job, as summarised in Table~\ref{tab:tech}.
+
+\begin{table}[H]
 \centering
 \caption{Technologies used across desktop, web and verification.}
 \label{tab:tech}
