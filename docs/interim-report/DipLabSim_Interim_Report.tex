@@ -69,6 +69,8 @@
 \newcommand{\Pass}{\textcolor{passgreen}{\textbf{Pass}}}
 \newcommand{\Impl}{\textcolor{passgreen}{\textbf{Impl.}}}
 
+% Long file and class names may move to the next line instead of running into the margin.
+\setlength{\emergencystretch}{3em}
 \begin{document}
 
 % ==================================================================== TITLE PAGE
@@ -280,8 +282,8 @@ Code & Requirement (shortened) & Status \\
 \texttt{DLS.F.13} & Halving the step divides the error by $2^p$ within $10\%$ & \Pass \\
 \texttt{DLS.F.14} & Backward Euler solved iteratively; stops with a message if it does not converge & \Pass \\
 \texttt{DLS.F.20} & Model, solver, step, $T_s$, parameters and initial state editable only while paused & \Pass \\
-\texttt{DLS.F.30} & Built-in reference discrete LQR at $T_s$, user-set $Q, R, T_s$, gains displayed & \Pass \\
-\texttt{DLS.F.33} & Initial state with presets upright, hanging, perturbed & \Pass \\
+\texttt{DLS.F.24} & Built-in reference discrete LQR at $T_s$, user-set $Q, R, T_s$, gains displayed & \Pass \\
+\texttt{DLS.F.27} & Initial state with presets upright, hanging, perturbed & \Pass \\
 \texttt{DLS.P.1} & From $\theta_1=\theta_2=5^\circ$: not lost, angles settled within $\pm 0.5^\circ$ by $4.0\,\text{s}$, $|x|\le 0.5\,\text{m}$, no saturation & \Pass \\
 \texttt{DLS.P.2} & Set-point step $0\to 0.5\,\text{m}$: overshoot $\le 10\%$, angles within $\pm 5^\circ$, settled within $\pm 5\,\text{cm}$ by $4.0\,\text{s}$ & \Pass \\
 \texttt{DLS.P.3} & Tip pulse $0.1\,\text{s}$ ($1\,\text{N}$ upper or $2\,\text{N}$ lower): not lost, $|x|\le 1.0\,\text{m}$, settled by $5.0\,\text{s}$ & \Pass \\
@@ -297,7 +299,7 @@ Code & Requirement (shortened) & Status \\
 \subsection{Changes to the requirements during the term}
 Three sets of changes were recorded in the DLS-REQ v1.2 / DLS-TST v1.1 change record (\texttt{docs/DLS-REQ\_v1.2\_and\_DLS-TST\_v1.1\_Changelog.md}):
 \begin{itemize}
-  \item \textbf{Instructor review changes:} The live speed selector ($0.25\times\text{--}2\times$, \texttt{DLS.F.16}) is not offered in the web laboratory, which always runs at $1\times$ real time (batch execution remains available via \texttt{POST /api/simulation/run}); the desktop application retains the selector. Every plot offers PNG export, zoom, pan and autoscale, alongside SI CSV signal export (\texttt{DLS.F.36, I.11}).
+  \item \textbf{Instructor review changes:} The live speed selector ($0.25\times\text{--}2\times$, \texttt{DLS.F.16}) is not offered in the web laboratory, which always runs at $1\times$ real time (batch execution remains available via \texttt{POST /api/simulation/run}); the desktop application retains the selector. Every plot offers PNG export, zoom, pan and autoscale, alongside SI CSV signal export (\texttt{DLS.F.30, I.11}).
   \item \textbf{Single rig actuator limit $u_{\max}=80\,\text{N}$ and editable $x_{\lim}$:} Both $x_{\lim}$ ($0.5\text{--}5.0\,\text{m}$) and $u_{\max}$ ($1\text{--}100\,\text{N}$, reference $80\,\text{N}$) are plant/rig parameters so the actuator limit does not change across controllers and matches the Monte Carlo--validated Swing-Up Supervisor. In \texttt{DLS-TST v1.1}, \texttt{AT.8} (\texttt{S6}) accordingly uses a $3\,\text{N}$ upper-tip push.
   \item \textbf{Unbounded live duration with bounded memory (\texttt{DLS.P.9}):} Live runs accept an empty or zero \texttt{T\_final} (running until stopped) while \texttt{RunLog} keeps memory bounded ($\le 500\,000$ uniformly spaced samples, verified over a 30-minute run).
 \end{itemize}
@@ -335,7 +337,7 @@ Week 2 (Oct.) & Newton--Euler derivation and proof that both models are identica
 4 Dec. & Improved swing-up law (link phase alignment, smooth start-up kick, soft rail repulsion), look-ahead prediction of the next hand-over window, swing-up status display on the animation, camera fix at the rail. \\
 5 Dec. & Instructor's revisions of the desktop application on the branch \texttt{hoca-revizyonlari}; first Turkish laboratory guide. \\
 6 Dec. & Web laboratory (\texttt{DipLabSim.Simulation}, ASP.NET Core API with SignalR, React page) merged into \texttt{master}; student lab guide DLS-LAB and the DLS-TRP test program. \\
-13 Dec. & Full closure of all test failures and remaining items: $T_s$ ZOH ($1\text{--}50\,\text{ms}$), 12-term Taylor ZOH LQR ($0.00\%$ deviation), editable $x_{\lim}$ and $u_{\max}=80\,\text{N}$, separate controller plant model (\texttt{AT.9}), upright \texttt{LinksLost} supervisor (\texttt{AT.8}), \texttt{StoppedOnFault} (\texttt{IT.16}), variable-naming numerical faults (\texttt{IT.18}), unbounded live runs and bounded \texttt{RunLog} (\texttt{IT.22}), versioned JSON config on both UIs (\texttt{IT.19}), live open-loop poles (\texttt{DM.5}), SI CSV export with $1\,\text{ms}$ pulse peak preservation (\texttt{AT.16}), deterministic JSON scenarios (\texttt{AT.17}), desktop \texttt{Step} and live $x_{\text{ref}}$, per-field validation (\texttt{AT.14}), \texttt{InvariantCulture} (\texttt{I.8}), $1366\times 768$ and redraw tests (\texttt{I.9, AT.13}), DLS-REQ v1.2 / DLS-TST v1.1 change record, DLS-LAB v1.1, merge to \texttt{master} and release tag \texttt{v1.2.0}. \\
+13 Dec. & Full closure of all test failures and remaining items: $T_s$ ZOH ($1\text{--}50\,\text{ms}$), 12-term Taylor ZOH LQR ($0.00\%$ deviation), editable $x_{\lim}$ and $u_{\max}=80\,\text{N}$, separate controller plant model (\texttt{AT.9}), upright \texttt{LinksLost} supervisor (\texttt{AT.8}), \texttt{StoppedOnFault} (\texttt{IT.13}), variable-naming numerical faults (\texttt{IT.15}), unbounded live runs and bounded \texttt{RunLog} (\texttt{IT.19}), versioned JSON config on both UIs (\texttt{IT.16}), live open-loop poles (\texttt{DM.5}), SI CSV export with $1\,\text{ms}$ pulse peak preservation (\texttt{AT.14}), deterministic JSON scenarios (\texttt{AT.15}), desktop \texttt{Step} and live $x_{\text{ref}}$, per-field validation (\texttt{AT.12}), \texttt{InvariantCulture} (\texttt{I.8}), $1366\times 768$ and redraw tests (\texttt{I.9, AT.11}), DLS-REQ v1.2 / DLS-TST v1.1 change record, DLS-LAB v1.1, merge to \texttt{master} and release tag \texttt{v1.2.0}. \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -430,11 +432,11 @@ The Lagrangian $\mathcal{L} = T - V$ and $\frac{d}{dt}\frac{\partial\mathcal{L}}
 \begin{equation}\label{eq:eom}
   M(\boldsymbol{q})\ddot{\boldsymbol{q}} + C(\boldsymbol{q},\dot{\boldsymbol{q}})\dot{\boldsymbol{q}} + G(\boldsymbol{q}) = \boldsymbol{Q}_u + \boldsymbol{Q}_d + \boldsymbol{Q}_F,
 \end{equation}
-\[
+\begin{gather*}
   M = \begin{bmatrix} d_1 & d_2\cos\theta_1 & d_3\cos\theta_2 \\ d_2\cos\theta_1 & d_4 & d_5\cos\delta \\ d_3\cos\theta_2 & d_5\cos\delta & d_6 \end{bmatrix},\quad
-  C\dot{\boldsymbol{q}} = \begin{bmatrix} -d_2\sin\theta_1\,\dot{\theta}_1^2 - d_3\sin\theta_2\,\dot{\theta}_2^2 \\ d_5\sin\delta\,\dot{\theta}_2^2 \\ -d_5\sin\delta\,\dot{\theta}_1^2 \end{bmatrix},\quad
+  C\dot{\boldsymbol{q}} = \begin{bmatrix} -d_2\sin\theta_1\,\dot{\theta}_1^2 - d_3\sin\theta_2\,\dot{\theta}_2^2 \\ d_5\sin\delta\,\dot{\theta}_2^2 \\ -d_5\sin\delta\,\dot{\theta}_1^2 \end{bmatrix},\\
   G = -g \begin{bmatrix} 0 \\ d_2\sin\theta_1 \\ d_3\sin\theta_2 \end{bmatrix},
-\]
+\end{gather*}
 with $\delta = \theta_1 - \theta_2$, $\boldsymbol{Q}_u = [u,0,0]^T$, $\boldsymbol{Q}_d = [-b\dot{x},\ -c_1\dot{\theta}_1 + c_2(\dot{\theta}_2-\dot{\theta}_1),\ -c_2(\dot{\theta}_2-\dot{\theta}_1)]^T$, and the tip force obtained by virtual work:
 \begin{equation}
   \boldsymbol{Q}_F = \begin{cases}
@@ -451,7 +453,8 @@ Let $\boldsymbol{P} = (P_x, P_y)$ be the force of the cart on the lower link and
 \end{equation}
 where $F_1$ or $F_2$ is the tip force at the selected tip. The cart balance $M\ddot{x} = u - P_x - b\dot{x}$ and the two moment balances about the link COMs,
 \begin{align}
-  J_1\ddot{\theta}_1 &= -l_1(P_x\cos\theta_1 - P_y\sin\theta_1) - (L_1-l_1)(R_x\cos\theta_1 - R_y\sin\theta_1 - F_1\cos\theta_1) - c_1\dot{\theta}_1 + c_2(\dot{\theta}_2-\dot{\theta}_1), \\
+  J_1\ddot{\theta}_1 &= -l_1(P_x\cos\theta_1 - P_y\sin\theta_1) - (L_1-l_1)(R_x\cos\theta_1 - R_y\sin\theta_1 - F_1\cos\theta_1) \nonumber\\
+  &\quad - c_1\dot{\theta}_1 + c_2(\dot{\theta}_2-\dot{\theta}_1), \\
   J_2\ddot{\theta}_2 &= -l_2(R_x\cos\theta_2 - R_y\sin\theta_2) + (L_2-l_2)F_2\cos\theta_2 - c_2(\dot{\theta}_2-\dot{\theta}_1),
 \end{align}
 are three equations affine in $(\ddot{x},\ddot{\theta}_1,\ddot{\theta}_2)$ that reduce term by term to~\eqref{eq:eom}. They are coded independently so that a coding error in one shows up as a disagreement.
@@ -590,8 +593,8 @@ Each solver implements \texttt{IOdeSolver.Step(plant, state, u, F, h)}. Backward
 The order of operations in \texttt{SimulationLoop} (desktop) and \texttt{LabEngine} (web) is identical:
 \begin{enumerate}
   \item fire due JSON scenario events and apply pending live inputs (a new pulse replaces an active one and lasts $\lceil \tau/h \rceil$ whole steps [DLS.F.9]);
-  \item evaluate upright supervision (for LQR/Cascade PID): if $|\theta_1|$ or $|\theta_2| > 30^\circ$, latch \texttt{SimulationRunState.\allowbreak LinksLost} and hold $u_{\text{ctrl}} = 0\,\text{N}$ while integration continues [DLS.F.32];
-  \item on ZOH sampling steps ($k \bmod (T_s/h) == 0$), invoke the controller; any exception or non-finite output transitions immediately to \texttt{StoppedOnFault} naming controller, time and cause [DLS.F.28];
+  \item evaluate upright supervision (for LQR/Cascade PID): if $|\theta_1|$ or $|\theta_2| > 30^\circ$, latch \texttt{SimulationRunState.\allowbreak LinksLost} and hold $u_{\text{ctrl}} = 0\,\text{N}$ while integration continues [DLS.F.26];
+  \item on ZOH sampling steps ($k \bmod (T_s/h) == 0$), invoke the controller; any exception or non-finite output transitions immediately to \texttt{StoppedOnFault} naming controller, time and cause [DLS.F.22];
   \item clip total force $u = \mathrm{clip}(u_{\text{ctrl}} + u_{\text{manual}} + u_{\text{pulse}},\ \pm u_{\max})$ [DLS.F.7];
   \item advance one solver step and enforce track stops $|x|\le x_{\lim}$ (zeroing inward velocity) [DLS.F.6];
   \item check every state component for non-finite values (naming exact time and variable on fault [DLS.F.18]), log to bounded \texttt{RunLog} and preserve $1\,\text{ms}$ pulse peaks across output intervals [DLS.I.4, P.9].
@@ -604,7 +607,7 @@ double u = -(_kx * ex + _kTheta1 * WrapAngle(eTheta1) + _kTheta2 * WrapAngle(eTh
            + _kDx * edx + _kDTheta1 * edTheta1 + _kDTheta2 * edTheta2);
 return Math.Clamp(u, -_maxForce, _maxForce);
 \end{lstlisting}
-Because the design uses exact ZOH discretisation at $T_s=5\,\text{ms}$, the computed gain vector matches the MATLAB prototype in \texttt{DLS.IT.13} to \textbf{0.00\%} deviation.
+Because the design uses exact ZOH discretisation at $T_s=5\,\text{ms}$, the computed gain vector matches the MATLAB prototype in \texttt{DLS.IT.12} to \textbf{0.00\%} deviation.
 
 \subsection{Supervisor in code}
 \texttt{SwingUpSupervisorController} implements \texttt{ISampledController} and \texttt{IRunSupervised\allowbreak Controller} (opting out of the $30^\circ$ upright cutoff). All shadow-plant and rollout buffers are pre-allocated in \texttt{Initialize}, and automated tests assert 0 bytes allocated over 1000 ticks across all modes.
@@ -643,7 +646,7 @@ The web interface reproduces the desktop layout in the browser (Figures~\ref{fig
 \centering
 \begin{minipage}{0.49\linewidth}\includegraphics[width=\linewidth]{fig/fig8a_swingup.png}\end{minipage}\hfill
 \begin{minipage}{0.49\linewidth}\includegraphics[width=\linewidth]{fig/fig8b_balance.png}\end{minipage}
-\caption{Swing-up from hanging in the web laboratory. Left: \emph{SwingUp} mode scanning for the next LQR window. Right: \emph{Balance}, LQR locked ($V/c_{\text{sat}} = 0.00$).}
+\caption{Swing-up from hanging in the web laboratory. Left: \emph{SwingUp} mode scanning for the next LQR window. Right: \emph{Balance}, LQR locked, 15\,s after Play ($V/c_{\text{sat}} = 0.02$).}
 \label{fig:web_sw}
 \end{figure}
 
@@ -699,8 +702,8 @@ The student lab guide is DLS-LAB (\texttt{docs/lab-guide/DLS-LAB\_lab\_guide.tex
 Three kinds of evidence were collected on the current code (\texttt{master}, tag \texttt{v1.2.0}, Release configuration, 13 December 2026) on the reference computer [DLS.C.5]: AMD64 Family 25 Model 68 (16 logical processors, x64), Windows 11 (\texttt{10.0.26300.0}), .NET SDK \texttt{10.0.402} / Runtime \texttt{10.0.13}:
 \begin{enumerate}
   \item \textbf{Automated suites in the repository:} \texttt{DipLabSim.\allowbreak Numerics.\allowbreak Tests}, \texttt{DipLabSim.\allowbreak Tests} (WPF on real Windows STA threads), and \texttt{DipLabSim.\allowbreak WebVerification.\allowbreak Tests} (17-digit parity, REST/CSV, live 30\,s SignalR run).
-  \item \textbf{Test campaign against DLS-TST v1.1:} \texttt{tools/TestHarness} (\texttt{docs/test-results/results.json}, \texttt{run\_final.txt}) exercising all integration, acceptance and demonstration checks against the product's own engine with RK4 at $1\,\text{ms}$ and ZOH sampling at $T_s = 5\,\text{ms}$.
-  \item \textbf{Demonstrations and inspections:} UI layout ($1366\times 768$, \texttt{I.9}), Turkish locale formatting (\texttt{tr-TR}, \texttt{I.8}), pole display (\texttt{DM.5}), dependency rules (\texttt{IN.1}) and SI units (\texttt{IN.6}).
+  \item \textbf{Test campaign against DLS-TST v1.1:} \texttt{tools/\allowbreak TestHarness} (\texttt{docs/\allowbreak test-results/\allowbreak results.json}, \texttt{run\_final.txt}) exercising all integration, acceptance and demonstration checks against the product's own engine with RK4 at $1\,\text{ms}$ and ZOH sampling at $T_s = 5\,\text{ms}$.
+  \item \textbf{Demonstrations and inspections:} UI layout ($1366\times 768$, \texttt{I.9}), Turkish locale formatting (\texttt{tr-TR}, \texttt{I.8}), pole display (\texttt{DM.5}), dependency rules (\texttt{IN.1}) and SI units (\texttt{IN.3}).
 \end{enumerate}
 
 \subsection{Automated suites}
@@ -714,7 +717,7 @@ Three kinds of evidence were collected on the current code (\texttt{master}, tag
 Suite & Result & Remarks \\
 \midrule
 \texttt{DipLabSim.Numerics.Tests} & \textbf{74 / 74 passed} & model agreement, energy--power balance, solver order, backward-Euler failure, zero allocation, ZOH $T_s$, LQR, PID, supervisor, \texttt{RunLog}/CSV, JSON scenarios, \texttt{LinksLost}, fault states (2\,s) \\
-\texttt{DipLabSim.Tests} (WPF STA) & \textbf{20 / 20 passed} & WPF ViewModels and \texttt{MainWindow} on real STA threads: \texttt{tr-TR} invariant formatting (\texttt{I.8}), $1366\times 768$ fit (\texttt{I.9}), 60-pass render (\texttt{AT.13}), per-field validation (\texttt{AT.14}), live $x_{\text{ref}}$, JSON Save/Load, \texttt{Step} (7\,s) \\
+\texttt{DipLabSim.Tests} (WPF STA) & \textbf{20 / 20 passed} & WPF ViewModels and \texttt{MainWindow} on real STA threads: \texttt{tr-TR} invariant formatting (\texttt{I.8}), $1366\times 768$ fit (\texttt{I.9}), 60-pass render (\texttt{AT.11}), per-field validation (\texttt{AT.12}), live $x_{\text{ref}}$, JSON Save/Load, \texttt{Step} (7\,s) \\
 \texttt{DipLabSim.\allowbreak WebVerification.\allowbreak Tests} & \textbf{11 / 11 passed} & 17-digit desktop/web parity (LQR, Swing-Up, mismatch, \texttt{LinksLost}, S7), REST/CSV/1\,ms pulse, unbounded live run, live 30\,s SignalR run (3001 frames, 0 pause batches, \texttt{P.5} worst drift $0.304\% \le 1\%$) \\
 \texttt{DipLabSim.Web} (\texttt{npm run build}) & \textbf{0 errors} & TypeScript \texttt{tsc -b} and Vite production build \\
 \bottomrule
@@ -722,7 +725,7 @@ Suite & Result & Remarks \\
 \end{table}
 
 \subsection{Integration tests (DLS.IT)}
-\begin{longtable}{@{}p{1.2cm}p{2.7cm}p{4.3cm}p{5.0cm}p{1.6cm}@{}}
+\begin{longtable}{@{}p{1.2cm}p{2.7cm}p{4.3cm}p{4.5cm}p{1.6cm}@{}}
 \caption{Integration tests of DLS-TST v1.1: expected and measured on the product's code (Release).}\label{tab:it}\\
 \toprule
 Test & Name & Expected (DLS-TST v1.1) & Measured & Verdict \\
@@ -738,26 +741,26 @@ IT.1 & Accelerations at upright & $u=10\,\text{N}$, $F=2\,\text{N}$ lower/upper 
 IT.2 & Linearisation & poles $\pm 10.388, \pm 4.1009, 0, 0$ ($\pm 10^{-3}$); displayed & Worst dev.\ $3.08\times 10^{-5}$; $L_2=0.6\,\text{m}\to 9.598, 4.245$; live in both UIs (DM.5) & \Pass \\
 IT.3 & Model agreement & 1000 random states with damping and both tips ($\le 10^{-9}$) & Max.\ relative difference $4.81\times 10^{-13}$ & \Pass \\
 IT.4 & Equilibria & upright $0$; hanging $\le 10^{-9}$ of $\pi$; 4 solvers, $10\,\text{s}$ & All four solvers: deviation exactly $0$ in both cases & \Pass \\
-IT.5 & Open-loop departure (S1) & $0.5\,\text{s}$ ($\pm 0.5\%$); $|\theta|>0.5$ at $0.5975\,\text{s}$; $\theta_1(1\,\text{s})=3.3541$ & $-0.02358, 0.24395, -0.17193$; $0.5980\,\text{s}$; $3.3541\,\text{rad}$ (unwrapped) & \Pass \\
+IT.5 & Open-loop departure (S1) & $0.5\,\text{s}$ ($\pm 0.5\%$); $|\theta|>0.5$ at $0.5975\,\text{s}$; $\theta_1(1\,\text{s})=3.3541$ & $-0.02358,\allowbreak 0.24395,\allowbreak -0.17193$; $0.5980\,\text{s}$; $3.3541\,\text{rad}$ (unwrapped) & \Pass \\
 IT.6 & Order of solvers & ratios $2, 2, 4, 16 \pm 10\%$ & FE $2.04$, BE $1.96$, Heun $3.97$, RK4 $15.62$; $10\,\mu\text{s}$ ref within $4.9\times 10^{-7}$ & \Pass \\
 IT.7 & Energy & $E_0=7.3900\,\text{J}$; $|E-E_0|\le 10^{-5}\,\text{J}$ (RK4, $5\,\text{s}$) & $E_0=7.3900\,\text{J}$; drift $1.51\times 10^{-6}\,\text{J}$; power balance err $6.57\times 10^{-9}$ & \Pass \\
 IT.8 & Pulses & $0.1\,\text{s}\to 100$ steps, $1.5\,\text{ms}\to 2$ steps, replacement & Exact $100$ and $2$ steps; replacement ok (tip \& cart) & \Pass \\
 IT.9 & Track and actuator limit & stop at $\pm x_{\lim}$; $\pm 100\,\text{N}\to \pm 80\,\text{N}$; editable $x_{\lim}, u_{\max}$ & Stops at $1.8000 / 1.0000\,\text{m}$ (0 inward vel.); clips to $\pm 80 / \pm 30\,\text{N}$ & \Pass \\
 IT.10 & Sampling and hold & $T_s=5\,\text{ms}\to 200$/s; $10\,\text{ms}\to 100$/s; invalid $T_s$ rejected & Exact $200$ and $100$ calls; $4.5, 0.5, 60\,\text{ms}$ rejected & \Pass \\
-IT.12 & Determinism & S7 twice gives identical logs & $12\,001$ samples identical value for value; 17-digit parity & \Pass \\
-IT.13 & LQR design & $K=[9.1894, -278.36, 371.96,$ $15.308, -4.7354, 56.036]$ ($\pm 0.5\%$); ctrl $m_2$ changes $K$ only & Exact match ($0.00\%$ worst dev.); ctrl $m_2=0.9\,\text{kg}$ updates $K_{\theta_2}: 371.96\to 400.75$ & \Pass \\
-IT.16 & Controller faults & stop on exception / NaN with fault state & \texttt{StoppedOnFault} at $0.500\,\text{s}$ naming controller, time and cause & \Pass \\
-IT.17 & Supervision (links lost) & \texttt{LinksLost} at $30^\circ$, force set to $0$ & S6 ($3\,\text{N}$): lost at $1.187\,\text{s}$, all 3813 subsequent steps $\max|u|=0.0\,\text{N}$ & \Pass \\
-IT.18 & Numerical faults & stop naming time \& variable; BE non-convergence & Stops at $0.500\,\text{s}$ naming \texttt{dtheta2/dt}; explicit BE error message & \Pass \\
-IT.19 & Configuration files & \texttt{formatVersion=1}, round-trip, reject bad / v99 & Exact round-trip desktop/web; rejects non-JSON, missing/bad fields, $l_1>L_1$, v99 & \Pass \\
-IT.20 & No allocation & 0 bytes for all 8 model--solver pairs & 0 bytes across all 8 pairs, controllers and supervisor & \Pass \\
-IT.21 & Computation speed & $10\,\text{s}$ closed-loop run $< 0.2\,\text{s}$ & $89.6\,\text{ms}$ (Release, 1001 frames) & \Pass \\
-IT.22 & Bounded log & $30\,\text{min}$ run bounded; live unbounded run & $1800\,\text{s}$ in $1.03\,\text{s}$, $180\,001$ uniform samples, $18.8\,\text{MB}\le 42\,\text{MB}$; $T_{\text{final}}=0$ ok & \Pass \\
-IT.23 & Core without window & numerical tests on Linux in CI & Passes on \texttt{ubuntu-latest} in CI & \Pass \\
+IT.11 & Determinism & S7 twice gives identical logs & $12\,001$ samples identical value for value; 17-digit parity & \Pass \\
+IT.12 & LQR design & $K=[9.1894, -278.36, 371.96,$ $15.308, -4.7354, 56.036]$ ($\pm 0.5\%$); ctrl $m_2$ changes $K$ only & Exact match ($0.00\%$ worst dev.); ctrl $m_2=0.9\,\text{kg}$ updates $K_{\theta_2}: 371.96\to 400.75$ & \Pass \\
+IT.13 & Controller faults & stop on exception / NaN with fault state & \texttt{StoppedOnFault} at $0.500\,\text{s}$ naming controller, time and cause & \Pass \\
+IT.14 & Supervision (links lost) & \texttt{LinksLost} at $30^\circ$, force set to $0$ & S6 ($3\,\text{N}$): lost at $1.187\,\text{s}$, all 3813 subsequent steps $\max|u|=0.0\,\text{N}$ & \Pass \\
+IT.15 & Numerical faults & stop naming time \& variable; BE non-convergence & Stops at $0.500\,\text{s}$ naming \texttt{dtheta2/dt}; explicit BE error message & \Pass \\
+IT.16 & Configuration files & \texttt{formatVersion=1}, round-trip, reject bad / v99 & Exact round-trip desktop/web; rejects non-JSON, missing/bad fields, $l_1>L_1$, v99 & \Pass \\
+IT.17 & No allocation & 0 bytes for all 8 model--solver pairs & 0 bytes across all 8 pairs, controllers and supervisor & \Pass \\
+IT.18 & Computation speed & $10\,\text{s}$ closed-loop run $< 0.2\,\text{s}$ & $89.6\,\text{ms}$ (Release, 1001 frames) & \Pass \\
+IT.19 & Bounded log & $30\,\text{min}$ run bounded; live unbounded run & $1800\,\text{s}$ in $1.03\,\text{s}$, $180\,001$ uniform samples, $18.8\,\text{MB}\le 42\,\text{MB}$; $T_{\text{final}}=0$ ok & \Pass \\
+IT.20 & Core without window & numerical tests on Linux in CI & Passes on \texttt{ubuntu-latest} in CI & \Pass \\
 \end{longtable}
 
 \subsection{Acceptance tests (DLS.AT)}
-\begin{longtable}{@{}p{1.2cm}p{2.7cm}p{4.3cm}p{5.0cm}p{1.6cm}@{}}
+\begin{longtable}{@{}p{1.2cm}p{2.7cm}p{4.3cm}p{4.5cm}p{1.6cm}@{}}
 \caption{Acceptance tests of DLS-TST v1.1 measured on the product's code (Release).}\label{tab:at}\\
 \toprule
 Test & Name & Pass criterion & Measured & Verdict \\
@@ -778,13 +781,13 @@ AT.6 & Set-point step (P.2) & overshoot $\le 10\%$; $|\theta|\le 5^\circ$; $\pm 
 AT.7 & Disturbance rejection (P.3) & upper $1\,\text{N}$ / lower $2\,\text{N}$: $|x|\le 1.0\,\text{m}$, by $5.0\,\text{s}$ & Upper: $0.474\,\text{m}, 11.80^\circ, 3.70\,\text{s}$; lower: $0.336\,\text{m}, 15.18^\circ, 3.29\,\text{s}$ & \Pass \\
 AT.8 & Links lost & S6 ($3\,\text{N}$ upper): \texttt{LinksLost}, $u=0$ & Lost at $1.187\,\text{s}$, state=\texttt{LinksLost}, $\max|u|=0.0\,\text{N}$ (3813 steps) & \Pass \\
 AT.9 & Imperfect model (P.4) & P.1 limits with plant $m_2=0.9\,\text{kg}$, ctrl $0.75\,\text{kg}$ & Lost False; settled $1.74\,\text{s}$; $|x|\le 0.272\,\text{m}$; $|u|\le 8.73\,\text{N}$ & \Pass \\
-AT.12 & Real time & drift $\le 1\%$ ($\ge 10\,\text{s}$); $10\,\text{s} < 0.2\,\text{s}$ & Web live 30\,s worst drift $0.304\%$; $10\,\text{s}$ batch $89.6\,\text{ms}$ & \Pass \\
-AT.13 & Redraw rate & $\ge 30\,\text{frames/s}$ & 60 software-render STA passes verified; SkiaSharp VSync $60+\,\text{Hz}$ & \Pass \\
-AT.14 & Invalid input & out-of-range marked per field and not applied & Per-field validation messages (desktop) + Problem list (web) & \Pass \\
-AT.15 & Configuration files & JSON with version, decimal points & Both desktop and web (\texttt{formatVersion=1}, \texttt{InvariantCulture}) & \Pass \\
-AT.16 & Signal export & CSV export, $1\,\text{ms}$ pulse visible & Exact SI CSV header + 201 rows; $1\,\text{ms}/1\,\text{N}$ pulse visible in plots and CSV & \Pass \\
-AT.17 & Scenarios & deterministic JSON scenario playback & S7 deterministic ($12\,001$ frames), 17-digit parity, v99 rejected & \Pass \\
-AT.18 & Run states & full state set; single step & 7 \texttt{SimulationRunState} values + desktop \texttt{Step} button & \Pass \\
+AT.10 & Real time & drift $\le 1\%$ ($\ge 10\,\text{s}$); $10\,\text{s} < 0.2\,\text{s}$ & Web live 30\,s worst drift $0.304\%$; $10\,\text{s}$ batch $89.6\,\text{ms}$ & \Pass \\
+AT.11 & Redraw rate & $\ge 30\,\text{frames/s}$ & 60 software-render STA passes verified; SkiaSharp VSync $60+\,\text{Hz}$ & \Pass \\
+AT.12 & Invalid input & out-of-range marked per field and not applied & Per-field validation messages (desktop) + Problem list (web) & \Pass \\
+AT.13 & Configuration files & JSON with version, decimal points & Both desktop and web (\texttt{formatVersion=1}, \texttt{InvariantCulture}) & \Pass \\
+AT.14 & Signal export & CSV export, $1\,\text{ms}$ pulse visible & Exact SI CSV header + 201 rows; $1\,\text{ms}/1\,\text{N}$ pulse visible in plots and CSV & \Pass \\
+AT.15 & Scenarios & deterministic JSON scenario playback & S7 deterministic ($12\,001$ frames), 17-digit parity, v99 rejected & \Pass \\
+AT.16 & Run states & full state set; single step & 7 \texttt{SimulationRunState} values + desktop \texttt{Step} button & \Pass \\
 \end{longtable}
 
 \subsection{Demonstrations and inspections}
@@ -804,7 +807,7 @@ DM.4 & parameter panel generated and grouped; controller parameters in their own
 DM.5 & live open-loop poles displayed in Plant tab ($\pm 10.388, \pm 4.101, 0, 0$; $L_2=0.6\,\text{m}\to \pm 9.598, \pm 4.245, 0, 0\,\text{rad/s}$) & \Pass \\
 IN.1 & \texttt{Core} has no references; \texttt{Physics} and \texttt{Engine} reference only \texttt{Core}; \texttt{Simulation} has none & \Pass \\
 IN.2 & no angle reduced modulo $2\pi$ in physics or engine (wrapping only inside controllers' error terms) & \Pass \\
-IN.6 & SI units and radians inside the code & \Pass \\
+IN.3 & SI units and radians inside the code & \Pass \\
 I.8 & decimal point whatever the locale (verified under \texttt{tr-TR} via automated STA test and screenshot \texttt{i8\_desktop\_tr-TR.png}) & \Pass \\
 I.9 & usable at $1366\times 768$ with no clipping or overlap (verified via STA test and Figure~\ref{fig:desktop_ui}) & \Pass \\
 \bottomrule
@@ -829,7 +832,7 @@ Figures~\ref{fig:s234} and~\ref{fig:swingup} show trajectories exported directly
 \end{figure}
 
 \subsection{Summary}
-Every test checking the physics, the solvers, the controllers, real-time streaming, desktop/web parity, CSV/JSON/scenario export and UI requirements passed with zero failures (\texttt{DipLabSim.\allowbreak Numerics.\allowbreak Tests} 74/74, \texttt{DipLabSim.\allowbreak Tests} 20/20, \texttt{DipLabSim.\allowbreak WebVerification.\allowbreak Tests} 11/11, \texttt{tools/TestHarness} 30/30 checks passing). All previously identified failures (\texttt{IT.9, IT.13, IT.16, IT.18, IT.19, IT.22, AT.8, AT.9, I.8}) have been resolved and verified in Release mode. Appendix~\ref{app:reqs} gives the status of all 60 requirements.
+Every test checking the physics, the solvers, the controllers, real-time streaming, desktop/web parity, CSV/JSON/scenario export and UI requirements passed with zero failures (\texttt{DipLabSim.\allowbreak Numerics.\allowbreak Tests} 74/74, \texttt{DipLabSim.\allowbreak Tests} 20/20, \texttt{DipLabSim.\allowbreak WebVerification.\allowbreak Tests} 11/11, \texttt{tools/TestHarness} 30/30 checks passing). All previously identified failures (\texttt{IT.9, IT.12, IT.13, IT.15, IT.16, IT.19, AT.8, AT.9, I.8}) have been resolved and verified in Release mode. Appendix~\ref{app:reqs} gives the status of all 60 requirements.
 
 % ==================================================================== 12
 \section{Use of AI and experience gained}
@@ -903,17 +906,17 @@ F.17 & identical repeated runs & \Pass \\
 F.18 & stop on non-finite state naming time and variable & \Pass \\
 F.19 & sample time multiple of step & \Pass \\
 F.20 & editing only while paused & \Pass \\
-F.26 & controller sample time $1\text{--}50\,\text{ms}$ with hold & \Pass \\
-F.28 & stop on controller exception or NaN (\texttt{StoppedOnFault}) & \Pass\ (REQ v1.2) \\
-F.29 & cart set-point, constant or steps, changeable during a run (desktop \& web) & \Pass \\
-F.30 & built-in reference LQR with user $Q, R, T_s$; gains shown & \Pass\ (REQ v1.2) \\
-F.31 & run state always shown (7 \texttt{SimulationRunState} values) & \Pass \\
-F.32 & links lost: declare \texttt{LinksLost}, force $0$, keep running & \Pass \\
-F.33 & initial state and presets & \Pass \\
-F.34 & save and load the configuration (desktop \& web) & \Pass \\
-F.35 & reject bad, invalid and unsupported-version files & \Pass \\
-F.36 & export logged signals (SI CSV and PNG) & \Pass \\
-F.37 & deterministic JSON scenario playback & \Pass \\
+F.21 & controller sample time $1\text{--}50\,\text{ms}$ with hold & \Pass \\
+F.22 & stop on controller exception or NaN (\texttt{StoppedOnFault}) & \Pass\ (REQ v1.2) \\
+F.23 & cart set-point, constant or steps, changeable during a run (desktop \& web) & \Pass \\
+F.24 & built-in reference LQR with user $Q, R, T_s$; gains shown & \Pass\ (REQ v1.2) \\
+F.25 & run state always shown (7 \texttt{SimulationRunState} values) & \Pass \\
+F.26 & links lost: declare \texttt{LinksLost}, force $0$, keep running & \Pass \\
+F.27 & initial state and presets & \Pass \\
+F.28 & save and load the configuration (desktop \& web) & \Pass \\
+F.29 & reject bad, invalid and unsupported-version files & \Pass \\
+F.30 & export logged signals (SI CSV and PNG) & \Pass \\
+F.31 & deterministic JSON scenario playback & \Pass \\
 P.1 & recovery from $5^\circ$ & \Pass \\
 P.2 & set-point step & \Pass \\
 P.3 & tip-pulse rejection & \Pass \\
@@ -948,7 +951,7 @@ C.5 & reference computer (AMD64 16-CPU, Windows 11, .NET 10.0.13) & \Pass \\
 
 % ==================================================================== APPENDIX B
 \section{Condensed laboratory sheet}\label{app:lab}
-Condensed from the student lab guide DLS-LAB v1.1 (\texttt{docs/lab-guide/DLS-LAB\_lab\_guide.tex}), which adds screenshots, expected values and boxes to fill in.
+\begin{sloppypar}Condensed from the student lab guide DLS-LAB v1.1 (\texttt{docs/\allowbreak lab-guide/\allowbreak DLS-LAB\_lab\_guide.tex}), which adds screenshots, expected values and boxes to fill in.\end{sloppypar}
 
 \textbf{Before you start.} Start the server with \texttt{dotnet run -{-}project src/DipLabSim.Api} and the page with \texttt{npm -{-}prefix src/DipLabSim.Web run dev}, then open \url{http://localhost:5173} (or run the identical WPF desktop application with \texttt{dotnet run -{-}project DipLabSim.UI}). Settings can be changed only while idle or paused; the \emph{Forces} tab works while running. Every setting has a ``?'' with its meaning and range. Runs can be saved as JSON and exported as SI CSV; plots can be downloaded as PNG and zoomed on both axes.
 
