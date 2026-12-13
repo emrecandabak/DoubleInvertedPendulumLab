@@ -319,7 +319,7 @@ browser. To finish, press \texttt{Ctrl+C} in both terminals.
 
 \subsection{Check that it works}\label{sec:check}
 You should now see the screen of Figure~\ref{fig:overview}: the pendulum standing on the cart, the status
-\textsf{\textbf{IDLE}} and the message \emph{Ready -- 1.0x real-time server engine connected} at the bottom left.
+\textsf{\textbf{READY}} and the message \emph{Ready -- 1.0x real-time server engine connected} at the bottom left.
 
 \begin{minipage}[c]{0.40\linewidth}
 \includegraphics[width=\linewidth]{noserver}
@@ -357,8 +357,8 @@ pendulum back to the initial state.\\
 \callno{10} & Telemetry box & Live time, cart position, both angles (rad and degrees), cart force and link lengths.\\
 \callno{11} & Rig view & The cart on its rail (ticks every 0.5 m) with the lower link (cyan) and the upper link (amber).\\
 \callno{12} & Plots & $x(t)$; $\theta_1(t)$ and $\theta_2(t)$; cart force $u(t)$ and link push $F(t)$.\\
-\callno{13} & Status & State of the run (\textsf{IDLE}, \textsf{RUNNING}, \textsf{PAUSED}, \textsf{COMPLETE},
-\textsf{LINKS\_LOST}, \textsf{FAULT} / \textsf{ERROR}) and the last message.\\
+\callno{13} & Status & State of the run (\textsf{READY}, \textsf{RUNNING}, \textsf{PAUSED}, \textsf{COMPLETE},
+\textsf{LINKS LOST}, \textsf{FAULT}) and the last message.\\
 \callno{14} & Live values & $t$, $x$, $\theta_1$, $\theta_2$ and $u$ of the current frame.\\
 \callno{15} & Splitters & Drag to resize the rig view and the plots (also the bar between panel and rig); double-click
 restores the default size.\\ \bottomrule
@@ -370,7 +370,7 @@ restores the default size.\\ \bottomrule
 \begin{minipage}[c]{0.52\linewidth}
 \begin{tikzpicture}[font=\sffamily\scriptsize,>=Stealth,
   st/.style={draw,rounded corners=3pt,minimum width=1.75cm,minimum height=0.65cm,font=\sffamily\scriptsize\bfseries}]
-  \node[st,fill=orange!15,draw=orange!80!black] (idle) at (0,0) {IDLE};
+  \node[st,fill=orange!15,draw=orange!80!black] (idle) at (0,0) {READY};
   \node[st,fill=green!12,draw=green!50!black] (run) at (3.1,0) {RUNNING};
   \node[st,fill=orange!25,draw=orange!80!black] (pau) at (3.1,-1.6) {PAUSED};
   \node[st,fill=cyan!12,draw=cyan!60!black] (fin) at (6.1,0) {COMPLETE};
@@ -445,7 +445,7 @@ Move the mouse over a plot to show its toolbar: the \textbf{camera icon} downloa
 
 \begin{center}\includegraphics[width=\linewidth]{footer}\end{center}
 The status bar shows the state of the run on the left and the current values on the right. Red messages
-(\textsf{ERROR}, or a red \emph{Server Alert} bar under the top bar) always say what was refused and why; see
+(\textsf{FAULT}, or a red \emph{Server Alert} bar under the top bar) always say what was refused and why; see
 Section~\ref{sec:trouble}.
 
 % ================================================================== 4 quick start
@@ -494,8 +494,8 @@ are much more accurate.
 \begin{figure}[H]\centering
 \begin{minipage}{0.49\linewidth}\includegraphics[width=\linewidth]{e1_falling}\end{minipage}\hfill
 \begin{minipage}{0.49\linewidth}\includegraphics[width=\linewidth]{e1_fallen}\end{minipage}
-\caption{Open loop from the Perturbed start (here with \field{T\_final} = 5 s). Left: 1.3 s after Play, the links have
-fallen to opposite sides. Right: after 3.9 s the links swing around the cart.}\label{fig:e1fall}
+\caption{Open loop from the Perturbed start (here with \field{T\_final} = 5 s). Left: 1.3 s after Play, both links have
+fallen to the right of the cart. Right: after 3.9 s the links swing around the cart.}\label{fig:e1fall}
 \end{figure}
 
 \subsection*{Part B: two models}
@@ -781,7 +781,7 @@ useful happens: the LQR was designed for upright. Press \reset.
 rig view (Figure~\ref{fig:e4_setup}). Open the \tabname{Controller}: its summary line shows the mode and $V/c_{\mathrm{sat}}$.
 \item Press \play. Watch the cart swing the links higher and higher (Figure~\ref{fig:e4run}).
 \item Follow the panel: \textsf{SWING-UP} with \emph{Scanning} and the predicted time of the next window, then the
-gate, then \textsf{BALANCE} with \emph{LQR-Locked}. Note the times.
+gate, then \textsf{BALANCE} with \emph{LQR Locked (Balancing)}. Note the times.
 \item When the links are balanced, open the \tabname{Forces} and give a 2 N \btn{Push →} on the upper tip: the
 supervisor stays in Balance. Then set \field{Link force magnitude} to 25 N and \field{Link push duration} to 0.3 s and
 push again: the links fall, and the supervisor goes back to SwingUp.
@@ -800,7 +800,7 @@ capture test has found a window: mode \textsf{CAPTURE}, \emph{LQR Window in 0.26
 \begin{figure}[H]\centering
 \includegraphics[width=\linewidth]{e4_balance}
 \caption{15 s after Play the links are balanced (the hand-over to the LQR came at about 12 s). \callno{A} The Swing-Up Switch panel: mode \textsf{BALANCE},
-\emph{LQR-Locked}. \callno{B} The summary line in the \tabname{Controller}: mode, $V/c_{\mathrm{sat}}$, $c_{\mathrm{sat}}$
+\emph{LQR Locked (Balancing)}. \callno{B} The summary line in the \tabname{Controller}: mode, $V/c_{\mathrm{sat}}$, $c_{\mathrm{sat}}$
 and the LQR gain $K$.}\label{fig:e4_balance}
 \end{figure}
 
@@ -837,7 +837,7 @@ as the angles are small?
 \begin{itemize}
 \item \textbf{Parameter file.} \btn{Save} writes all settings (plant, controller, solver, $dt$, \field{T\_final},
 initial state, reference) to \texttt{diplabsim-parameters.json} in your download folder. Rename it, e.g.
-\texttt{exp2\_R10.json}. \btn{Load} (only while \textsf{IDLE}) reads such a file back; the server checks every value
+\texttt{exp2\_R10.json}. \btn{Load} (only while \textsf{READY}) reads such a file back; the server checks every value
 first and refuses the file with a message if one is out of range.
 \item \textbf{Plots and screenshots.} Move the mouse over the plots and click the camera icon to download them as
 PNG. For the whole window (rig, telemetry, panels) take a screenshot: Windows \texttt{Win+Shift+S}, macOS
@@ -865,15 +865,15 @@ Start it, wait for \texttt{Now listening on}, press \btn{Retry Connection to Ser
 Browser: \emph{this site can't be reached} & The page (Terminal 2) is not running. & Start Terminal 2.\\
 Selectors and sliders are grey & A run exists (\textsf{RUNNING} or \textsf{PAUSED}). & Press \reset.\\
 \btn{Push} and \btn{Cart} buttons do nothing & The run is not \textsf{RUNNING}. & Press \play\ or \btn{Resume} first.\\
-Red \emph{Server Alert}, e.g. \emph{The controller sample time Ts must be a whole number of steps} & A setting is outside its allowed range. & Read the
+Red \emph{Server Alert}, e.g. \emph{The controller sample time Ts must be a whole number of steps} & A setting is outside its allowed range or does not fit another one (here $T_s$ is not a whole number of steps $dt$). & Read the
 message, correct the value, press \btn{Dismiss}.\\
-The run stops with \textsf{ERROR} and a message about numerical limits & The solver diverged: large $dt$, or an
+The run stops with \textsf{FAULT} and a message about numerical limits & The solver diverged: large $dt$, or an
 extreme plant or force. & \reset, choose RK4 and $dt=0.001$.\\
 The plots are squeezed at the left & \field{T\_final} is much longer than the part you look at. & Use a shorter
 \field{T\_final} (10--30 s).\\
 The links fall although a controller is selected & The start is too far from upright for LQR or PID, or the plant was
 changed a lot. & Start from \btn{Perturbed}; use \btn{Auto-Calculate for Model}; use the Swing-Up Supervisor from
-hanging. When $|\theta_1|$ or $|\theta_2|>30^\circ$ under LQR or Cascade PID, the supervisor declares \textsf{LINKS\_LOST} and sets $u=0$.\\
+hanging. When $|\theta_1|$ or $|\theta_2|>30^\circ$ under LQR or Cascade PID, the supervisor declares \textsf{LINKS LOST} and sets $u=0$.\\
 \texttt{npm install} fails with \emph{lightningcss} or \emph{oxide} & A 32-bit Node.js is installed. & Install the
 64-bit Node.js LTS; \texttt{node -p "process.arch"} must print \texttt{x64}.\\
 Port 5063 or 5173 already in use & An old server is still running. & Close the old terminal or stop the process,
