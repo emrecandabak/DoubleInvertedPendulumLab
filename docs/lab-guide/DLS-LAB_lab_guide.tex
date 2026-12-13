@@ -91,6 +91,8 @@
   \node[font=\footnotesize,align=center,text width=2.6cm,anchor=north] at (0,-1.85) {#3};
 \end{tikzpicture}}
 
+% Long names and buttons may move to the next line instead of running into the margin.
+\setlength{\emergencystretch}{3em}
 \begin{document}
 
 % ================================================================== title page
@@ -401,7 +403,7 @@ restores the default size.\\ \bottomrule
 
 \begin{description}[leftmargin=0pt,itemsep=3pt]
 \item[(a) Plant.] The 15 physical and rig parameters of Table~\ref{tab:plant}, grouped into masses, geometry, inertias,
-environment, damping, and track/actuator limits ($x_{\lim}$, $u_{\max}$), together with the live linearised \textbf{open-loop poles} display ($\pm10.388, \pm4.101, 0, 0$ rad/s for the default plant). \btn{Reset Parameters to Default} restores all of them. A centre-of-mass distance can never be
+environment, damping, and track/actuator limits ($x_{\lim}$, $u_{\max}$), together with the live linearised \textbf{open-loop poles} display ($\pm10.388$, $\pm4.101$, 0, 0 rad/s for the default plant). \btn{Reset Parameters to Default} restores all of them. A centre-of-mass distance can never be
 larger than its link: shortening a link also shortens $l_i$. The inertias are \emph{not} recomputed when you change a
 mass or a length; change them yourself if you want a uniform rod ($J=mL^2/12$).
 \item[(b) Controller.] A short description of the selected controller, a live summary of its gains (for the LQR the
@@ -704,7 +706,7 @@ and run again.
 \end{enumerate}
 \end{minipage}
 
-\shot{e3_offset}{Cascade PID with a constant 5 N cart force, $K_{i,x}=0$: the cart settles about 1.65 m to the right
+\shot{e3_offset}{Cascade PID with a constant 5 N cart force, $K_{i,x}=0$: the cart settles close to the right rail stop
 with the links upright. The controller balances the force by leaning the links slightly against it.}
 
 \begin{expect}
@@ -791,14 +793,14 @@ from upright, $V/c_{\mathrm{sat}}$ is huge.}
 \begin{figure}[H]\centering
 \begin{minipage}{0.49\linewidth}\includegraphics[width=\linewidth]{e4_swingup}\end{minipage}\hfill
 \begin{minipage}{0.49\linewidth}\includegraphics[width=\linewidth]{e4_capture}\end{minipage}
-\caption{SwingUp mode. Left: 1.4 s after Play the cart has started to pump. Right: 3.8 s, the links go over the top; the
+\caption{SwingUp mode. Left: 1.4 s after Play the cart has started to pump. Right: a few seconds later the links go over the top; the
 panel shows \emph{Scanning} with the next predicted window in 0.40 s.}\label{fig:e4run}
 \end{figure}
 
 \begin{figure}[H]\centering
 \includegraphics[width=\linewidth]{e4_balance}
-\caption{11.5 s after Play the links are balanced. \callno{A} The Swing-Up Switch panel: mode \textsf{BALANCE},
-\emph{LQR-Locked}. \callno{B} The summary line in the \tabname{Controller}: mode, $V/c_{\mathrm{sat}}$, $c_{\mathrm{sat}}=210.8$
+\caption{After the hand-over to the LQR the links are balanced. \callno{A} The Swing-Up Switch panel: mode \textsf{BALANCE},
+\emph{LQR-Locked}. \callno{B} The summary line in the \tabname{Controller}: mode, $V/c_{\mathrm{sat}}$, $c_{\mathrm{sat}}$
 and the LQR gain $K$.}\label{fig:e4_balance}
 \end{figure}
 
@@ -895,8 +897,8 @@ Inertias & inertia about the centre of mass & $J_1$, $J_2$ & kg\,m$^2$ & 0.01041
 Environment & gravity & $g$ & m/s$^2$ & 9.81 & 0 -- 20\\
 Damping & cart viscous damping & $b$ & N\,s/m & 0 & 0 -- 5\\
  & cart/lower joint, lower/upper joint & $c_1$, $c_2$ & N\,m\,s/rad & 0 & 0 -- 0.5\\
-Track \& Actuator & half length of the rail & $x_{\lim}$ & m & 1.8 & 0.5 -- 5\\
- & actuator force limit (total cart force) & $u_{\max}$ & N & 80 & 1 -- 100\\ \bottomrule
+Rig & rail half length & $x_{\lim}$ & m & 1.8 & 0.5 -- 5\\
+ & actuator force limit & $u_{\max}$ & N & 80 & 1 -- 100\\ \bottomrule
 \end{tabular}
 \end{center}
 
@@ -926,7 +928,7 @@ Supervisor & $\beta$ fallback factor ($V>\beta c_{\mathrm{sat}}$) & 10 & 10 -- 5
 \clearpage
 \subsection{Run settings and live inputs}
 \begin{center}\small
-\begin{tabular}{@{}lll@{}}
+\begin{tabular}{@{}p{3.6cm}p{6.6cm}p{3.6cm}@{}}
 \toprule
 \textbf{Setting} & \textbf{Values} & \textbf{Default}\\ \midrule
 Solver & Forward Euler, Heun, Runge--Kutta 4, Backward Euler & Runge--Kutta 4\\

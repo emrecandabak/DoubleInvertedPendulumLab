@@ -15,6 +15,8 @@
 \usepackage{fancyhdr}
 \usepackage{caption}
 \usepackage[hidelinks]{hyperref}
+% Long file and class names may move to the next line instead of running into the margin.
+\setlength{\emergencystretch}{3em}
 
 \definecolor{passgreen}{RGB}{18,125,62}
 \definecolor{implteal}{RGB}{15,118,110}
@@ -98,7 +100,7 @@ laboratory guide and complete verification test results\par}
 \section*{Abstract}
 DipLabSim is a laboratory simulator for the double inverted pendulum on a cart (DIPC). Two independently derived nonlinear models (Euler--Lagrange and Newton--Euler) are integrated by four fixed-step solvers and driven by three built-in closed-loop controllers: a discrete LQR designed with 12-term Taylor zero-order-hold (ZOH) discretisation at the user-configurable sample time $T_s$ (default $5\,\text{ms}$, $200\,\text{Hz}$), a three-stage cascade PID, and a hybrid \emph{Swing-Up Supervisor} that brings the links from hanging to upright. The supervisor is the team's main contribution: instead of fixed angle thresholds, it decides when to hand over to the LQR using a Lyapunov pre-gate built from the LQR's own Riccati matrix, a predictive nonlinear capture test, a look-ahead rollout and a hysteretic fallback.
 
-The same C\# physics, solver and controller logic runs in two front ends: a WPF desktop application and a client--server web laboratory (ASP.NET Core with SignalR, and a React 19 / TypeScript page), which match each other to all 17 IEEE-754 significant digits across LQR, swing-up, model mismatch, \texttt{LinksLost} supervision and deterministic JSON scenario playback. The requirements (68 permanent codes in DLS-REQ v1.2) and tests (DLS-TST v1.1) follow the V model. In the final Release verification campaign on 13 December 2026, \textbf{all automated test suites passed with zero failures} (\texttt{DipLabSim.Numerics.Tests}: 74/74; \texttt{DipLabSim.Tests} WPF STA: 20/20; \texttt{DipLabSim.WebVerification.Tests}: 11/11; \texttt{tools/TestHarness}: 0 FAIL across all 30 active test cases, with 8 external plug-in/gRPC requirements formally descoped by team decision while retaining their permanent requirement IDs).
+The same C\# physics, solver and controller logic runs in two front ends: a WPF desktop application and a client--server web laboratory (ASP.NET Core with SignalR, and a React 19 / TypeScript page), which match each other to all 17 IEEE-754 significant digits across LQR, swing-up, model mismatch, \texttt{LinksLost} supervision and deterministic JSON scenario playback. The requirements (68 permanent codes in DLS-REQ v1.2) and tests (DLS-TST v1.1) follow the V model. In the final Release verification campaign on 13 December 2026, \textbf{all automated test suites passed with zero failures} (\texttt{DipLabSim.Numerics.Tests}: 74/74; \texttt{DipLabSim.Tests} WPF STA: 20/20; \texttt{DipLabSim.WebVerification.Tests}: 11/11; \texttt{tools/TestHarness}: 0 FAIL across all 33 active test cases, with 8 external plug-in/gRPC requirements formally descoped by team decision while retaining their permanent requirement IDs).
 
 \tableofcontents
 \newpage
@@ -205,7 +207,7 @@ The literature divides the problem into upright stabilisation and swing-up from 
 \caption{Reviewed studies (extended from Report 1).}
 \label{tab:lit}
 \small
-\begin{tabular}{@{}lll@{}}
+\begin{tabular}{@{}p{5.0cm}p{4.4cm}p{5.8cm}@{}}
 \toprule
 Source & Method & Problem \\
 \midrule
@@ -406,8 +408,10 @@ DLS-REQ v1.1 originally specified external \texttt{.dll} controller plug-ins and
 \subsection{Model 1: Euler--Lagrange}
 With COM positions $x_1 = x + l_1\sin\theta_1$, $y_1 = l_1\cos\theta_1$, $x_2 = x + L_1\sin\theta_1 + l_2\sin\theta_2$, $y_2 = L_1\cos\theta_1 + l_2\cos\theta_2$ and lumped constants
 \begin{equation}
-  d_1 = M+m_1+m_2,\quad d_2 = m_1 l_1 + m_2 L_1,\quad d_3 = m_2 l_2,\quad
-  d_4 = J_1+m_1 l_1^2+m_2 L_1^2,\quad d_5 = m_2 L_1 l_2,\quad d_6 = J_2+m_2 l_2^2,
+\begin{aligned}
+  d_1 &= M+m_1+m_2, & d_2 &= m_1 l_1 + m_2 L_1, & d_3 &= m_2 l_2,\\
+  d_4 &= J_1+m_1 l_1^2+m_2 L_1^2, & d_5 &= m_2 L_1 l_2, & d_6 &= J_2+m_2 l_2^2,
+\end{aligned}
 \end{equation}
 the Euler--Lagrange equations yield
 \begin{equation}\label{eq:eom}
@@ -467,7 +471,7 @@ At every fixed step $dt$, both \texttt{SimulationLoop} and \texttt{LabEngine} ex
 \begin{enumerate}
   \item Fire any deterministic JSON scenario events scheduled at step $k$ (\texttt{setReference}, \texttt{pushLink}, \texttt{pulseCart}, \texttt{setManualCartForce}), and apply pending live inputs (new pulse replaces active pulse, lasting $\lceil \tau/dt \rceil$ whole steps [DLS.F.9]).
   \item Evaluate the upright run supervisor (active for LQR/Cascade PID; opted out via \texttt{IRunSupervisedController} for Open-Loop and Swing-Up): if $|\theta_1|$ or $|\theta_2| > 30^\circ$, latch \texttt{SimulationRunState.LinksLost} and hold $u_{\text{ctrl}} = 0\,\text{N}$ while integration continues [DLS.F.32].
-  \item On ZOH sampling boundaries ($k \bmod (T_s/dt) == 0$), invoke \texttt{IController.ComputeControlInput}; any exception or non-finite return transitions immediately to \texttt{StoppedOnFault} naming controller, time and cause [DLS.F.28].
+  \item \begin{sloppypar}On ZOH sampling boundaries ($k \bmod (T_s/dt) == 0$), invoke \texttt{IController.\allowbreak ComputeControlInput}; any exception or non-finite return transitions immediately to \texttt{StoppedOnFault} naming controller, time and cause [DLS.F.28].\end{sloppypar}
   \item Clip total force $u = \mathrm{clip}(u_{\text{ctrl}} + u_{\text{manual}} + u_{\text{pulse}},\ \pm u_{\max})$ [DLS.F.7].
   \item Advance one solver step; enforce track stops $|x|\le x_{\lim}$ (zeroing velocity into the stop) [DLS.F.6].
   \item Check every state component for non-finite/diverged values, reporting exact time and variable name if tripped [DLS.F.18]; record into the bounded uniform-spacing \texttt{RunLog} and preserve interval peak pulses when downsampling to output frames [DLS.I.4, P.9].
@@ -538,14 +542,14 @@ Suite & Result & Remarks \\
 \midrule
 \texttt{DipLabSim.Numerics.Tests} & \textcolor{passgreen}{\textbf{74 / 74 passed}} & Models, solvers, convergence order, zero allocation, ZOH $T_s$, LQR, PID, Swing-Up, \texttt{RunLog}/CSV, JSON scenarios, \texttt{LinksLost}, fault states (2\,s). \\
 \texttt{DipLabSim.Tests} (WPF STA) & \textcolor{passgreen}{\textbf{20 / 20 passed}} & Desktop UI on real STA threads: \texttt{tr-TR} culture invariance (\texttt{I.8}), $1366\times 768$ fit (\texttt{I.9}), 60-pass smooth render (\texttt{AT.13}), per-field validation (\texttt{AT.14}), live $x_{\text{ref}}$, JSON Save/Load, \texttt{Step} (7\,s). \\
-\texttt{DipLabSim.WebVerification.Tests} & \textcolor{passgreen}{\textbf{11 / 11 passed}} & 17-digit desktop/web parity (LQR, Swing-Up, mismatch, \texttt{LinksLost}, S7), REST/CSV/1\,ms pulse, unbounded live run, live 30\,s SignalR pace (3001 frames, 0 pause batches, \texttt{P.5} worst drift $0.304\% \le 1\%$). \\
+\texttt{DipLabSim.\allowbreak WebVerification.\allowbreak Tests} & \textcolor{passgreen}{\textbf{11 / 11 passed}} & 17-digit desktop/web parity (LQR, Swing-Up, mismatch, \texttt{LinksLost}, S7), REST/CSV/1\,ms pulse, unbounded live run, live 30\,s SignalR pace (3001 frames, 0 pause batches, \texttt{P.5} worst drift $0.304\% \le 1\%$). \\
 \texttt{DipLabSim.Web} (\texttt{npm run build}) & \textcolor{passgreen}{\textbf{0 errors}} & TypeScript \texttt{tsc -b} + Vite production bundle clean. \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Integration tests (DLS.IT)}
-\begin{longtable}{@{}p{1.2cm}p{2.8cm}p{4.2cm}p{5.0cm}p{1.6cm}@{}}
+\begin{longtable}{@{}p{1.2cm}p{2.8cm}p{4.2cm}p{4.65cm}p{1.6cm}@{}}
 \caption{Integration tests of DLS-TST v1.1 measured on the product code (Release, 13 Dec.\ 2026).}\label{tab:it}\\
 \toprule
 Test & Name & Expected (DLS-TST v1.1) & Measured & Verdict \\
@@ -569,7 +573,7 @@ IT.9 & Track \& actuator limits & Stop at $\pm x_{\lim}$; $\pm 100\,\text{N}\to 
 IT.10 & Sampling \& hold & $T_s=5\,\text{ms}\to 200$ calls/s; $10\,\text{ms}\to 100$; $4.5\,\text{ms}$ rejected & Exact $200$ and $100$ calls, exact spacing; $4.5, 0.5, 60\,\text{ms}$ rejected & \Pass \\
 IT.11 & Modes A/B & External Mode B & Built-in lockstep (Mode A) only; no external controllers & \Descoped \\
 IT.12 & Determinism & S7 twice identical & $12\,001$ samples bit-identical; 17-digit desktop/web parity & \Pass \\
-IT.13 & LQR design & $K=[9.1894,-278.36,371.96,15.308,-4.7354,56.036]$ ($\pm 0.5\%$); ctrl $m_2$ updates $K$ only & Exact match (\textbf{0.00\%} worst dev.); ctrl $m_2=0.9\,\text{kg}$ updates $K_{\theta_2}: 371.96\to 400.75$ & \Pass \\
+IT.13 & LQR design & $K=[9.1894,\allowbreak -278.36,\allowbreak 371.96,\allowbreak 15.308,\allowbreak -4.7354,\allowbreak 56.036]$ ($\pm 0.5\%$); ctrl $m_2$ updates $K$ only & Exact match (\textbf{0.00\%} worst dev.); ctrl $m_2=0.9\,\text{kg}$ updates $K_{\theta_2}: 371.96\to 400.75$ & \Pass \\
 IT.14--15 & Plug-in loader, gRPC & External controllers & Out of scope (13 Dec.\ 2026 team decision) & \Descoped \\
 IT.16 & Controller faults & Stop on exception / NaN with fault state & \texttt{StoppedOnFault} at $t=0.500\,\text{s}$ naming controller, time and cause & \Pass \\
 IT.17 & Supervision (links lost) & \texttt{LinksLost} at $30^\circ$, $u=0$; open-loop unaffected & S6 ($3\,\text{N}$): lost at $1.187\,\text{s}$, next 3813 samples \texttt{LinksLost} with $\max|u|=0.0\,\text{N}$ & \Pass \\
@@ -582,7 +586,7 @@ IT.23 & Core without window & Numerical tests on Linux in CI & \texttt{ubuntu-la
 \end{longtable}
 
 \subsection{Acceptance tests (DLS.AT)}
-\begin{longtable}{@{}p{1.2cm}p{2.7cm}p{4.2cm}p{5.1cm}p{1.6cm}@{}}
+\begin{longtable}{@{}p{1.2cm}p{2.7cm}p{4.2cm}p{4.75cm}p{1.6cm}@{}}
 \caption{Acceptance tests of DLS-TST v1.1 measured on the product code (Release, 13 Dec.\ 2026).}\label{tab:at}\\
 \toprule
 Test & Name & Criterion & Measured & Verdict \\
@@ -595,7 +599,7 @@ Test & Name & Criterion & Measured & Verdict \\
 \bottomrule
 \endlastfoot
 AT.1 & Open-loop instability & $|\theta|>0.5$ in $0.5925\text{--}0.6025\,\text{s}$; upright $0$ & $0.5980\,\text{s}$; upright max $|\theta|=0$; web $1\times$ real time & \Pass \\
-AT.2 & Cart force \& signs & $10\,\text{N}/10\,\text{ms}$ state ($\pm 3\%$); $100\,\text{N}\to 80\,\text{N}$ & $0.3036\,\text{mm}, -0.7505, +0.1433\,\text{mrad}$; $100\to 80\,\text{N}$; $1\,\text{ms}$ pulse in 1 step & \Pass \\
+AT.2 & Cart force \& signs & $10\,\text{N}/10\,\text{ms}$ state ($\pm 3\%$); $100\,\text{N}\to 80\,\text{N}$ & $0.3036\,\text{mm},\allowbreak -0.7505,\allowbreak +0.1433\,\text{mrad}$; $100\to 80\,\text{N}$; $1\,\text{ms}$ pulse in 1 step & \Pass \\
 AT.3 & Tip force & Directions \& tip arrow & Lower $(+,-)$, upper $(-,+)$; 100 steps; arrow rendered at target tip & \Pass \\
 AT.4 & Models, solvers, editing & Disabled while running; M1=M2 & Max $|\Delta\theta|=6.22\times 10^{-15}\,\text{rad}$; all 4 solvers; $dt$ bounds enforced & \Pass \\
 AT.5 & Recovery from tilt (P.1) & Settled $\pm 0.5^\circ \le 4\,\text{s}$, $|x|\le 0.5\,\text{m}$, $|u|<u_{\max}$ & Settled $2.86\,\text{s}$, $|x|\le 0.297\,\text{m}$, $|u|\le 8.17\,\text{N}$ (exact prototype match) & \Pass \\
@@ -652,7 +656,7 @@ Figures~\ref{fig:s234} and~\ref{fig:swingup} plot trajectories exported directly
 \end{figure}
 
 \subsection{Summary}
-Every active integration test, acceptance test, demonstration, inspection and automated suite \textbf{passed with zero failures} (74/74 Numerics, 20/20 WPF STA, 11/11 WebVerification, 30/30 active TestHarness checks). All eight previous Revision~1 failures (\texttt{IT.9, IT.13, IT.16, IT.18, IT.19, IT.22, AT.8, AT.9, I.8}) and all active \emph{Not impl.} / \emph{Partial} items have been closed and verified in Release mode.
+Every active integration test, acceptance test, demonstration, inspection and automated suite \textbf{passed with zero failures} (74/74 Numerics, 20/20 WPF STA, 11/11 WebVerification, 33/33 active TestHarness checks: 30 Pass and 3 Pass with a UI part checked by demonstration). All nine previous Revision~1 failures (\texttt{IT.9, IT.13, IT.16, IT.18, IT.19, IT.22, AT.8, AT.9, I.8}) and all active \emph{Not impl.} / \emph{Partial} items have been closed and verified in Release mode.
 
 % ==================================================================== 12 AI & 13 CONCLUSION
 \section{Use of AI and experience gained}
@@ -661,7 +665,7 @@ AI coding assistants (Claude and Antigravity/Gemini) were used throughout the pr
 \section{Conclusion and delivery checklist}
 DipLabSim delivers a verified, zero-allocation, dual-frontend (WPF desktop and ASP.NET Core/React web) DIPC virtual laboratory with two independent nonlinear models, four solvers, ZOH-sampled LQR and Cascade PID controllers, the team's Lyapunov-predictive Swing-Up Supervisor, live open-loop pole analysis, model-mismatch testing, upright \texttt{LinksLost} and fault supervision, versioned JSON configuration and scenario playback, and peak-preserving SI CSV export.
 
-\textbf{Remaining release step:} merge the verified development branch \texttt{claude/project-test-failures-c227e2} into \texttt{master} and apply the final delivery Git tag (closing \texttt{DLS.Q.3}).
+\begin{sloppypar}\textbf{Remaining release step:} merge the verified development branch \texttt{claude/\allowbreak project-test-failures-c227e2} into \texttt{master} and apply the final delivery Git tag (closing \texttt{DLS.Q.3}).\end{sloppypar}
 
 % ==================================================================== REFERENCES
 \begin{thebibliography}{14}\small
