@@ -101,7 +101,7 @@ Testler rapordan çıkarılır; harness'te FAIL yerine DESCOPED yazar.
 | P.9 ✅ | Ölçülmedi | IT.22 ile kapandı |
 | I.9 1366×768 ✅ | Ölçülmedi | 1366×768 pencere düzeni test edildi; kanıt: `docs/test-results/i9_desktop_1366x768.png` |
 | C.5 Referans bilgisayar ✅ | Ölçülmedi | AMD64 Family 25 Model 68 (16 mantıksal işlemci, x64), Windows 11 (`10.0.26300.0`), .NET SDK `10.0.402` / Runtime `10.0.13` |
-| Q.3 Sürüm etiketi | Etiket yok | Teslim anında `master`'a merge sonrası `git tag` atılacak |
+| Q.3 Sürüm etiketi ✅ | Tamamlandı | `master`'a fast-forward merge yapıldı ve `v1.2.0` açıklamalı sürüm etiketi oluşturuldu |
 
 ## Küme 2 kararı: umax = 80 N (13 Aralık 2026)
 
