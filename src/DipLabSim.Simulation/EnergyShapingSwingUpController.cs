@@ -5,18 +5,18 @@
 /// A desired cart acceleration pumps pendulum energy E_p toward E_up = g(d2 + d3), aligns the two links
 /// in phase with relative-velocity coupling, smoothly kicks away from exact hanging rest, and keeps the
 /// cart centred with soft nonlinear rail repulsion. The acceleration is mapped to cart force u through
-/// the mass matrix of the Eulerâ€“Lagrange model. Stateless and zero-allocation per tick.
+/// the mass matrix of the Euler–Lagrange model. Stateless and zero-allocation per tick.
 /// </summary>
 public sealed class EnergyShapingSwingUpController : IController
 {
     private static readonly ParameterDescriptor[] Descriptors =
     [
-        new("KEnergy", "Energy Pumping Gain", "k_E", "1/(JÂ·s)", "Swing-Up Law", 0.9, 0.0, 5.0, 0.01)
+        new("KEnergy", "Energy Pumping Gain", "k_E", "1/(J·s)", "Swing-Up Law", 0.9, 0.0, 5.0, 0.01)
         {
             Help = "How hard the cart is moved to add (or remove) pendulum energy. Larger: the energy reaches the "
                 + "upright level sooner, with larger cart motions."
         },
-        new("KAlign", "Link Phase Alignment Gain", "k_align", "m/sÂ²", "Swing-Up Law", 1.5, 0.0, 10.0, 0.1)
+        new("KAlign", "Link Phase Alignment Gain", "k_align", "m/s²", "Swing-Up Law", 1.5, 0.0, 10.0, 0.1)
         {
             Help = "Encourages both links to swing in phase toward upright instead of folding out of phase."
         },
@@ -24,7 +24,7 @@ public sealed class EnergyShapingSwingUpController : IController
         {
             Help = "Couples relative link angular velocity into the cart swing-up acceleration to synchronize the links."
         },
-        new("KCartX", "Cart Centring Stiffness", "k_x", "1/sÂ²", "Swing-Up Law", 6.0, 0.0, 50.0, 0.1)
+        new("KCartX", "Cart Centring Stiffness", "k_x", "1/s²", "Swing-Up Law", 6.0, 0.0, 50.0, 0.1)
         {
             Help = "Pulls the cart back toward x = 0 during swing-up (with soft nonlinear rail repulsion) to keep it away from the rail ends."
         },
@@ -32,19 +32,19 @@ public sealed class EnergyShapingSwingUpController : IController
         {
             Help = "Damps the cart velocity during swing-up."
         },
-        new("MaxAccel", "Cart Acceleration Limit", "a_max", "m/sÂ²", "Swing-Up Law", 20.0, 0.5, 50.0, 0.5)
+        new("MaxAccel", "Cart Acceleration Limit", "a_max", "m/s²", "Swing-Up Law", 20.0, 0.5, 50.0, 0.5)
         {
             Help = "Upper limit on the cart acceleration the swing-up law asks for."
         },
         new("MaxForce", "Saturation Limit", "u_max", "N", "Swing-Up Law", 80.0, 5.0, 100.0, 1.0)
         {
-            Help = "Actuator limit: the swing-up force is clipped to Â±u_max."
+            Help = "Actuator limit: the swing-up force is clipped to ±u_max."
         }
     ];
 
     private static readonly IReadOnlyList<ParameterDescriptor> ReadOnlyDescriptors = Array.AsReadOnly(Descriptors);
 
-    // Smooth startup kick applied only near hanging rest so the law leaves Î¸â‚ = Î¸â‚‚ = Ï€ without a discontinuity at w = 0.
+    // Smooth startup kick applied only near hanging rest so the law leaves θ₁ = θ₂ = π without a discontinuity at w = 0.
     private const double StartupSpeedThreshold = 0.3;
     private const double StartupKickAccel = 3.0;
     private const double RailSoftScale = 1.5;
@@ -142,7 +142,7 @@ public sealed class EnergyShapingSwingUpController : IController
         double aAlign = _kAlign * sinDelta * c1
             + _kRelVel * (state.DTheta1 - state.DTheta2) * cosDelta * c1;
 
-        // Soft nonlinear cart centering prevents hitting the Â±1.8 m rail ends.
+        // Soft nonlinear cart centering prevents hitting the ±1.8 m rail ends.
         double xErr = state.X - reference.X;
         double xNorm = xErr / RailSoftScale;
         double aCart = -_kCartX * xErr * (1.0 + 2.0 * xNorm * xNorm)

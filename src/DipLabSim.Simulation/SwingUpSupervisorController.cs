@@ -8,10 +8,10 @@ namespace DipLabSim.Simulation;
 /// <item>SwingUp: the swing-up law acts while a fast-forward lookahead rollout predicts whether an
 /// LQR capture window is approaching within <c>LookaheadHorizon</c>.</item>
 /// <item>Capture: either a future LQR switch window is predicted within the lookahead horizon or the
-/// current state is inside the Lyapunov pre-gate V(z) = eáµ€Pe &lt; Î±Â·c_sat. When inside the pre-gate,
-/// a predictive capture test simulates the saturated LQR on a private Eulerâ€“Lagrange plant with RK4
-/// immediately on the current tick (zero-tick delay). Pass â†’ Balance immediately.</item>
-/// <item>Balance: the inner LQR acts. If V &gt; Î²Â·c_sat or |Î¸áµ¢| &gt; Ï€/2 for the dwell time, the mode
+/// current state is inside the Lyapunov pre-gate V(z) = eᵀPe &lt; α·c_sat. When inside the pre-gate,
+/// a predictive capture test simulates the saturated LQR on a private Euler–Lagrange plant with RK4
+/// immediately on the current tick (zero-tick delay). Pass → Balance immediately.</item>
+/// <item>Balance: the inner LQR acts. If V &gt; β·c_sat or |θᵢ| &gt; π/2 for the dwell time, the mode
 /// returns to SwingUp.</item>
 /// </list>
 /// All buffers are allocated in <see cref="Initialize"/>; <see cref="ComputeControlInput"/> does not
@@ -21,21 +21,21 @@ public sealed class SwingUpSupervisorController : IController
 {
     private const string Category = "Swing-Up Supervisor";
 
-    // Î²'s range starts above Î±'s, so the exit level is always above the entry level (hysteresis).
+    // β's range starts above α's, so the exit level is always above the entry level (hysteresis).
     private static readonly ParameterDescriptor[] Descriptors =
     [
-        new("Alpha", "Pre-Gate Factor (V < Î±Â·c_sat)", "Î±", "", Category, 5.0, 1.0, 9.0, 0.1)
+        new("Alpha", "Pre-Gate Factor (V < α·c_sat)", "α", "", Category, 5.0, 1.0, 9.0, 0.1)
         {
             Help = "V measures the distance from upright (all six states). c_sat is the largest V at which the LQR "
-                + "force is guaranteed to stay below u_max. The capture-test prediction (horizon T_h) is only tried when V < Î±Â·c_sat. "
-                + "Larger Î±: more states are tested (more chances to hand over, more computation). Smaller Î±: "
-                + "hand-over is only tried very close to upright. Î± alone never causes a switch; the prediction decides."
+                + "force is guaranteed to stay below u_max. The capture-test prediction (horizon T_h) is only tried when V < α·c_sat. "
+                + "Larger α: more states are tested (more chances to hand over, more computation). Smaller α: "
+                + "hand-over is only tried very close to upright. α alone never causes a switch; the prediction decides."
         },
-        new("Beta", "Fallback Factor (V > Î²Â·c_sat)", "Î²", "", Category, 10.0, 10.0, 50.0, 0.5)
+        new("Beta", "Fallback Factor (V > β·c_sat)", "β", "", Category, 10.0, 10.0, 50.0, 0.5)
         {
-            Help = "While balancing, if V stays above Î²Â·c_sat for the dwell time, the supervisor gives up and returns "
-                + "to swing-up. Larger Î²: bigger disturbances are tolerated before giving up. Î² is always larger than "
-                + "Î± (separate ranges), so the controller cannot chatter between the modes."
+            Help = "While balancing, if V stays above β·c_sat for the dwell time, the supervisor gives up and returns "
+                + "to swing-up. Larger β: bigger disturbances are tolerated before giving up. β is always larger than "
+                + "α (separate ranges), so the controller cannot chatter between the modes."
         },
         new("LookaheadHorizon", "Swing-Up Lookahead Horizon", "T_look", "s", Category, 0.40, 0.0, 1.5, 0.05)
         {
@@ -46,22 +46,22 @@ public sealed class SwingUpSupervisorController : IController
         new("HorizonTh", "Capture Test Horizon", "T_h", "s", Category, 1.5, 0.25, 5.0, 0.05)
         {
             Help = "How far ahead the capture test simulates the LQR (in 5 ms steps). On slower plants that are already "
-                + "decaying inside c_sat at T_h, the test automatically extends up to 2Â·T_h to verify convergence."
+                + "decaying inside c_sat at T_h, the test automatically extends up to 2·T_h to verify convergence."
         },
-        new("Rho", "Required V Decay over T_h", "Ï", "", Category, 0.3, 0.01, 0.99, 0.01)
+        new("Rho", "Required V Decay over T_h", "ρ", "", Category, 0.3, 0.01, 0.99, 0.01)
         {
-            Help = "The predicted V at the end of the horizon must be below Ï times its current value. Smaller Ï: "
-                + "stricter, only fast-converging states are handed over. Larger Ï: more permissive, more hand-overs."
+            Help = "The predicted V at the end of the horizon must be below ρ times its current value. Smaller ρ: "
+                + "stricter, only fast-converging states are handed over. Larger ρ: more permissive, more hand-overs."
         },
         new("DwellTime", "Fallback Dwell Time", "t_dwell", "s", Category, 0.05, 0.0, 0.5, 0.005)
         {
-            Help = "How long the fallback condition (V > Î²Â·c_sat or a link past 90Â°) must last before returning to "
+            Help = "How long the fallback condition (V > β·c_sat or a link past 90°) must last before returning to "
                 + "swing-up. Longer: short spikes such as a brief push are ignored. Shorter: a real fall is reacted to "
                 + "sooner. 0 = immediately."
         },
         new("MaxForce", "Saturation Limit", "u_max", "N", Category, 80.0, 5.0, 100.0, 1.0)
         {
-            Help = "Actuator limit for both the swing-up law and the LQR. It also sets c_sat (c_sat âˆ u_maxÂ²), so a "
+            Help = "Actuator limit for both the swing-up law and the LQR. It also sets c_sat (c_sat ∝ u_max²), so a "
                 + "lower limit shrinks the region where hand-over is attempted."
         }
     ];
@@ -136,7 +136,7 @@ public sealed class SwingUpSupervisorController : IController
         Reset();
     }
 
-    public string Name => "Swing-Up Supervisor (Energy PFL â†’ LQR)";
+    public string Name => "Swing-Up Supervisor (Energy PFL → LQR)";
     public string Description =>
         "Hybrid controller for starting from hanging. SwingUp: energy-shaping + link-alignment PFL pumps the links "
         + "while fast-forward lookahead predicts the next LQR switch window. Capture: validates the switch with a nonlinear "
@@ -144,7 +144,7 @@ public sealed class SwingUpSupervisorController : IController
         + "LQR holds upright with hysteretic fallback on large pushes.";
 
     public SupervisorMode Mode => (SupervisorMode)Volatile.Read(ref _modeInt);
-    /// <summary>Largest level c_sat = u_maxÂ² / (K Pâ»Â¹ Káµ€) inside which the LQR command stays unsaturated.</summary>
+    /// <summary>Largest level c_sat = u_max² / (K P⁻¹ Kᵀ) inside which the LQR command stays unsaturated.</summary>
     public double SaturationLevel => Volatile.Read(ref _cSat);
     /// <summary>V(z) evaluated on the most recent tick.</summary>
     public double LastLyapunovValue => Volatile.Read(ref _lastV);
@@ -384,7 +384,7 @@ public sealed class SwingUpSupervisorController : IController
         return _swingUp.ComputeControlInput(state, reference, dt);
     }
 
-    /// <summary>V(z) = eáµ€Pe with e = z âˆ’ z_ref and angle errors wrapped to [âˆ’Ï€, Ï€].</summary>
+    /// <summary>V(z) = eᵀPe with e = z − z_ref and angle errors wrapped to [−π, π].</summary>
     public double Lyapunov(in PendulumState state, in PendulumState reference)
     {
         Span<double> e = stackalloc double[6];
@@ -407,8 +407,8 @@ public sealed class SwingUpSupervisorController : IController
 
     /// <summary>
     /// Layer 2: simulates the saturated LQR from <paramref name="state"/> for T_h on the private plant
-    /// (RK4, h = 5 ms). Accepts only if |Î¸áµ¢| stays below Ï€/2, |x| below 1.4 m, and V(z(T_h)) &lt; ÏÂ·V(z(0)).
-    /// On slower plants where V is strictly decaying inside c_sat at T_h, extends up to 2Â·T_h to verify convergence.
+    /// (RK4, h = 5 ms). Accepts only if |θᵢ| stays below π/2, |x| below 1.4 m, and V(z(T_h)) &lt; ρ·V(z(0)).
+    /// On slower plants where V is strictly decaying inside c_sat at T_h, extends up to 2·T_h to verify convergence.
     /// </summary>
     public bool RunCaptureTest(in PendulumState state, in PendulumState reference)
     {
@@ -500,7 +500,7 @@ public sealed class SwingUpSupervisorController : IController
         if (vEnd < target) return true;
 
         // Plant-adaptive extension: on heavier/longer plants where LQR is already inside the unsaturated
-        // linear ellipsoid (vEnd < c_sat) and strictly decaying (vEnd < v0), allow up to 2Â·T_h to reach ÏÂ·V(0).
+        // linear ellipsoid (vEnd < c_sat) and strictly decaying (vEnd < v0), allow up to 2·T_h to reach ρ·V(0).
         if (vEnd < v0 && vEnd < _cSat)
         {
             for (int i = 0; i < baseSteps; i++)
@@ -585,7 +585,7 @@ public sealed class SwingUpSupervisorController : IController
         RecomputeSaturationLevel();
     }
 
-    // c_sat = u_maxÂ² / (K Pâ»Â¹ Káµ€).
+    // c_sat = u_max² / (K P⁻¹ Kᵀ).
     private void RecomputeSaturationLevel()
     {
         _p.CopyTo(_work36, 0);

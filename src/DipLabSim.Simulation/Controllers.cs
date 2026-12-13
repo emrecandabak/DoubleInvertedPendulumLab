@@ -275,17 +275,17 @@ public sealed class LqrController : IController
 
     private static readonly ParameterDescriptor[] Descriptors =
     [
-        new("Qx", "Cart Position Weight", "Qâ‚“", "", "1. State Cost Weights (Q)", 12.0, 0.1, 500.0, 0.5)
+        new("Qx", "Cart Position Weight", "Qₓ", "", "1. State Cost Weights (Q)", 12.0, 0.1, 500.0, 0.5)
         {
             Help = "How much the LQR penalises the cart being away from x = 0. Larger: the cart is pulled back to the "
                 + "centre more firmly, at the cost of larger forces and angle excursions." + QNote
         },
-        new("QTheta1", "Lower Link Angle Weight", "Q_Î¸â‚", "", "1. State Cost Weights (Q)", 60.0, 1.0, 2000.0, 5.0)
+        new("QTheta1", "Lower Link Angle Weight", "Q_θ₁", "", "1. State Cost Weights (Q)", 60.0, 1.0, 2000.0, 5.0)
         {
             Help = "How much the LQR penalises the lower link leaning away from upright. Larger: the lower link is "
                 + "held straighter with a more aggressive force." + QNote
         },
-        new("QTheta2", "Upper Link Angle Weight", "Q_Î¸â‚‚", "", "1. State Cost Weights (Q)", 120.0, 1.0, 2000.0, 5.0)
+        new("QTheta2", "Upper Link Angle Weight", "Q_θ₂", "", "1. State Cost Weights (Q)", 120.0, 1.0, 2000.0, 5.0)
         {
             Help = "How much the LQR penalises the upper link leaning away from upright. Larger: the upper link is "
                 + "held straighter with a more aggressive force." + QNote
@@ -295,12 +295,12 @@ public sealed class LqrController : IController
             Help = "Penalty on cart velocity. Acts like damping on the cart motion: larger values give slower, "
                 + "less oscillatory cart movement." + QNote
         },
-        new("QDTheta1", "Lower Link Angular Vel. Weight", "Q_dÎ¸â‚", "", "1. State Cost Weights (Q)", 6.0, 0.0, 500.0, 0.5)
+        new("QDTheta1", "Lower Link Angular Vel. Weight", "Q_dθ₁", "", "1. State Cost Weights (Q)", 6.0, 0.0, 500.0, 0.5)
         {
             Help = "Penalty on the lower link's angular velocity. Acts like damping on the lower link: larger values "
                 + "reduce its swinging and overshoot." + QNote
         },
-        new("QDTheta2", "Upper Link Angular Vel. Weight", "Q_dÎ¸â‚‚", "", "1. State Cost Weights (Q)", 12.0, 0.0, 500.0, 0.5)
+        new("QDTheta2", "Upper Link Angular Vel. Weight", "Q_dθ₂", "", "1. State Cost Weights (Q)", 12.0, 0.0, 500.0, 0.5)
         {
             Help = "Penalty on the upper link's angular velocity. Acts like damping on the upper link: larger values "
                 + "reduce its swinging and overshoot." + QNote
@@ -313,9 +313,9 @@ public sealed class LqrController : IController
         },
         new("MaxForce", "Saturation Limit", "u_max", "N", "2. Control Weight & Limits", 80.0, 5.0, 100.0, 1.0)
         {
-            Help = "Actuator limit: the controller's force is clipped to Â±u_max. The LQR design does not know about "
+            Help = "Actuator limit: the controller's force is clipped to ±u_max. The LQR design does not know about "
                 + "this limit, so with a low value large disturbances can no longer be rejected. "
-                + "The simulator also clips the total force (controller + manual) to Â±100 N."
+                + "The simulator also clips the total force (controller + manual) to ±100 N."
         }
     ];
 
@@ -327,14 +327,14 @@ public sealed class LqrController : IController
 
     public string Name => "LQR (Linear Quadratic Regulator)";
     public string Description =>
-        "Full-state feedback u = âˆ’KÂ·z using all six states (x, Î¸â‚, Î¸â‚‚ and their rates). K is the optimal gain for "
+        "Full-state feedback u = −K·z using all six states (x, θ₁, θ₂ and their rates). K is the optimal gain for "
         + "the model linearized at upright, found from the Riccati equation for your Q (state) and R (effort) "
         + "weights. It only works near upright and cannot swing the pendulum up from hanging.";
 
     public ReadOnlySpan<double> Gains => new([_kx, _kTheta1, _kTheta2, _kDx, _kDTheta1, _kDTheta2]);
 
     public string GainsSummary =>
-        string.Create(CultureInfo.InvariantCulture, $"Solved K = [kx: {_kx:F2}, kÎ¸â‚: {_kTheta1:F1}, kÎ¸â‚‚: {_kTheta2:F1}, kdx: {_kDx:F2}, kdÎ¸â‚: {_kDTheta1:F1}, kdÎ¸â‚‚: {_kDTheta2:F1}]");
+        string.Create(CultureInfo.InvariantCulture, $"Solved K = [kx: {_kx:F2}, kθ₁: {_kTheta1:F1}, kθ₂: {_kTheta2:F1}, kdx: {_kDx:F2}, kdθ₁: {_kDTheta1:F1}, kdθ₂: {_kDTheta2:F1}]");
 
     public LqrController()
     {
@@ -468,9 +468,9 @@ public sealed class LqrController : IController
 
 /// <summary>
 /// Three-stage Cascade PID controller for DIPC upright stabilization:
-/// Outer loop (Cart Position x -> Virtual Target Upper Angle Î¸â‚‚_ref) ->
-/// Middle loop (Upper Link Î¸â‚‚ -> Virtual Target Lower Angle Î¸â‚_ref) ->
-/// Inner loop (Lower Link Î¸â‚ -> Cart Force u).
+/// Outer loop (Cart Position x -> Virtual Target Upper Angle θ₂_ref) ->
+/// Middle loop (Upper Link θ₂ -> Virtual Target Lower Angle θ₁_ref) ->
+/// Inner loop (Lower Link θ₁ -> Cart Force u).
 /// </summary>
 public sealed class CascadePidController : IController
 {
@@ -488,47 +488,47 @@ public sealed class CascadePidController : IController
 
     private static readonly ParameterDescriptor[] Descriptors =
     [
-        new("KpX", "Outer Cart Proportional", "Kp_x", "rad/m", "1. Outer Loop (Cart x â†’ Î¸â‚‚*)", Math.Round(DefaultBaseline.KpX, 4), 0.0001, 2.0, 0.001)
+        new("KpX", "Outer Cart Proportional", "Kp_x", "rad/m", "1. Outer Loop (Cart x → θ₂*)", Math.Round(DefaultBaseline.KpX, 4), 0.0001, 2.0, 0.001)
         {
-            Help = "Outer loop: how many radians of upper-link target angle Î¸â‚‚* are requested per metre of cart "
+            Help = "Outer loop: how many radians of upper-link target angle θ₂* are requested per metre of cart "
                 + "position error. Larger: the cart returns to x = 0 faster; too large can cause oscillation." + CouplingNote
         },
-        new("KiX", "Outer Cart Integral", "Ki_x", "rad/(mÂ·s)", "1. Outer Loop (Cart x â†’ Î¸â‚‚*)", 0.0, 0.0, 0.5, 0.0005)
+        new("KiX", "Outer Cart Integral", "Ki_x", "rad/(m·s)", "1. Outer Loop (Cart x → θ₂*)", 0.0, 0.0, 0.5, 0.0005)
         {
             Help = "Outer loop integral action on the cart position error (0 = off). It reduces the steady cart "
                 + "offset under a constant disturbance such as a continuous manual cart force (its contribution is "
                 + "limited, so it may not remove it fully); too large can cause slow oscillation." + CouplingNote
         },
-        new("KdX", "Outer Cart Derivative", "Kd_x", "radÂ·s/m", "1. Outer Loop (Cart x â†’ Î¸â‚‚*)", Math.Round(DefaultBaseline.KdX, 4), 0.0001, 2.0, 0.001)
+        new("KdX", "Outer Cart Derivative", "Kd_x", "rad·s/m", "1. Outer Loop (Cart x → θ₂*)", Math.Round(DefaultBaseline.KdX, 4), 0.0001, 2.0, 0.001)
         {
             Help = "Outer loop derivative action: reacts to cart velocity and damps the cart's motion." + CouplingNote
         },
 
-        new("Kp2", "Middle Link 2 Proportional", "Kp_2", "rad/rad", "2. Middle Loop (Link 2 Î¸â‚‚ â†’ Î¸â‚*)", Math.Round(DefaultBaseline.Kp2, 3), 0.05, 20.0, 0.02)
+        new("Kp2", "Middle Link 2 Proportional", "Kp_2", "rad/rad", "2. Middle Loop (Link 2 θ₂ → θ₁*)", Math.Round(DefaultBaseline.Kp2, 3), 0.05, 20.0, 0.02)
         {
-            Help = "Middle loop: how strongly the upper-link error (Î¸â‚‚ âˆ’ Î¸â‚‚*) sets the lower-link target angle Î¸â‚*. "
+            Help = "Middle loop: how strongly the upper-link error (θ₂ − θ₂*) sets the lower-link target angle θ₁*. "
                 + "This is how the lower link is tilted to bring the upper link back." + CouplingNote
         },
-        new("Ki2", "Middle Link 2 Integral", "Ki_2", "1/s", "2. Middle Loop (Link 2 Î¸â‚‚ â†’ Î¸â‚*)", 0.0, 0.0, 5.0, 0.01)
+        new("Ki2", "Middle Link 2 Integral", "Ki_2", "1/s", "2. Middle Loop (Link 2 θ₂ → θ₁*)", 0.0, 0.0, 5.0, 0.01)
         {
             Help = "Middle loop integral action on the upper-link error (0 = off). Removes a steady lean of the "
                 + "upper link; too large can cause slow oscillation." + CouplingNote
         },
-        new("Kd2", "Middle Link 2 Derivative", "Kd_2", "s", "2. Middle Loop (Link 2 Î¸â‚‚ â†’ Î¸â‚*)", Math.Round(DefaultBaseline.Kd2, 4), 0.005, 5.0, 0.005)
+        new("Kd2", "Middle Link 2 Derivative", "Kd_2", "s", "2. Middle Loop (Link 2 θ₂ → θ₁*)", Math.Round(DefaultBaseline.Kd2, 4), 0.005, 5.0, 0.005)
         {
             Help = "Middle loop derivative action: reacts to the upper link's angular velocity and damps its swinging." + CouplingNote
         },
 
-        new("Kp1", "Inner Link 1 Proportional", "Kp_1", "N/rad", "3. Inner Loop (Link 1 Î¸â‚ â†’ u)", Math.Round(DefaultBaseline.Kp1, 2), 5.0, 5000.0, 2.0)
+        new("Kp1", "Inner Link 1 Proportional", "Kp_1", "N/rad", "3. Inner Loop (Link 1 θ₁ → u)", Math.Round(DefaultBaseline.Kp1, 2), 5.0, 5000.0, 2.0)
         {
-            Help = "Inner loop: cart force per radian of lower-link error (Î¸â‚ âˆ’ Î¸â‚*). This is the fastest loop and "
+            Help = "Inner loop: cart force per radian of lower-link error (θ₁ − θ₁*). This is the fastest loop and "
                 + "does the actual balancing; too small and the pendulum falls." + CouplingNote
         },
-        new("Ki1", "Inner Link 1 Integral", "Ki_1", "N/(radÂ·s)", "3. Inner Loop (Link 1 Î¸â‚ â†’ u)", 0.0, 0.0, 50.0, 0.5)
+        new("Ki1", "Inner Link 1 Integral", "Ki_1", "N/(rad·s)", "3. Inner Loop (Link 1 θ₁ → u)", 0.0, 0.0, 50.0, 0.5)
         {
             Help = "Inner loop integral action on the lower-link error (0 = off)." + CouplingNote
         },
-        new("Kd1", "Inner Link 1 Derivative", "Kd_1", "NÂ·s/rad", "3. Inner Loop (Link 1 Î¸â‚ â†’ u)", Math.Round(DefaultBaseline.Kd1, 2), 0.5, 1000.0, 0.5)
+        new("Kd1", "Inner Link 1 Derivative", "Kd_1", "N·s/rad", "3. Inner Loop (Link 1 θ₁ → u)", Math.Round(DefaultBaseline.Kd1, 2), 0.5, 1000.0, 0.5)
         {
             Help = "Inner loop derivative action: cart force per rad/s of lower-link angular velocity. Damps the "
                 + "lower link's motion." + CouplingNote
@@ -536,8 +536,8 @@ public sealed class CascadePidController : IController
 
         new("MaxForce", "Saturation Limit", "u_max", "N", "4. Output Limits", 80.0, 5.0, 100.0, 1.0)
         {
-            Help = "Actuator limit: the controller's force is clipped to Â±u_max. With a low value large disturbances "
-                + "can no longer be rejected. The simulator also clips the total force (controller + manual) to Â±100 N."
+            Help = "Actuator limit: the controller's force is clipped to ±u_max. With a low value large disturbances "
+                + "can no longer be rejected. The simulator also clips the total force (controller + manual) to ±100 N."
         }
     ];
 
@@ -557,15 +557,15 @@ public sealed class CascadePidController : IController
     private double _integralTheta2;
     private double _integralTheta1;
 
-    public string Name => "Cascade PID (Cart â†’ Link 2 â†’ Link 1)";
+    public string Name => "Cascade PID (Cart → Link 2 → Link 1)";
     public string Description =>
-        "Three nested PID loops: the outer loop turns cart position error into a target angle Î¸â‚‚* for the upper "
-        + "link, the middle loop turns the upper-link error into a target angle Î¸â‚* for the lower link, and the inner "
+        "Three nested PID loops: the outer loop turns cart position error into a target angle θ₂* for the upper "
+        + "link, the middle loop turns the upper-link error into a target angle θ₁* for the lower link, and the inner "
         + "loop turns the lower-link error into the cart force u. The default gains are derived from an LQR design, "
         + "so it behaves much like the LQR, but each loop can be tuned on its own. It only works near upright.";
 
     public string GainsSummary =>
-        string.Create(CultureInfo.InvariantCulture, $"Outer(Kp:{_kpX:F4}, Kd:{_kdX:F4}) â†’ Mid(Kp:{_kp2:F3}, Kd:{_kd2:F4}) â†’ Inner(Kp:{_kp1:F1}, Kd:{_kd1:F2})");
+        string.Create(CultureInfo.InvariantCulture, $"Outer(Kp:{_kpX:F4}, Kd:{_kdX:F4}) → Mid(Kp:{_kp2:F3}, Kd:{_kd2:F4}) → Inner(Kp:{_kp1:F1}, Kd:{_kd1:F2})");
 
     public CascadePidController()
     {
