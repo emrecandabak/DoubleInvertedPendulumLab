@@ -9,6 +9,30 @@ export type ControllerKind = 0 | 1 | 2 | 3;
 export type DisturbanceTarget = 0 | 1;
 export type SupervisorMode = 0 | 1 | 2;
 export type SimulationRunState = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+export type ScenarioEventKind =
+  | 0
+  | 1
+  | 2
+  | 3
+  | 'setReference'
+  | 'pushLink'
+  | 'pulseCart'
+  | 'setManualCartForce';
+
+export interface ScenarioEvent {
+  time: number;
+  kind: ScenarioEventKind;
+  value: number;
+  duration?: number;
+  target?: DisturbanceTarget | 'lowerLinkTip' | 'upperLinkTip';
+}
+
+export interface SimulationScenario {
+  formatVersion: number;
+  name: string;
+  description?: string | null;
+  events: ScenarioEvent[];
+}
 
 export interface ParameterDescriptor {
   key: string;
@@ -91,6 +115,7 @@ export interface LabParameters {
   lqrParameters: Record<string, number>;
   cascadePidParameters: Record<string, number>;
   swingUpParameters: Record<string, number>;
+  scenario: SimulationScenario | null;
 }
 
 export interface Frame {
@@ -121,6 +146,7 @@ export interface Frame {
   predictedWindowTime: number | null;
   gainsSummary: string;
   runState: SimulationRunState;
+  openLoopPolesSummary: string;
 }
 
 export interface AutoCalculateResponse {

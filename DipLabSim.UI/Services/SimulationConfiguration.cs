@@ -62,6 +62,7 @@ public sealed class SimulationConfiguration : IJsonOnDeserialized
     public Dictionary<string, double> LqrParameters { get; set; } = CreateDefaultDictionary(ReferenceLqr);
     public Dictionary<string, double> CascadePidParameters { get; set; } = CreateDefaultDictionary(ReferencePid);
     public Dictionary<string, double> SwingUpParameters { get; set; } = CreateDefaultDictionary(ReferenceSupervisor);
+    public SimulationScenario? Scenario { get; set; }
 
     public List<string> Problems()
     {
@@ -118,6 +119,13 @@ public sealed class SimulationConfiguration : IJsonOnDeserialized
         ValidateComponentParameters(LqrParameters, ReferenceLqr.GetParameterDescriptors(), "LQR", problems);
         ValidateComponentParameters(CascadePidParameters, ReferencePid.GetParameterDescriptors(), "Cascade PID", problems);
         ValidateComponentParameters(SwingUpParameters, ReferenceSupervisor.GetParameterDescriptors(), "Swing-Up Supervisor", problems);
+
+        if (Scenario is not null)
+        {
+            double umax = PlantParameters is not null && PlantParameters.TryGetValue("umax", out double um)
+                          && double.IsFinite(um) && um > 0 ? um : ReferencePlant.ForceLimit;
+            problems.AddRange(Scenario.Problems(xlim, umax));
+        }
 
         return problems;
     }

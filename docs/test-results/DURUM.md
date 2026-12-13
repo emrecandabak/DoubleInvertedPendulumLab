@@ -4,9 +4,9 @@ Kaynaklar: ara rapor (`DipLabSim_Interim_Report_son.pdf`, Bölüm 11 ve Ek A), D
 Bu makinede 13 Aralık 2026'da yeniden çalıştırılanlar:
 
 - `tools/TestHarness`: 0 FAIL (tüm aktif testler PASS / PASS*, 3 kapsam dışı DESCOPED)
-- `DipLabSim.Numerics.Tests`: 71/71
-- `DipLabSim.Tests`: 14/14
-- `DipLabSim.WebVerification.Tests`: 10/10
+- `DipLabSim.Numerics.Tests`: 74/74
+- `DipLabSim.Tests`: 17/17
+- `DipLabSim.WebVerification.Tests`: 11/11
 
 PDF'te iki katman birbirinden farklı olduğunda (eski "Pass/Partial" ile üstüne basılmış "Fail"), daha katı olan esas alındı.
 Harness PASS, PASS*, FAIL, INFO ve DESCOPED yazar. "Not impl." maddeleri harness'te FAIL görünür.
@@ -67,9 +67,9 @@ Aksiyon türleri:
 |---|---|---|
 | IT.10 Örnekleme ve tutma ✅ | F.26, F.19, I.6 | **Ö**: Ts 1-50 ms (varsayılan 5 ms), ZOH iki motorda ve arayüzlerde eklendi; 1 s / 1 ms'de tam 200 çağrı; Ts adımın tam katı değilse (örn. 4,5 ms) başlatma reddedilir |
 | IT.17 Gözetmen ✅ | F.32 | **Ö**: AT.8 ile kapandı (açık çevrim ve swing-up etkilenmez) |
-| AT.16 Sinyal dışa aktarma | F.36, I.4, I.11 | **Ö**: CSV dışa aktarma; 1 ms darbe grafikte görünür (min/max seyreltme). Kaynak: küme 1'de iki motora eklenen `RunLog` (şimdilik onu yalnızca testler okuyor) |
-| AT.17 Senaryolar | F.37, F.9, F.17 | **Ö**: JSON senaryo oynatma |
-| DM.5 Kutupların gösterimi | F.10 | **Ö**: kutuplar arayüzde gösterilir (IT.2 zaten hesaplıyor) |
+| AT.16 Sinyal dışa aktarma ✅ | F.36, I.4, I.11 | **Ö**: `RunLog.ToCsv()` ile SI birimli, nokta ondalıklı CSV dışa aktarma (masaüstü + web + `/api/simulation/export-csv`); 1 ms darbeler çıkış aralığı tepe koruması ve min/max seyreltme ile grafikte ve CSV'de görünür |
+| AT.17 Senaryolar ✅ | F.37, F.9, F.17 | **Ö**: Sürümlü (`formatVersion = 1`) JSON senaryo oynatma iki motorda ve arayüzlerde eklendi; S7 dahil masaüstü/web 17 hane birebir ve deterministik |
+| DM.5 Kutupların gösterimi ✅ | F.10 | **Ö**: `OpenLoopAnalysis` ile 6 açık çevrim kutbu (sönüm dahil) hesaplanıp hem masaüstü hem web `Plant` sekmesinde canlı gösteriliyor |
 
 ## 3b. Kapsam dışı: dış kontrolcü (ekip kararı, 13 Aralık 2026)
 
@@ -89,14 +89,14 @@ Testler rapordan çıkarılır; harness'te FAIL yerine DESCOPED yazar.
 
 | Test / gereksinim | Eksik | Aksiyon |
 |---|---|---|
-| IT.2 / F.10 | Kutuplar doğru, ama arayüzde gösterilmiyor | DM.5 ile kapanır |
+| IT.2 / F.10 ✅ | Kutuplar doğru, ama arayüzde gösterilmiyor | DM.5 ile kapandı (masaüstü + web `Plant` sekmesinde canlı gösterim) |
 | AT.14 / F.5, I.6 | Masaüstünde alan başına hata mesajı yok | **Ö** |
 | AT.15 / F.34, F.35, I.10 ✅ | Yalnızca web'de var, format sürümü yok | IT.19 ile kapandı (masaüstü + web uyumlu JSON, `formatVersion = 1`) |
 | AT.18 / F.15, F.31 ✅ | Tek adım ilerletme yok; durum kümesi eksik | 7 koşu durumu (`SimulationRunState`) ve masaüstünde `⏭ Step` düğmesi eklendi |
 | F.16 Hızlar | 0,25-2× hocanın isteğiyle kaldırıldı | **K**: REQ v1.2'ye değişiklik kaydı; kod numarası korunur |
 | F.29 Set-point | Masaüstünde canlı set-point yok | **Ö** |
 | F.30 Referans LQR | Gömülü; plug-in değil; Ts kullanıcıya açık değil | **K + Ö**: "plug-in" şartı kaldırılır, gömülü LQR kabul edilir. Ts ayarı IT.10 ile gelir |
-| F.9 | Senaryo ile darbe verilemiyor | AT.17 ile kapanır |
+| F.9 ✅ | Senaryo ile darbe verilemiyor | AT.17 ile kapandı (`pushLink` / `pulseCart` olayları) |
 | AT.13 / P.7 Yenileme hızı | Ölçülmedi | **Ölç**: FPS sayacı ve kayıt |
 | P.9 | Ölçülmedi | IT.22 ile kapanır |
 | I.9 1366×768 | Ölçülmedi | **Ölç**: o boyutta ekran görüntüsü |
@@ -138,8 +138,8 @@ Sonuçlar:
 3. ✅ Konfigürasyon dosyası sürümü ve masaüstünde kaydet/yükle: IT.19, AT.15
 4. ✅ Örnekleme süresi ve ZOH, F.19 kontrolü, kontrolcü tarafı parametreler: IT.10, IT.13, AT.9
 5. ✅ Koşu gözetmeni ve durumlar: AT.8, IT.17, IT.16, AT.18 (tek adım)
-6. CSV dışa aktarma, kısa darbelerin görünmesi, senaryolar: AT.16, AT.17
-7. Kutup gösterimi, alan mesajları, masaüstünde set-point, ölçümler, sürüm etiketi: DM.5, AT.14, F.29, AT.13, I.9, C.5, Q.3
+6. ✅ CSV dışa aktarma, kısa darbelerin görünmesi, senaryolar: AT.16, AT.17
+7. Kutup gösterimi (✅ DM.5), alan mesajları, masaüstünde set-point, ölçümler, sürüm etiketi: AT.14, F.29, AT.13, I.9, C.5, Q.3
 8. Yalnızca belge işi (REQ v1.2 / TST v1.1 değişiklik kaydı):
    - F.16 hızlar ve P.9 ifadesi ("süre sınırı yok; bellek sınırlı; 30 dk ile doğrulanır")
    - Bölüm 3b'deki kapsam dışı maddeler

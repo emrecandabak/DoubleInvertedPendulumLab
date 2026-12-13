@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Numerics;
 namespace DipLabSim.Simulation;
 
 internal static class DpcLinearizer
@@ -262,6 +263,159 @@ internal static class DpcLinearizer
 
     public static double GetOrDefault(IReadOnlyDictionary<string, double> dict, string key, double fallback) =>
         dict.TryGetValue(key, out double val) && double.IsFinite(val) ? val : fallback;
+
+    /// <summary>
+    /// Computes the 6 open-loop upright eigenvalues (poles) of the linearized state matrix A
+    /// for any valid physical parameter set including viscous damping (DLS.F.10, IT.2, DM.5).
+    /// </summary>
+    public static Complex[] ComputeOpenLoopPoles(IReadOnlyDictionary<string, double> plantParameters)
+    {
+        Span<double> a = stackalloc double[36];
+        Span<double> b = stackalloc double[6];
+        ComputeLinearModel(plantParameters, a, b);
+
+        // Column 0 of A (cart position x) is identically zero, so lambda = 0 is always an exact pole.
+        // Extract the 5x5 submatrix on [theta1, theta2, dx, dtheta1, dtheta2] and find its
+        // characteristic polynomial via Faddeev-LeVerrier.
+        Span<double> m = stackalloc double[25];
+        for (int i = 0; i < 5; i++)
+            for (int j = 0; j < 5; j++)
+                m[i * 5 + j] = a[(i + 1) * 6 + (j + 1)];
+
+        Span<double> bk = stackalloc double[25];
+        Span<double> work = stackalloc double[25];
+        Span<double> coeffs = stackalloc double[6]; // coeffs[0]*z^5 + ... + coeffs[5]
+        coeffs[0] = 1.0;
+
+        m.CopyTo(bk);
+        double tr = 0;
+        for (int i = 0; i < 5; i++) tr += bk[i * 5 + i];
+        coeffs[1] = -tr;
+
+        for (int k = 2; k <= 5; k++)
+        {
+            for (int i = 0; i < 25; i++) work[i] = bk[i];
+            for (int i = 0; i < 5; i++) work[i * 5 + i] += coeffs[k - 1];
+            // bk = m * work
+            for (int i = 0; i < 5; i++)
+            {
+                for (int j = 0; j < 5; j++)
+                {
+                    double sum = 0;
+                    for (int p = 0; p < 5; p++) sum += m[i * 5 + p] * work[p * 5 + j];
+                    bk[i * 5 + j] = sum;
+                }
+            }
+            tr = 0;
+            for (int i = 0; i < 5; i++) tr += bk[i * 5 + i];
+            coeffs[k] = -tr / k;
+        }
+
+        // Factor out trailing zero roots (e.g. second zero pole when cart damping b = 0).
+        int deg = 5;
+        while (deg > 0 && Math.Abs(coeffs[deg]) < 1e-11)
+            deg--;
+
+        var poles = new Complex[6];
+        int filled = 0;
+        for (int i = deg; i < 6; i++)
+            poles[filled++] = Complex.Zero;
+
+        if (deg > 0)
+        {
+            double maxC = 0;
+            for (int i = 1; i <= deg; i++) maxC = Math.Max(maxC, Math.Abs(coeffs[i]));
+            double radius = 1.0 + maxC;
+            var roots = new Complex[deg];
+            for (int i = 0; i < deg; i++)
+            {
+                double ang = 2.0 * Math.PI * i / deg + 0.137;
+                roots[i] = Complex.FromPolarCoordinates(radius, ang);
+            }
+
+            for (int iter = 0; iter < 500; iter++)
+            {
+                double maxDelta = 0;
+                for (int i = 0; i < deg; i++)
+                {
+                    Complex z = roots[i];
+                    Complex val = coeffs[0];
+                    for (int j = 1; j <= deg; j++) val = val * z + coeffs[j];
+                    Complex den = Complex.One;
+                    for (int j = 0; j < deg; j++)
+                        if (j != i) den *= z - roots[j];
+                    if (den.Magnitude < 1e-30) continue;
+                    Complex delta = val / den;
+                    roots[i] = z - delta;
+                    double mag = delta.Magnitude;
+                    if (mag > maxDelta) maxDelta = mag;
+                }
+                if (maxDelta < 1e-13) break;
+            }
+
+            for (int i = 0; i < deg; i++)
+            {
+                double re = Math.Abs(roots[i].Real) < 1e-7 ? 0.0 : roots[i].Real;
+                double im = Math.Abs(roots[i].Imaginary) < 1e-7 ? 0.0 : roots[i].Imaginary;
+                poles[filled++] = new Complex(re, im);
+            }
+        }
+
+        Array.Sort(poles, (x, y) =>
+        {
+            int cmp = y.Real.CompareTo(x.Real);
+            return cmp != 0 ? cmp : y.Imaginary.CompareTo(x.Imaginary);
+        });
+        return poles;
+    }
+
+    public static string FormatOpenLoopPoles(Complex[] poles)
+    {
+        var parts = new List<string>(6);
+        for (int i = 0; i < poles.Length; i++)
+        {
+            var p = poles[i];
+            if (Math.Abs(p.Imaginary) > 1e-4)
+            {
+                if (i + 1 < poles.Length && Math.Abs(poles[i + 1].Real - p.Real) < 1e-3
+                    && Math.Abs(poles[i + 1].Imaginary + p.Imaginary) < 1e-3)
+                {
+                    parts.Add(string.Create(CultureInfo.InvariantCulture, $"{p.Real:+0.000;-0.000;0.000}±{Math.Abs(p.Imaginary):0.000}i"));
+                    i++;
+                    continue;
+                }
+                parts.Add(string.Create(CultureInfo.InvariantCulture, $"{p.Real:+0.000;-0.000;0.000}{p.Imaginary:+0.000;-0.000}i"));
+            }
+            else
+            {
+                parts.Add(string.Create(CultureInfo.InvariantCulture, $"{p.Real:+0.000;-0.000;0.000}"));
+            }
+        }
+        return "Open-loop poles [rad/s]: " + string.Join(", ", parts);
+    }
+}
+
+/// <summary>Public linearisation / open-loop pole analysis around the upright equilibrium (DLS.F.10, DM.5).</summary>
+public static class OpenLoopAnalysis
+{
+    public static Complex[] ComputePoles(IReadOnlyDictionary<string, double> plantParameters) =>
+        DpcLinearizer.ComputeOpenLoopPoles(plantParameters);
+
+    public static Complex[] ComputePoles(IConfigurableComponent plant)
+    {
+        var descriptors = plant.GetParameterDescriptors();
+        var dict = new Dictionary<string, double>(descriptors.Count, StringComparer.Ordinal);
+        for (int i = 0; i < descriptors.Count; i++) dict[descriptors[i].Key] = plant.GetParameter(descriptors[i].Key);
+        return DpcLinearizer.ComputeOpenLoopPoles(dict);
+    }
+
+    public static string FormatPoles(Complex[] poles) => DpcLinearizer.FormatOpenLoopPoles(poles);
+
+    public static string FormatPoles(IReadOnlyDictionary<string, double> plantParameters) =>
+        DpcLinearizer.FormatOpenLoopPoles(DpcLinearizer.ComputeOpenLoopPoles(plantParameters));
+
+    public static string FormatPoles(IConfigurableComponent plant) =>
+        DpcLinearizer.FormatOpenLoopPoles(ComputePoles(plant));
 }
 
 public sealed class OpenLoopController : IRunSupervisedController

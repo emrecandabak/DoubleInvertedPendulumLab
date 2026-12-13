@@ -15,6 +15,7 @@ public sealed class RunSession(LabEngine engine)
     public Stopwatch Clock { get; } = Stopwatch.StartNew();
     public Stopwatch PauseClock { get; } = new(); // runs only while paused
     public volatile bool Paused;
+    public volatile bool Finished;
 }
 
 public sealed class SimulationHub(IHubContext<SimulationHub> hubContext) : Hub
@@ -76,6 +77,16 @@ public sealed class SimulationHub(IHubContext<SimulationHub> hubContext) : Hub
     }
 
     public void StopSimulation() => StopSession(Context.ConnectionId);
+
+    /// <summary>Returns the current session's bounded RunLog as SI-unit CSV (DLS.F.36, AT.16) while paused or completed.</summary>
+    public string ExportCsv()
+    {
+        if (!Sessions.TryGetValue(Context.ConnectionId, out var s))
+            return string.Empty;
+        if (!s.Paused && !s.Finished)
+            throw new HubException("Pause or finish the run before exporting CSV.");
+        return s.Engine.Log.ToCsv();
+    }
 
     public async Task SetReference(double value)
     {
@@ -179,12 +190,14 @@ public sealed class SimulationHub(IHubContext<SimulationHub> hubContext) : Hub
 
             if (batch.Count > 0)
                 await client.SendAsync("FrameBatch", batch.ToArray(), cancel);
+            session.Finished = true;
             if (!cancel.IsCancellationRequested)
                 await client.SendAsync("SimulationComplete", cancel);
         }
-        catch (OperationCanceledException) { /* stopped by the user or by the tab closing */ }
+        catch (OperationCanceledException) { session.Finished = true; }
         catch (Exception ex)
         {
+            session.Finished = true;
             Console.WriteLine($"Run failed: {ex}");
             try
             {

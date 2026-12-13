@@ -58,7 +58,6 @@ function buildSampledTraces(buffer: Frame[]): SampledTraces {
     disturbanceSpans.push({ t0: activeStart, t1: buffer[n - 1].time });
   }
 
-  const stride = Math.max(1, Math.ceil(n / MAX_PLOT_POINTS));
   const t: number[] = [];
   const x: number[] = [];
   const ref: Array<number | null> = [];
@@ -67,8 +66,7 @@ function buildSampledTraces(buffer: Frame[]): SampledTraces {
   const u: number[] = [];
   const dist: number[] = [];
 
-  for (let i = 0; i < n; i += stride) {
-    const f = buffer[i];
+  const pushFrame = (f: Frame) => {
     t.push(f.time);
     x.push(f.x);
     ref.push(f.reference);
@@ -76,17 +74,58 @@ function buildSampledTraces(buffer: Frame[]): SampledTraces {
     theta2.push(f.theta2);
     u.push(f.control);
     dist.push(f.disturbanceForce);
-  }
+  };
 
-  if ((n - 1) % stride !== 0) {
-    const last = buffer[n - 1];
-    t.push(last.time);
-    x.push(last.x);
-    ref.push(last.reference);
-    theta1.push(last.theta1);
-    theta2.push(last.theta2);
-    u.push(last.control);
-    dist.push(last.disturbanceForce);
+  if (n <= MAX_PLOT_POINTS) {
+    for (let i = 0; i < n; i++) pushFrame(buffer[i]);
+  } else {
+    // Min/max peak-preserving decimation per bucket so 1 ms pulses are never dropped (DLS.I.4, AT.16).
+    const buckets = Math.max(1, Math.floor(MAX_PLOT_POINTS / 2));
+    const bucketSize = n / buckets;
+    let lastPushed = -1;
+    for (let b = 0; b < buckets; b++) {
+      const start = Math.floor(b * bucketSize);
+      const end = Math.min(n - 1, Math.floor((b + 1) * bucketSize) - 1);
+      if (start > end) continue;
+
+      let minIdx = start;
+      let maxIdx = start;
+      let peakDistIdx = start;
+      let maxAbsDist = Math.abs(buffer[start].disturbanceForce);
+      let minU = buffer[start].control;
+      let maxU = buffer[start].control;
+
+      for (let i = start + 1; i <= end; i++) {
+        const f = buffer[i];
+        if (f.control < minU) {
+          minU = f.control;
+          minIdx = i;
+        }
+        if (f.control > maxU) {
+          maxU = f.control;
+          maxIdx = i;
+        }
+        const ad = Math.abs(f.disturbanceForce);
+        if (ad > maxAbsDist) {
+          maxAbsDist = ad;
+          peakDistIdx = i;
+        }
+      }
+
+      // Emit chosen extrema in strictly increasing time order without duplicates.
+      const picks = [minIdx, maxIdx];
+      if (maxAbsDist > 1e-9 && peakDistIdx !== minIdx && peakDistIdx !== maxIdx) {
+        picks.push(peakDistIdx);
+      }
+      picks.sort((a, c) => a - c);
+      for (const idx of picks) {
+        if (idx > lastPushed) {
+          pushFrame(buffer[idx]);
+          lastPushed = idx;
+        }
+      }
+    }
+    if (lastPushed < n - 1) pushFrame(buffer[n - 1]);
   }
 
   return { t, x, ref, theta1, theta2, u, dist, disturbanceSpans };

@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import type {
   DisturbanceTarget,
   LabMetadata,
@@ -18,6 +18,7 @@ interface SidebarPanelProps {
   appliedManualForce: number;
   appliedDisturbance: number;
   gainsSummary: string;
+  openLoopPolesSummary: string;
   status: RunStatus;
   onUpdatePlantParam: (key: string, value: number) => void;
   onResetPlantDefaults: () => void;
@@ -32,6 +33,9 @@ interface SidebarPanelProps {
   onSetManualCartForce: (force: number) => void;
   onPulseCart: (force: number, duration: number) => void;
   onPushLink: (target: DisturbanceTarget, force: number, duration: number) => void;
+  onLoadScenarioFile: (file: File) => void;
+  onLoadSampleS7Scenario: () => void;
+  onClearScenario: () => void;
 }
 
 function groupByCategory(descriptors: ParameterDescriptor[]): Array<[string, ParameterDescriptor[]]> {
@@ -56,6 +60,7 @@ export const SidebarPanel = memo(function SidebarPanel({
   appliedManualForce,
   appliedDisturbance,
   gainsSummary,
+  openLoopPolesSummary,
   status,
   onUpdatePlantParam,
   onResetPlantDefaults,
@@ -70,8 +75,12 @@ export const SidebarPanel = memo(function SidebarPanel({
   onSetManualCartForce,
   onPulseCart,
   onPushLink,
+  onLoadScenarioFile,
+  onLoadSampleS7Scenario,
+  onClearScenario,
 }: SidebarPanelProps) {
   const [activeTab, setActiveTab] = useState<TabKey>('plant');
+  const scenarioInputRef = useRef<HTMLInputElement | null>(null);
 
   const [cartForceMag, setCartForceMag] = useState<number>(5.0);
   const [cartPulseDuration, setCartPulseDuration] = useState<number>(0.1);
@@ -156,9 +165,14 @@ export const SidebarPanel = memo(function SidebarPanel({
               <span className="text-[13px] font-bold text-[#00D2FF]">{currentPlantOption?.name}</span>
               <HelpBadge text={metadata.help.plantParameters} />
             </div>
-            <p className="text-[11px] text-[#94A3B8] mt-1 mb-2 leading-snug">
+            <p className="text-[11px] text-[#94A3B8] mt-1 mb-1.5 leading-snug">
               {currentPlantOption?.description}
             </p>
+            {openLoopPolesSummary && (
+              <div className="mb-2 bg-[#161928] border border-[#232942] rounded px-2 py-1.5 font-mono text-[10.5px] text-[#00D2FF] break-words">
+                {openLoopPolesSummary}
+              </div>
+            )}
             <div className="flex items-center">
               <button
                 type="button"
@@ -707,6 +721,56 @@ export const SidebarPanel = memo(function SidebarPanel({
           </div>
           <div className="mt-2 font-semibold text-[#00D2FF]">
             Controller: {currentControllerOption?.name}
+          </div>
+
+          {/* Deterministic JSON Scenario Playback (DLS.F.37, F.9, AT.17) */}
+          <div className="mt-3 p-2.5 rounded border border-[#2A2F45] bg-[#11131E]">
+            <div className="text-[11px] font-bold text-[#00D2FF] mb-1">
+              SCENARIO PLAYBACK (JSON)
+            </div>
+            <div className="text-[11px] text-[#94A3B8] mb-2 break-words">
+              Active:{' '}
+              {parameters.scenario
+                ? `${parameters.scenario.name} (${parameters.scenario.events.length} events)`
+                : 'None'}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                disabled={isConfigLocked}
+                onClick={() => scenarioInputRef.current?.click()}
+                className="px-2.5 py-1 text-[11px] font-semibold rounded border border-[#2A2F45] bg-[#22273D] text-[#F1F5F9] hover:border-[#00D2FF] disabled:opacity-45 cursor-pointer"
+              >
+                📂 Load JSON
+              </button>
+              <button
+                type="button"
+                disabled={isConfigLocked}
+                onClick={onLoadSampleS7Scenario}
+                className="px-2.5 py-1 text-[11px] font-semibold rounded border border-[#2A2F45] bg-[#22273D] text-[#F1F5F9] hover:border-[#00D2FF] disabled:opacity-45 cursor-pointer"
+              >
+                S7 Preset
+              </button>
+              <button
+                type="button"
+                disabled={isConfigLocked || !parameters.scenario}
+                onClick={onClearScenario}
+                className="px-2.5 py-1 text-[11px] font-semibold rounded border border-[#2A2F45] bg-[#22273D] text-[#F1F5F9] hover:border-[#00D2FF] disabled:opacity-45 cursor-pointer"
+              >
+                Clear
+              </button>
+              <input
+                ref={scenarioInputRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) onLoadScenarioFile(f);
+                  e.target.value = '';
+                }}
+              />
+            </div>
           </div>
         </div>
       )}

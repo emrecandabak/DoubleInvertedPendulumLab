@@ -25,7 +25,7 @@ public partial class MainWindow : Window
         if (DataContext is MainViewModel vm)
         {
             _viewModel = vm;
-            _viewModel.PreviewService.FrameAvailable += OnSimulationFrameAvailable;
+            _viewModel.PreviewService.ScopeFrameAvailable += OnSimulationFrameAvailable;
         }
     }
 
@@ -33,7 +33,7 @@ public partial class MainWindow : Window
     {
         if (_viewModel != null)
         {
-            _viewModel.PreviewService.FrameAvailable -= OnSimulationFrameAvailable;
+            _viewModel.PreviewService.ScopeFrameAvailable -= OnSimulationFrameAvailable;
             _viewModel.Dispose();
         }
     }

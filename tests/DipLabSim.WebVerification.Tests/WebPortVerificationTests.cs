@@ -536,6 +536,80 @@ public class WebPortVerificationTests(ITestOutputHelper output)
         Assert.Equal(wpfLost.Theta2, webLost.Theta2);
     }
 
+    // DLS.DM.5, AT.16, AT.17: preview exposes open-loop poles, CSV endpoint preserves 1 ms pulse at 10 ms output,
+    // and WPF/Web engines execute the exact same JSON S7 scenario digit-for-digit identically.
+    [Fact]
+    public async Task PolesPreviewCsvWith1msPulseAndDesktopWebScenarioParity()
+    {
+        await using var host = await StartTestServerAsync();
+        using var http = new HttpClient { BaseAddress = new Uri(host.BaseUrl) };
+
+        // DM.5: preview exposes open-loop poles and updates when L2 = 0.6 m
+        var p = new LabParameters();
+        var prev1 = await (await http.PostAsJsonAsync("/api/simulation/preview", p, WebJsonOptions)).Content.ReadFromJsonAsync<Frame>(WebJsonOptions);
+        Assert.Contains("+10.388", prev1!.OpenLoopPolesSummary);
+        p.PlantParameters["L2"] = 0.6; p.PlantParameters["l2"] = 0.3;
+        var prev2 = await (await http.PostAsJsonAsync("/api/simulation/preview", p, WebJsonOptions)).Content.ReadFromJsonAsync<Frame>(WebJsonOptions);
+        Assert.Contains("+9.598", prev2!.OpenLoopPolesSummary);
+
+        // AT.16 + AT.17: 1 ms pulse at t = 0.5 s inside a 10 ms OutputInterval run is visible in exported CSV
+        var pCsv = new LabParameters
+        {
+            StepSize = 0.001,
+            SampleTime = 0.005,
+            OutputInterval = 0.01,
+            FinalTime = 1.0,
+            Controller = ControllerKind.Lqr,
+            InitialTheta1 = 0,
+            InitialTheta2 = 0,
+            Scenario = new SimulationScenario
+            {
+                Name = "1ms pulse visibility",
+                Events = [new(0.5, ScenarioEventKind.PushLink, 2.0, 0.001, DisturbanceTarget.UpperLinkTip)]
+            }
+        };
+        var csvResp = await http.PostAsJsonAsync("/api/simulation/export-csv", pCsv, WebJsonOptions);
+        Assert.Equal(HttpStatusCode.OK, csvResp.StatusCode);
+        string csv = await csvResp.Content.ReadAsStringAsync();
+        var lines = csv.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(102, lines.Length); // header + 101 frames (0..1.0 s at 10 ms)
+        Assert.Equal(RunLog.CsvHeader, lines[0].TrimEnd('\r'));
+        // Peak disturbance 2.0 N from the 1 ms pulse at t = 0.500 s must appear in the 0.51 s frame!
+        Assert.Contains(lines, l => l.StartsWith("0.51,") && l.TrimEnd('\r').EndsWith(",2"));
+
+        // AT.17: 17-digit parity between WPF SimulationLoop and Web LabEngine on JSON S7 scenario
+        string s7Json = SimulationScenario.CreateReferenceS7().Serialize();
+        Assert.True(DipLabSim.Core.SimulationScenario.TryDeserialize(s7Json, out var coreS7, out _));
+        Assert.True(SimulationScenario.TryDeserialize(s7Json, out var webS7, out _));
+
+        var wpfPlant = new DipLabSim.Physics.NonlinearEulerLagrangePlant();
+        var wpfLqr = new DipLabSim.Physics.LqrController { SampleTime = 0.005 };
+        using var wpfLoop = new DipLabSim.Engine.SimulationLoop(wpfPlant, new DipLabSim.Physics.Rk4Solver(), wpfLqr);
+        wpfLoop.SetScenario(coreS7);
+        wpfLoop.SetState(new DipLabSim.Core.PendulumState(0, 0, 0.05, -0.03, 0, 0, 0));
+        for (int i = 0; i < 12_000; i++) wpfLoop.StepOnce();
+        var wpfEnd = wpfLoop.PausedState;
+
+        var webParams = new LabParameters
+        {
+            StepSize = 0.001,
+            SampleTime = 0.005,
+            OutputInterval = 0.01,
+            FinalTime = 12.0,
+            Controller = ControllerKind.Lqr,
+            InitialTheta1 = 0.05,
+            InitialTheta2 = -0.03,
+            Scenario = webS7
+        };
+        var webEnd = new LabEngine(webParams).Run().Last();
+        Assert.Equal(wpfEnd.X, webEnd.X);
+        Assert.Equal(wpfEnd.Theta1, webEnd.Theta1);
+        Assert.Equal(wpfEnd.Theta2, webEnd.Theta2);
+        Assert.Equal(wpfEnd.Dx, webEnd.Dx);
+        Assert.Equal(wpfEnd.DTheta1, webEnd.DTheta1);
+        Assert.Equal(wpfEnd.DTheta2, webEnd.DTheta2);
+    }
+
     /// <summary>
     /// DLS.P.5 drift: anchored at the first sample, the largest |Δwall − Δsim| / Δwall in percent
     /// over all samples at least <paramref name="minWindowSec"/> after the anchor.

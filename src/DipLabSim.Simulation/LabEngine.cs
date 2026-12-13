@@ -23,8 +23,11 @@ internal sealed class SimulationRun
     private readonly long _totalSteps;
     private readonly double _xlim; // track half length x_lim (m), DLS.F.6
     private readonly double _umax; // actuator force limit u_max (N), DLS.F.7
+    private readonly string _openLoopPolesSummary;
+    private readonly ScenarioEvent[] _scenarioEvents;
 
     private long _completedSteps;
+    private int _nextScenarioEventIndex;
     private PendulumState _state;
     private PendulumState _reference;
     private double _manualForce;
@@ -43,6 +46,11 @@ internal sealed class SimulationRun
     private double _lastControllerForce;
     private double _lastActiveManualForce;
     private double _lastActiveDisturbance;
+    private double _intervalPeakDisturbance;
+    private DisturbanceTarget _intervalPeakDisturbanceTarget = DisturbanceTarget.UpperLinkTip;
+    private double _intervalPeakManualForce;
+    private double _intervalPeakControlU;
+    private bool _hasIntervalPeak;
 
     public SimulationRun(
         DoublePendulumPlant plant,
@@ -53,7 +61,7 @@ internal sealed class SimulationRun
         long totalSteps,
         PendulumState initialState,
         double initialReference)
-        : this(plant, solver, controller, isOpenLoop, stepSize, totalSteps, initialState, initialReference, DpcLinearizer.DefaultSampleTime)
+        : this(plant, solver, controller, isOpenLoop, stepSize, totalSteps, initialState, initialReference, DpcLinearizer.DefaultSampleTime, null)
     {
     }
 
@@ -67,6 +75,21 @@ internal sealed class SimulationRun
         PendulumState initialState,
         double initialReference,
         double sampleTime)
+        : this(plant, solver, controller, isOpenLoop, stepSize, totalSteps, initialState, initialReference, sampleTime, null)
+    {
+    }
+
+    public SimulationRun(
+        DoublePendulumPlant plant,
+        IOdeSolver solver,
+        IController controller,
+        bool isOpenLoop,
+        double stepSize,
+        long totalSteps,
+        PendulumState initialState,
+        double initialReference,
+        double sampleTime,
+        SimulationScenario? scenario)
     {
         _plant = plant;
         _solver = solver;
@@ -79,8 +102,16 @@ internal sealed class SimulationRun
         _totalSteps = totalSteps;
         _xlim = plant.TrackHalfLength;
         _umax = plant.ForceLimit;
+        _openLoopPolesSummary = TryComputePolesSummary(plant);
+        _scenarioEvents = scenario is null ? [] : scenario.SortedEvents();
         _state = initialState with { X = Math.Clamp(initialState.X, -_xlim, _xlim) };
         _reference = new PendulumState(0, Math.Clamp(initialReference, -_xlim, _xlim), 0, 0, 0, 0, 0);
+    }
+
+    private static string TryComputePolesSummary(DoublePendulumPlant plant)
+    {
+        try { return OpenLoopAnalysis.FormatPoles(plant); }
+        catch { return string.Empty; }
     }
 
     public double StepSize => _dt;
@@ -131,10 +162,26 @@ internal sealed class SimulationRun
         _disturbanceUntil = _state.Time + Math.Ceiling(Math.Clamp(duration, 0.001, 5.0) / _dt) * _dt;
     }
 
+    public void ResetIntervalPeaks()
+    {
+        _intervalPeakDisturbance = 0.0;
+        _intervalPeakDisturbanceTarget = _disturbanceTarget;
+        _intervalPeakManualForce = 0.0;
+        _intervalPeakControlU = 0.0;
+        _hasIntervalPeak = false;
+    }
+
     public void StepOnce()
     {
         if (_runState == SimulationRunState.StoppedOnFault)
             throw new InvalidOperationException(_fault ?? "Simulation stopped on a fault.");
+
+        while (_nextScenarioEventIndex < _scenarioEvents.Length
+               && _scenarioEvents[_nextScenarioEventIndex].Time <= _state.Time + _dt * 1e-6)
+        {
+            ApplyScenarioEvent(_scenarioEvents[_nextScenarioEventIndex]);
+            _nextScenarioEventIndex++;
+        }
 
         double force = _state.Time < _disturbanceUntil - _dt * 1e-6 ? _disturbanceForce : 0.0;
         _plant.DisturbanceTarget = _disturbanceTarget;
@@ -226,7 +273,36 @@ internal sealed class SimulationRun
         _lastControllerForce = controllerForce;
         _lastActiveManualForce = activeManual;
         _lastActiveDisturbance = force;
+        if (!_hasIntervalPeak || Math.Abs(force) > Math.Abs(_intervalPeakDisturbance))
+        {
+            _intervalPeakDisturbance = force;
+            _intervalPeakDisturbanceTarget = _disturbanceTarget;
+        }
+        if (!_hasIntervalPeak || Math.Abs(activeManual) > Math.Abs(_intervalPeakManualForce))
+            _intervalPeakManualForce = activeManual;
+        if (!_hasIntervalPeak || Math.Abs(u) > Math.Abs(_intervalPeakControlU))
+            _intervalPeakControlU = u;
+        _hasIntervalPeak = true;
         _completedSteps++;
+    }
+
+    private void ApplyScenarioEvent(ScenarioEvent ev)
+    {
+        switch (ev.Kind)
+        {
+            case ScenarioEventKind.SetReference:
+                SetReference(ev.Value);
+                break;
+            case ScenarioEventKind.PushLink:
+                PushLink(ev.Target, ev.Value, ev.Duration);
+                break;
+            case ScenarioEventKind.PulseCart:
+                PulseCart(ev.Value, ev.Duration);
+                break;
+            case ScenarioEventKind.SetManualCartForce:
+                SetManualCartForce(ev.Value);
+                break;
+        }
     }
 
     private void RecordFault(string message)
@@ -241,17 +317,33 @@ internal sealed class SimulationRun
     internal static string FormatControllerFault(string controllerName, double time, string cause) =>
         string.Create(CultureInfo.InvariantCulture, $"Controller fault ({controllerName}) at t = {time:0.000######} s: {cause}");
 
-    public Frame Snapshot() => CreateFrame(
-        in _state,
-        _isOpenLoop ? null : _reference.X,
-        _lastAppliedControlU,
-        _lastControllerForce,
-        _lastActiveManualForce,
-        _lastActiveDisturbance,
-        _disturbanceTarget,
-        _plant,
-        _controller,
-        _runState);
+    public Frame Snapshot(bool preserveIntervalPeaks = false)
+    {
+        double dist = preserveIntervalPeaks && _hasIntervalPeak && Math.Abs(_intervalPeakDisturbance) > Math.Abs(_lastActiveDisturbance)
+            ? _intervalPeakDisturbance
+            : _lastActiveDisturbance;
+        var target = preserveIntervalPeaks && _hasIntervalPeak && Math.Abs(_intervalPeakDisturbance) > Math.Abs(_lastActiveDisturbance)
+            ? _intervalPeakDisturbanceTarget
+            : _disturbanceTarget;
+        double manual = preserveIntervalPeaks && _hasIntervalPeak && Math.Abs(_intervalPeakManualForce) > Math.Abs(_lastActiveManualForce)
+            ? _intervalPeakManualForce
+            : _lastActiveManualForce;
+        double u = preserveIntervalPeaks && _hasIntervalPeak && Math.Abs(_intervalPeakManualForce) > Math.Abs(_lastActiveManualForce)
+            ? _intervalPeakControlU
+            : _lastAppliedControlU;
+        return CreateFrame(
+            in _state,
+            _isOpenLoop ? null : _reference.X,
+            u,
+            _lastControllerForce,
+            manual,
+            dist,
+            target,
+            _plant,
+            _controller,
+            _runState,
+            _openLoopPolesSummary);
+    }
 
     internal static Frame CreateFrame(
         in PendulumState s,
@@ -263,7 +355,8 @@ internal sealed class SimulationRun
         DisturbanceTarget disturbanceTarget,
         DoublePendulumPlant plant,
         IController controller,
-        SimulationRunState runState = SimulationRunState.Ready)
+        SimulationRunState runState = SimulationRunState.Ready,
+        string? openLoopPolesSummary = null)
     {
         double l1 = plant.GetParameter("L1");
         double l2 = plant.GetParameter("L2");
@@ -326,7 +419,8 @@ internal sealed class SimulationRun
             HasPredictedWindow: hasPredWin,
             PredictedWindowTime: predWinTime,
             GainsSummary: gainsSummary,
-            RunState: runState);
+            RunState: runState,
+            OpenLoopPolesSummary: openLoopPolesSummary ?? TryComputePolesSummary(plant));
     }
 
     /// <summary>
@@ -429,18 +523,19 @@ public sealed class LabEngine
         int stepsPerFrame = (int)Math.Round(_parameters.OutputInterval / _simulation.StepSize);
 
         Log.Clear();
-        yield return Logged(Snapshot());
+        yield return Logged(_simulation.Snapshot(preserveIntervalPeaks: false));
         while (!_simulation.Finished && !cancel.IsCancellationRequested)
         {
             while (_commands.TryDequeue(out var command)) command();
 
+            _simulation.ResetIntervalPeaks();
             for (int k = 0; k < stepsPerFrame && !_simulation.Finished; k++)
                 _simulation.StepOnce();
 
             if (_simulation.Finished)
                 _simulation.MarkCompleted();
 
-            yield return Logged(Snapshot());
+            yield return Logged(_simulation.Snapshot(preserveIntervalPeaks: stepsPerFrame > 1));
         }
         if (cancel.IsCancellationRequested)
             _simulation.MarkStopped();
@@ -590,7 +685,8 @@ public sealed class LabEngine
             totalSteps,
             initialState,
             parameters.Reference,
-            parameters.SampleTime);
+            parameters.SampleTime,
+            parameters.Scenario);
     }
 
     private void ApplyReference(double value) => _simulation.SetReference(value);

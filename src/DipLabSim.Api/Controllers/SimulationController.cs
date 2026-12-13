@@ -73,4 +73,22 @@ public sealed class SimulationController : Microsoft.AspNetCore.Mvc.ControllerBa
 
         return new LabEngine(parameters).Run().ToList();
     }
+
+    /// <summary>Runs a simulation to completion and returns the logged signals as SI-unit CSV (DLS.F.36, I.11, AT.16).</summary>
+    [HttpPost("export-csv")]
+    public ActionResult ExportCsv(LabParameters? parameters)
+    {
+        if (parameters is null)
+            return BadRequest(new List<string> { "Parameters body is required." });
+
+        var problems = parameters.Problems();
+        if (problems.Count == 0 && parameters.FinalTime == 0)
+            problems.Add("CSV batch export needs a finite final time; for a live run export while paused or finished.");
+        if (problems.Count > 0)
+            return BadRequest(problems);
+
+        var engine = new LabEngine(parameters);
+        foreach (var _ in engine.Run()) { }
+        return Content(engine.Log.ToCsv(), "text/csv; charset=utf-8");
+    }
 }

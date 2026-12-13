@@ -20,6 +20,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly SimulationService _simulation;
     private bool _synchronizing;
     private string? _configurationError;
+    private SimulationScenario? _loadedScenario;
     private readonly DoublePendulumPlant _model1 = new NonlinearEulerLagrangePlant();
     private readonly DoublePendulumPlant _model2 = new NewtonEulerPlant();
     private readonly DoublePendulumPlant _controllerPlant = new NonlinearEulerLagrangePlant();
@@ -57,6 +58,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private double _pushDuration = 0.1;
     [ObservableProperty] private DisturbanceTarget _selectedDisturbanceTarget = DisturbanceTarget.UpperLinkTip;
     [ObservableProperty] private string _statusMessage = "Ready";
+    [ObservableProperty] private string _openLoopPolesSummary = string.Empty;
+    [ObservableProperty] private string _loadedScenarioName = "None";
+    [ObservableProperty] private bool _hasLoadedScenario;
     [ObservableProperty] private string _supervisorModeLabel = "SWING-UP";
     [ObservableProperty] private string _supervisorSwitchStatus = "Scanning (+0.40 s)";
     [ObservableProperty] private double _supervisorLyapunovRatio;
@@ -146,6 +150,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RebuildParameterItems();
         RebuildControllerPlantParameterItems();
         RebuildControllerParameterItems();
+        RefreshOpenLoopPoles();
         ResetSimulation();
     }
 
@@ -164,6 +169,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         CopyPlantParameters(previous, value);
         RebuildParameterItems();
         Configure();
+        RefreshOpenLoopPoles();
         OnPropertyChanged(nameof(L1)); OnPropertyChanged(nameof(L2));
         RigLimitsChanged();
     }
@@ -314,6 +320,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void OnPlantParametersChanged()
     {
         foreach (var item in ParameterItems) item.RefreshFromPlant();
+        RefreshOpenLoopPoles();
         OnPropertyChanged(nameof(L1)); OnPropertyChanged(nameof(L2));
         RigLimitsChanged();
         if (!IsRunning && !UseSeparateControllerPlant)
@@ -456,6 +463,93 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
         StatusMessage = "Copied simulated plant parameters into controller model";
     }
+    private void RefreshOpenLoopPoles()
+    {
+        try { OpenLoopPolesSummary = OpenLoopAnalysis.FormatPoles(CurrentPlant); }
+        catch { OpenLoopPolesSummary = "Open-loop poles: unavailable"; }
+    }
+    public string ExportRunLogCsv()
+    {
+        if (IsRunning) throw new InvalidOperationException("Pause before exporting CSV.");
+        return _simulation.ExportLogCsv();
+    }
+    [RelayCommand] private void ExportCsv()
+    {
+        if (IsRunning) { StatusMessage = "Pause before exporting CSV."; return; }
+        var dialog = new SaveFileDialog
+        {
+            Title = "Export Logged Signals (CSV)",
+            Filter = "CSV files (*.csv)|*.csv|All files (*.*)|*.*",
+            DefaultExt = ".csv",
+            FileName = "diplabsim-run.csv"
+        };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            File.WriteAllText(dialog.FileName, ExportRunLogCsv());
+            StatusMessage = $"Exported {_simulation.LoggedSampleCount} samples to {Path.GetFileName(dialog.FileName)}";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Could not export CSV: {ex.Message}";
+        }
+    }
+    public bool TryLoadScenarioJson(string json, out IReadOnlyList<string> problems)
+    {
+        if (IsRunning)
+        {
+            problems = ["Pause before loading a scenario."];
+            StatusMessage = problems[0];
+            return false;
+        }
+        if (!SimulationScenario.TryDeserialize(json, out var scenario, out var errorList, TrackHalfLength, ForceLimit) || scenario is null)
+        {
+            problems = errorList;
+            StatusMessage = $"Scenario file refused: {string.Join(" ", errorList)}";
+            return false;
+        }
+        _loadedScenario = scenario;
+        _simulation.SetScenario(scenario);
+        LoadedScenarioName = $"{scenario.Name} ({scenario.Events.Count} events)";
+        HasLoadedScenario = true;
+        StatusMessage = $"Loaded scenario: {LoadedScenarioName}";
+        problems = Array.Empty<string>();
+        return true;
+    }
+    [RelayCommand] private void LoadScenario()
+    {
+        if (IsRunning) return;
+        var dialog = new OpenFileDialog
+        {
+            Title = "Load JSON Scenario",
+            Filter = "JSON files (*.json)|*.json|All files (*.*)|*.*",
+            DefaultExt = ".json"
+        };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            string json = File.ReadAllText(dialog.FileName);
+            TryLoadScenarioJson(json, out _);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Could not load scenario: {ex.Message}";
+        }
+    }
+    [RelayCommand] private void LoadSampleS7Scenario()
+    {
+        if (IsRunning) return;
+        TryLoadScenarioJson(SimulationScenario.CreateReferenceS7().Serialize(), out _);
+    }
+    [RelayCommand] private void ClearScenario()
+    {
+        if (IsRunning) return;
+        _loadedScenario = null;
+        _simulation.SetScenario(null);
+        LoadedScenarioName = "None";
+        HasLoadedScenario = false;
+        StatusMessage = "Cleared loaded scenario";
+    }
     [RelayCommand] private void SaveConfiguration()
     {
         var dialog = new SaveFileDialog
@@ -538,7 +632,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ControllerPlantParameters = UseSeparateControllerPlant ? GetPlantParametersDictionary(_controllerPlant) : null,
             LqrParameters = ReadComponentDictionary(_lqrController),
             CascadePidParameters = ReadComponentDictionary(_cascadePidController),
-            SwingUpParameters = ReadComponentDictionary(_swingUpSupervisor)
+            SwingUpParameters = ReadComponentDictionary(_swingUpSupervisor),
+            Scenario = _loadedScenario
         };
         return cfg.Serialize();
     }
@@ -599,6 +694,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RebuildParameterItems();
         RebuildControllerParameterItems();
         foreach (var item in ControllerPlantParameterItems) item.RefreshFromPlant();
+        _loadedScenario = cfg.Scenario;
+        _simulation.SetScenario(cfg.Scenario);
+        LoadedScenarioName = cfg.Scenario is null ? "None" : $"{cfg.Scenario.Name} ({cfg.Scenario.Events.Count} events)";
+        HasLoadedScenario = cfg.Scenario is not null;
+        RefreshOpenLoopPoles();
         OnPropertyChanged(nameof(IsSwingUpSupervisorActive));
         OnPropertyChanged(nameof(L1)); OnPropertyChanged(nameof(L2));
         RigLimitsChanged();

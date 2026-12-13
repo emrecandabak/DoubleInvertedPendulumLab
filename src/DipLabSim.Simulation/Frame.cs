@@ -32,4 +32,5 @@ public sealed record Frame(
     bool HasPredictedWindow,             // true when lookahead rollout predicts upcoming window
     double? PredictedWindowTime,         // s until window opens, or null when none predicted
     string GainsSummary,                 // live controller gains summary string
-    SimulationRunState RunState = SimulationRunState.Ready); // DLS.F.31 / F.32 run state
+    SimulationRunState RunState = SimulationRunState.Ready, // DLS.F.31 / F.32 run state
+    string OpenLoopPolesSummary = "");   // linearized upright open-loop poles (DLS.F.10, DM.5)

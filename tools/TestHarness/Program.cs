@@ -84,7 +84,7 @@ var runType = typeof(LabEngine).Assembly.GetType("DipLabSim.Simulation.Simulatio
 object NewRun(DoublePendulumPlant pl, IOdeSolver so, IController c, bool open, double dt, long steps, PendulumState s0, double ts = 0.005) =>
     runType.GetConstructors().First(ci => ci.GetParameters().Length == 9).Invoke([pl, so, c, open, dt, steps, s0, 0.0, ts]);
 void Step(object run) { try { runType.GetMethod("StepOnce")!.Invoke(run, null); } catch (TargetInvocationException ex) { throw ex.InnerException!; } }
-Frame Snap(object run) => (Frame)runType.GetMethod("Snapshot")!.Invoke(run, null)!;
+Frame Snap(object run) => (Frame)runType.GetMethod("Snapshot")!.Invoke(run, [false])!;
 SimulationRunState StateOf(object run) => (SimulationRunState)runType.GetProperty("RunState")!.GetValue(run)!;
 string? FaultOf(object run) => (string?)runType.GetProperty("Fault")!.GetValue(run);
 
@@ -582,6 +582,54 @@ Perf("AT.7b", "Disturbance rejection S5, lower 2 N (P.3)", RunLab(RefCfg(Control
     bool ok = !m.lost && m.settle <= 5.0 && m.maxX <= 1.0 && fs.All(f => f.RunState != SimulationRunState.LinksLost);
     Rec("AT.9", "Controller with an imperfect model (P.4, F.11)", ok ? "PASS" : "FAIL",
         $"simulated plant m2=0.9 kg, controller model m2=0.75 kg: lost {m.lost}, settled within +-0.5 deg in {F(m.settle, "F2")} s (limit 5 s), max |x| {F(m.maxX, "F3")} m (limit 1.0 m), max |u| {F(m.maxU, "F2")} N, max |th| {F(m.maxThDeg, "F2")} deg");
+}
+// ================================================================= DM.5 open-loop pole display
+{
+    var prevDefault = LabInspector.Preview(RefCfg(ControllerKind.Lqr, 0, 0, 1.0));
+    var pL2 = RefCfg(ControllerKind.Lqr, 0, 0, 1.0); pL2.PlantParameters["L2"] = 0.6; pL2.PlantParameters["l2"] = 0.3;
+    var prevL2 = LabInspector.Preview(pL2);
+    string s0 = prevDefault.Frame?.OpenLoopPolesSummary ?? "";
+    string s6 = prevL2.Frame?.OpenLoopPolesSummary ?? "";
+    bool ok = s0.Contains("+10.388") && s0.Contains("+4.101") && s6.Contains("+9.598") && s6.Contains("+4.245");
+    Rec("DM.5", "Open-loop pole display (F.10)", ok ? "PASS" : "FAIL",
+        $"default: \"{s0}\"; L2=0.6 m: \"{s6}\"");
+}
+// ================================================================= AT.16 CSV export & 1 ms pulse visibility
+{
+    var p = RefCfg(ControllerKind.Lqr, 0, 0, 2.0);
+    p.OutputInterval = 0.01; // 10 ms output interval while pulse lasts 1 ms
+    p.Scenario = new SimulationScenario
+    {
+        Name = "AT.16 1 ms pulse",
+        Events = [new(1.0, ScenarioEventKind.PushLink, 1.0, 0.001, DisturbanceTarget.UpperLinkTip)]
+    };
+    var eng = new LabEngine(p);
+    var fs = eng.Run().ToList();
+    string csv = eng.Log.ToCsv();
+    var lines = csv.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+    bool headerOk = lines[0].TrimEnd('\r') == RunLog.CsvHeader;
+    bool pulseInFrame = fs.Any(f => Math.Abs(f.DisturbanceForce - 1.0) < 1e-9);
+    bool pulseInCsv = lines.Any(l => l.StartsWith("1.01,") && l.TrimEnd('\r').EndsWith(",1"));
+    bool ok = headerOk && lines.Length == fs.Count + 1 && pulseInFrame && pulseInCsv;
+    Rec("AT.16", "CSV export & 1 ms pulse visibility (F.36, I.4, I.11)", ok ? "PASS" : "FAIL",
+        $"SI CSV header exact: {headerOk}, rows: {lines.Length - 1}; 1 ms / 1 N pulse at 10 ms output interval visible in frames: {pulseInFrame}, in CSV: {pulseInCsv}");
+}
+// ================================================================= AT.17 JSON scenario playback
+{
+    string s7Json = SimulationScenario.CreateReferenceS7().Serialize();
+    bool parsedOk = SimulationScenario.TryDeserialize(s7Json, out var scen, out var probs) && probs.Count == 0;
+    var pA = RefCfg(ControllerKind.Lqr, 5, 5, 12.0); pA.Scenario = scen;
+    var pB = RefCfg(ControllerKind.Lqr, 5, 5, 12.0); pB.Scenario = scen;
+    var fsA = RunLab(pA);
+    var fsB = RunLab(pB);
+    bool det = fsA.Count == fsB.Count && fsA.Zip(fsB).All(z => z.First.Time == z.Second.Time && z.First.X == z.Second.X && z.First.Theta1 == z.Second.Theta1 && z.First.Theta2 == z.Second.Theta2 && z.First.Control == z.Second.Control);
+    bool refMoved = At(fsA, 3.005).Reference == 0.5 && At(fsA, 10.005).Reference == 0.0;
+    bool pulse7 = At(fsA, 7.05).DisturbanceForce == 1.0;
+    bool pulse9 = fsA.Any(f => f.Time >= 9.0 && f.Time <= 9.002 && f.DisturbanceForce == 1.0);
+    bool badRejected = !SimulationScenario.TryDeserialize(s7Json.Replace("\"formatVersion\": 1", "\"formatVersion\": 99"), out _, out _);
+    bool ok = parsedOk && det && refMoved && pulse7 && pulse9 && badRejected;
+    Rec("AT.17", "JSON scenario playback (F.37, F.9, F.17)", ok ? "PASS" : "FAIL",
+        $"S7 JSON parsed: {parsedOk}, deterministic across two runs ({fsA.Count} frames): {det}, ref steps ok: {refMoved}, 100 ms & 1 ms link pushes fired: {pulse7 && pulse9}, v99 rejected: {badRejected}");
 }
 {
     var fs = RunLab(RefCfg(ControllerKind.Lqr, 5, 5, 6.0));

@@ -290,6 +290,25 @@ export function useSimulation() {
     }
   }, [updateStatus]);
 
+  const exportCsv = useCallback(async (): Promise<string> => {
+    const conn = connection.current;
+    if (conn && conn.state === signalR.HubConnectionState.Connected) {
+      try {
+        const serverCsv = await conn.invoke<string>('ExportCsv');
+        if (serverCsv && serverCsv.length > 0) return serverCsv;
+      } catch {
+        // Fallback to client frame buffer below if session was already cleared.
+      }
+    }
+    const header =
+      'time_s,x_m,theta1_rad,theta2_rad,dx_m_s,dtheta1_rad_s,dtheta2_rad_s,control_u_N,disturbance_N';
+    const rows = frames.current.map(
+      (f) =>
+        `${f.time},${f.x},${f.theta1},${f.theta2},${f.dx},${f.dTheta1},${f.dTheta2},${f.control},${f.disturbanceForce}`,
+    );
+    return [header, ...rows].join('\n') + '\n';
+  }, []);
+
   return {
     frames,
     frameCount,
@@ -298,6 +317,7 @@ export function useSimulation() {
     connectionState,
     error,
     clearError,
+    exportCsv,
     start,
     pause,
     resume,

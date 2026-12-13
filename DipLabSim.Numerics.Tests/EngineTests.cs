@@ -368,6 +368,104 @@ public class EngineTests
         Assert.Equal(SimulationRunState.LinksLost, loop.RunState);
     }
 
+    // DLS.F.10 / IT.2 / DM.5: open-loop upright poles match reference and update with parameters (including damping).
+    [Fact]
+    public void OpenLoopPolesMatchReferenceAndFormatInvariantly()
+    {
+        var plant = new NonlinearEulerLagrangePlant();
+        var poles = OpenLoopAnalysis.ComputePoles(plant);
+        Assert.Equal(6, poles.Length);
+        Assert.Equal(10.3880, poles[0].Real, 3);
+        Assert.Equal(4.1009, poles[1].Real, 3);
+        Assert.Equal(0.0, poles[2].Magnitude, 6);
+        Assert.Equal(0.0, poles[3].Magnitude, 6);
+        Assert.Equal(-4.1009, poles[4].Real, 3);
+        Assert.Equal(-10.3880, poles[5].Real, 3);
+
+        plant.SetParameter("L2", 0.6);
+        plant.SetParameter("l2", 0.3);
+        var polesL2 = OpenLoopAnalysis.ComputePoles(plant);
+        Assert.Equal(9.5981, polesL2[0].Real, 3);
+        Assert.Equal(4.2447, polesL2[1].Real, 3);
+
+        // Non-zero viscous damping shifts poles cleanly (one zero pole remains for cyclic x)
+        plant.SetParameter("b", 0.5);
+        plant.SetParameter("c1", 0.05);
+        plant.SetParameter("c2", 0.05);
+        var damped = OpenLoopAnalysis.ComputePoles(plant);
+        Assert.Equal(6, damped.Length);
+        Assert.Contains(damped, p => p.Magnitude < 1e-6);
+
+        var saved = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+            string summary = OpenLoopAnalysis.FormatPoles(poles);
+            Assert.Contains("+10.388", summary);
+            Assert.DoesNotContain("10,388", summary);
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = saved; }
+    }
+
+    // DLS.F.36 / I.11 / AT.16: RunLog exports SI-unit CSV with decimal points under any culture.
+    [Fact]
+    public void RunLogExportsSiCsvWithDecimalPointUnderTurkishCulture()
+    {
+        var saved = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+            using var loop = new SimulationLoop(new NonlinearEulerLagrangePlant(), new Rk4Solver(), new LqrController());
+            loop.SetState(PendulumState.Zero with { Theta1 = 0.05 });
+            for (int i = 0; i < 10; i++) loop.StepOnce();
+            string csv = loop.Log.ToCsv();
+            var lines = csv.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            Assert.Equal(12, lines.Length); // header + 11 samples (t=0..0.010)
+            Assert.Equal(RunLog.CsvHeader, lines[0].TrimEnd('\r'));
+            Assert.Contains("0.001,", lines[2]);
+            Assert.Contains("0.05,", lines[1]);
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = saved; }
+    }
+
+    // DLS.F.37 / F.9 / F.17 / AT.17: JSON scenario validates, fires events at exact steps, and is deterministic.
+    [Fact]
+    public void JsonScenarioRunsDeterministicallyAndRejectsInvalidInput()
+    {
+        var s7 = SimulationScenario.CreateReferenceS7();
+        string json = s7.Serialize();
+        Assert.True(SimulationScenario.TryDeserialize(json, out var parsed, out var problems));
+        Assert.Empty(problems);
+        Assert.NotNull(parsed);
+        Assert.Equal(4, parsed!.Events.Count);
+
+        Assert.False(SimulationScenario.TryDeserialize("{not json", out _, out _));
+        Assert.False(SimulationScenario.TryDeserialize(json.Replace("\"formatVersion\": 1", "\"formatVersion\": 99"), out _, out var vErr));
+        Assert.Contains(vErr, e => e.Contains("formatVersion"));
+
+        (PendulumState end, double maxDistAt9) RunOnce()
+        {
+            var lqr = new LqrController { SampleTime = 0.005 };
+            using var loop = new SimulationLoop(new NonlinearEulerLagrangePlant(), new Rk4Solver(), lqr);
+            loop.SetScenario(parsed);
+            loop.SetState(PendulumState.Zero);
+            while (loop.Frames.TryRead(out _)) { }
+            double peak9 = 0;
+            for (int i = 0; i < 12000; i++)
+            {
+                loop.StepOnce();
+                if (loop.Frames.TryRead(out var f) && f.State.Time >= 9.0 && f.State.Time <= 9.002)
+                    peak9 = Math.Max(peak9, Math.Abs(f.DisturbanceForce));
+            }
+            return (loop.PausedState, peak9);
+        }
+
+        var runA = RunOnce();
+        var runB = RunOnce();
+        Assert.Equal(runA.end, runB.end);
+        Assert.Equal(1.0, runA.maxDistAt9);
+    }
+
     private sealed class ConstantForceController(double force) : IRunSupervisedController
     {
         public bool EnableLinksLostSupervisor => false;

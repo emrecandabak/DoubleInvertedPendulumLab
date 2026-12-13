@@ -115,6 +115,9 @@ public sealed class LabParameters : IJsonOnDeserialized
     /// <summary>Tuning parameters for the Swing-Up Supervisor controller.</summary>
     public Dictionary<string, double> SwingUpParameters { get; set; } = CreateDefaultDictionary(ReferenceSupervisor);
 
+    /// <summary>Optional deterministic JSON scenario of timed reference/disturbance events (DLS.F.37, AT.17).</summary>
+    public SimulationScenario? Scenario { get; set; }
+
     /// <summary>
     /// The rules the server checks before a run starts. The page may check them too, for the
     /// user's convenience, but the server never relies on it. An empty list means "start".
@@ -199,6 +202,13 @@ public sealed class LabParameters : IJsonOnDeserialized
         ValidateComponentParameters(LqrParameters, ReferenceLqr.GetParameterDescriptors(), "LQR", problems);
         ValidateComponentParameters(CascadePidParameters, ReferencePid.GetParameterDescriptors(), "Cascade PID", problems);
         ValidateComponentParameters(SwingUpParameters, ReferenceSupervisor.GetParameterDescriptors(), "Swing-Up Supervisor", problems);
+
+        if (Scenario is not null)
+        {
+            double umax = PlantParameters is not null && PlantParameters.TryGetValue("umax", out double um)
+                          && double.IsFinite(um) && um > 0 ? um : ReferencePlant.ForceLimit;
+            problems.AddRange(Scenario.Problems(xlim, umax));
+        }
 
         return problems;
     }

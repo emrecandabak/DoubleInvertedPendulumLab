@@ -301,4 +301,51 @@ public class UiAcceptanceTests
         Assert.Contains(v99Problems, p => p.Contains("formatVersion"));
         Assert.Equal(0.9, vm.CurrentPlant.GetParameter("m2")); // unchanged
     });
+
+    // DLS.DM.5 / F.10: open-loop poles are shown in the UI and update when parameters change.
+    [Fact]
+    public void OpenLoopPolesDisplayUpdatesWhenPlantParametersChange() => Sta(() =>
+    {
+        using var vm = new MainViewModel();
+        Assert.Contains("+10.388", vm.OpenLoopPolesSummary);
+        Assert.Contains("+4.101", vm.OpenLoopPolesSummary);
+        vm.CurrentPlant.SetParameter("L2", 0.6);
+        vm.CurrentPlant.SetParameter("l2", 0.3);
+        Assert.Contains("+9.598", vm.OpenLoopPolesSummary);
+        Assert.Contains("+4.245", vm.OpenLoopPolesSummary);
+    });
+
+    // DLS.AT.16 / F.36 / I.11: desktop exports SI-unit CSV with decimal points under Turkish locale.
+    [Fact]
+    public void DesktopExportsSiUnitCsvWithDecimalPoint() => Sta(() =>
+    {
+        Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+        using var vm = new MainViewModel();
+        vm.StepOnceCommand.Execute(null);
+        vm.StepOnceCommand.Execute(null);
+        string csv = vm.ExportRunLogCsv();
+        var lines = csv.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(4, lines.Length); // header + t=0, 0.001, 0.002
+        Assert.StartsWith("time_s,x_m,theta1_rad,theta2_rad,", lines[0]);
+        Assert.Contains("0.002,", lines[3]);
+    });
+
+    // DLS.AT.17 / F.37 / F.9: desktop loads/validates JSON scenarios and clears them cleanly.
+    [Fact]
+    public void DesktopLoadsValidatesAndClearsJsonScenarios() => Sta(() =>
+    {
+        using var vm = new MainViewModel();
+        Assert.False(vm.HasLoadedScenario);
+        vm.LoadSampleS7ScenarioCommand.Execute(null);
+        Assert.True(vm.HasLoadedScenario);
+        Assert.Contains("4 events", vm.LoadedScenarioName);
+
+        Assert.False(vm.TryLoadScenarioJson("{bad json", out var bad));
+        Assert.NotEmpty(bad);
+        Assert.True(vm.HasLoadedScenario); // unchanged on refusal
+
+        vm.ClearScenarioCommand.Execute(null);
+        Assert.False(vm.HasLoadedScenario);
+        Assert.Equal("None", vm.LoadedScenarioName);
+    });
 }

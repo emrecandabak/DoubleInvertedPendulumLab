@@ -42,6 +42,16 @@ public static class HelpTexts
         "When enabled, the controller is designed using its own separate plant parameter set instead of the "
         + "simulated plant's parameters, allowing model-mismatch experiments (DLS.F.11, P.4).";
 
+    public const string OpenLoopPoles =
+        "Eigenvalues (poles) of the linearized open-loop state matrix A around upright (0, 0) in rad/s (DLS.F.10, DM.5). "
+        + "Positive real parts confirm that the upright equilibrium is unstable; values update live when any plant parameter changes.";
+
+    public const string ExportCsv =
+        "Exports the bounded RunLog of the current run (time, states, control u, disturbance) as SI-unit CSV with decimal points (DLS.F.36, I.11). Pause before exporting.";
+
+    public const string Scenario =
+        "Loads a deterministic, versioned JSON scenario (formatVersion 1) of timed set-point steps, link pushes, and cart forces (DLS.F.37, F.9, F.17). Events fire at exact physics steps.";
+
     public const string Speed =
         "Playback speed relative to real time. It changes only how fast the motion is shown; the physics uses "
         + "the same fixed step dt, so the results are identical.";

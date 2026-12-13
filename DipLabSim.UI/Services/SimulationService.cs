@@ -12,6 +12,8 @@ public sealed class SimulationService : IDisposable
     private bool _lastRunning;
     private SimulationRunState _lastRunState = SimulationRunState.Ready;
     public event Action<SimulationFrame>? FrameAvailable;
+    /// <summary>Peak-preserving frame stream for telemetry plots so 1 ms pulses are never skipped between UI refreshes (DLS.I.4, AT.16).</summary>
+    public event Action<SimulationFrame>? ScopeFrameAvailable;
     public event Action? StateChanged;
     public PendulumState CurrentState { get; private set; }
     public IController? Controller => _engine.Controller;
@@ -85,6 +87,9 @@ public sealed class SimulationService : IDisposable
     }
     public void Push(DisturbanceTarget target, double force, double seconds) => _engine.Push(target, force, seconds);
     public void PulseCart(double force, double seconds) => _engine.PulseCart(force, seconds);
+    public void SetScenario(SimulationScenario? scenario) => _engine.SetScenario(scenario);
+    public string ExportLogCsv() => _engine.Log.ToCsv();
+    public int LoggedSampleCount => IsRunning ? 0 : _engine.Log.Count;
     private void OnRendering(object? sender, EventArgs e)
     {
         Drain();
@@ -94,10 +99,47 @@ public sealed class SimulationService : IDisposable
     {
         bool found = false;
         SimulationFrame latest = default;
-        while (_engine.Frames.TryRead(out var frame)) { latest = frame; found = true; }
+        SimulationFrame peakDist = default;
+        SimulationFrame peakCtrl = default;
+        double maxAbsDist = -1;
+        double maxAbsCtrl = -1;
+        while (_engine.Frames.TryRead(out var frame))
+        {
+            latest = frame;
+            found = true;
+            double ad = Math.Abs(frame.DisturbanceForce);
+            if (ad > maxAbsDist) { maxAbsDist = ad; peakDist = frame; }
+            double ac = Math.Abs(frame.ControlForceU);
+            if (ac > maxAbsCtrl) { maxAbsCtrl = ac; peakCtrl = frame; }
+        }
         if (!found) return;
         CurrentState = latest.State;
+        if (ScopeFrameAvailable is not null)
+            EmitPeakPreserving(peakDist, peakCtrl, latest);
         FrameAvailable?.Invoke(latest);
+    }
+    private void EmitPeakPreserving(in SimulationFrame peakDist, in SimulationFrame peakCtrl, in SimulationFrame latest)
+    {
+        bool hasDist = Math.Abs(peakDist.DisturbanceForce) > 0 && peakDist.State.Time < latest.State.Time;
+        bool hasCtrl = peakCtrl.State.Time < latest.State.Time
+                       && (!hasDist || peakCtrl.State.Time != peakDist.State.Time)
+                       && Math.Abs(peakCtrl.ControlForceU - latest.ControlForceU) > 1e-6;
+        if (hasDist && hasCtrl)
+        {
+            if (peakDist.State.Time <= peakCtrl.State.Time)
+            {
+                ScopeFrameAvailable?.Invoke(peakDist);
+                ScopeFrameAvailable?.Invoke(peakCtrl);
+            }
+            else
+            {
+                ScopeFrameAvailable?.Invoke(peakCtrl);
+                ScopeFrameAvailable?.Invoke(peakDist);
+            }
+        }
+        else if (hasDist) ScopeFrameAvailable?.Invoke(peakDist);
+        else if (hasCtrl) ScopeFrameAvailable?.Invoke(peakCtrl);
+        ScopeFrameAvailable?.Invoke(latest);
     }
     private void Notify() { _lastRunning = IsRunning; _lastRunState = RunState; StateChanged?.Invoke(); }
     public void Dispose()

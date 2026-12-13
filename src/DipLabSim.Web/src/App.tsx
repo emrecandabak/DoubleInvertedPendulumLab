@@ -14,6 +14,7 @@ import type {
   LabMetadata,
   LabParameters,
   PlantModelKind,
+  SimulationScenario,
   SolverKind,
 } from './types/lab';
 import { HelpBadge } from './components/params/HelpBadge';
@@ -432,6 +433,59 @@ export default function App() {
     setStatusNote('Saved parameters to diplabsim-parameters.json');
   };
 
+  const handleExportCsv = async () => {
+    try {
+      const csv = await sim.exportCsv();
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'diplabsim-run.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+      setStatusNote('Exported logged signals to diplabsim-run.csv');
+    } catch (e: unknown) {
+      setUiError(e instanceof Error ? e.message : 'Failed to export CSV.');
+    }
+  };
+
+  const handleLoadScenarioFile = async (file: File) => {
+    if (!parameters) return;
+    try {
+      const text = await file.text();
+      const loaded = JSON.parse(text) as SimulationScenario;
+      const next: LabParameters = { ...parameters, scenario: loaded };
+      const frame = await fetchPreview(next);
+      setParameters(next);
+      setPreviewFrame(frame);
+      setUiError(null);
+      setStatusNote(`Loaded scenario: ${loaded.name ?? file.name} (${loaded.events?.length ?? 0} events)`);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Invalid scenario JSON file.';
+      setUiError(`Scenario file refused: ${msg}`);
+      setStatusNote('Scenario file refused by server validation');
+    }
+  };
+
+  const handleLoadSampleS7Scenario = useCallback(() => {
+    const s7: SimulationScenario = {
+      formatVersion: 1,
+      name: 'S7 — Reference Determinism & Pulse Scenario',
+      description: 't=3 s: ref +0.5 m; t=7 s: upper +1 N (0.1 s); t=9 s: upper +1 N (1 ms); t=10 s: ref 0 m.',
+      events: [
+        { time: 3.0, kind: 'setReference', value: 0.5 },
+        { time: 7.0, kind: 'pushLink', value: 1.0, duration: 0.1, target: 1 },
+        { time: 9.0, kind: 'pushLink', value: 1.0, duration: 0.001, target: 1 },
+        { time: 10.0, kind: 'setReference', value: 0.0 },
+      ],
+    };
+    applyEditedParameters((p) => ({ ...p, scenario: s7 }), `Loaded scenario: ${s7.name}`);
+  }, [applyEditedParameters]);
+
+  const handleClearScenario = useCallback(() => {
+    applyEditedParameters((p) => ({ ...p, scenario: null }), 'Cleared loaded scenario');
+  }, [applyEditedParameters]);
+
   const handleLoadJsonFile = async (file: File) => {
     try {
       const text = await file.text();
@@ -683,6 +737,15 @@ export default function App() {
           >
             📂 Load
           </button>
+          <button
+            type="button"
+            disabled={isRunning || sim.frameCount === 0}
+            onClick={() => void handleExportCsv()}
+            title="Export logged run signals as SI-unit CSV (pause or complete run first)"
+            className="px-2.5 py-1.5 text-xs font-semibold rounded border border-[#2A2F45] bg-[#22273D] text-[#F1F5F9] hover:bg-[#2F3654] hover:border-[#00D2FF] disabled:opacity-45 cursor-pointer"
+          >
+            📊 CSV
+          </button>
           <input
             ref={fileInputRef}
             type="file"
@@ -726,6 +789,7 @@ export default function App() {
             appliedManualForce={isIdlePreview ? 0 : (displayFrame?.manualCartForce ?? 0)}
             appliedDisturbance={isIdlePreview ? 0 : (displayFrame?.disturbanceForce ?? 0)}
             gainsSummary={displayFrame?.gainsSummary ?? 'Ready'}
+            openLoopPolesSummary={displayFrame?.openLoopPolesSummary ?? ''}
             status={sim.status}
             onUpdatePlantParam={handleUpdatePlantParam}
             onResetPlantDefaults={handleResetPlantDefaults}
@@ -740,6 +804,9 @@ export default function App() {
             onSetManualCartForce={handleSetManualCartForce}
             onPulseCart={handlePulseCart}
             onPushLink={handlePushLink}
+            onLoadScenarioFile={handleLoadScenarioFile}
+            onLoadSampleS7Scenario={handleLoadSampleS7Scenario}
+            onClearScenario={handleClearScenario}
           />
         </aside>
 

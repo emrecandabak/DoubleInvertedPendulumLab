@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.IO;
+
 namespace DipLabSim.Simulation;
 
 /// <summary>One logged sample of a run, in SI units.</summary>
@@ -86,4 +89,45 @@ public sealed class RunLog
     }
 
     public RunLogSample[] ToArray() => _items.AsSpan(0, _count).ToArray();
+
+    /// <summary>SI-unit CSV header line (DLS.F.36, I.11, AT.16).</summary>
+    public const string CsvHeader =
+        "time_s,x_m,theta1_rad,theta2_rad,dx_m_s,dtheta1_rad_s,dtheta2_rad_s,control_u_N,disturbance_N";
+
+    /// <summary>Writes the logged run in SI units with invariant decimal points (DLS.F.36, I.8, I.11).</summary>
+    public void WriteCsv(TextWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        writer.WriteLine(CsvHeader);
+        var inv = CultureInfo.InvariantCulture;
+        for (int i = 0; i < _count; i++)
+        {
+            ref readonly var s = ref _items[i];
+            writer.Write(s.Time.ToString("0.0#####", inv));
+            writer.Write(',');
+            writer.Write(s.X.ToString("G12", inv));
+            writer.Write(',');
+            writer.Write(s.Theta1.ToString("G12", inv));
+            writer.Write(',');
+            writer.Write(s.Theta2.ToString("G12", inv));
+            writer.Write(',');
+            writer.Write(s.Dx.ToString("G12", inv));
+            writer.Write(',');
+            writer.Write(s.DTheta1.ToString("G12", inv));
+            writer.Write(',');
+            writer.Write(s.DTheta2.ToString("G12", inv));
+            writer.Write(',');
+            writer.Write(s.ControlForceU.ToString("G12", inv));
+            writer.Write(',');
+            writer.WriteLine(s.DisturbanceForce.ToString("G12", inv));
+        }
+    }
+
+    /// <summary>Returns the full logged run as a culture-invariant SI-unit CSV string (DLS.F.36, AT.16).</summary>
+    public string ToCsv()
+    {
+        using var sw = new StringWriter(CultureInfo.InvariantCulture);
+        WriteCsv(sw);
+        return sw.ToString();
+    }
 }

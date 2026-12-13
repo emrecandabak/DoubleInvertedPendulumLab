@@ -39,6 +39,8 @@ public sealed class SimulationLoop : IDisposable
     private bool _linksLost;
     private int _runStateInt = (int)SimulationRunState.Ready;
     private string? _fault;
+    private ScenarioEvent[] _scenarioEvents = [];
+    private int _nextScenarioEventIndex;
     private readonly RunLog _log = new();
     private bool _disposed;
 
@@ -162,6 +164,24 @@ public sealed class SimulationLoop : IDisposable
         InitializeController();
     }
 
+    /// <summary>Loads a deterministic timed scenario to play from t = 0 (DLS.F.37, AT.17). Pass null to clear.</summary>
+    public void SetScenario(SimulationScenario? scenario)
+    {
+        EnsurePaused();
+        if (scenario is null)
+        {
+            _scenarioEvents = [];
+            _nextScenarioEventIndex = 0;
+            return;
+        }
+        RefreshRigLimits();
+        var problems = scenario.Problems(_xlim, _umax);
+        if (problems.Count > 0)
+            throw new ArgumentException(string.Join(" ", problems), nameof(scenario));
+        _scenarioEvents = scenario.SortedEvents();
+        _nextScenarioEventIndex = 0;
+    }
+
     private void InitializeController()
     {
         if (_controller is null) return;
@@ -255,6 +275,7 @@ public sealed class SimulationLoop : IDisposable
         _stepCount = 0;
         _heldControllerForce = 0;
         _linksLost = false;
+        _nextScenarioEventIndex = 0;
         _controller?.Reset();
         ClearInputs();
         Volatile.Write(ref _fault, null);
@@ -327,6 +348,13 @@ public sealed class SimulationLoop : IDisposable
 
     private void AdvanceOneStep()
     {
+        while (_nextScenarioEventIndex < _scenarioEvents.Length
+               && _scenarioEvents[_nextScenarioEventIndex].Time <= _state.Time + _dt * 1e-6)
+        {
+            ApplyScenarioEvent(_scenarioEvents[_nextScenarioEventIndex]);
+            _nextScenarioEventIndex++;
+        }
+
         lock (_inputGate)
         {
             if (_pulsePending)
@@ -450,6 +478,28 @@ public sealed class SimulationLoop : IDisposable
 
     internal static string FormatControllerFault(string controllerName, double time, string cause) =>
         string.Create(CultureInfo.InvariantCulture, $"Controller fault ({controllerName}) at t = {time:0.000######} s: {cause}");
+
+    private void ApplyScenarioEvent(ScenarioEvent ev)
+    {
+        switch (ev.Kind)
+        {
+            case ScenarioEventKind.SetReference:
+                Volatile.Write(ref _referenceX, Math.Clamp(ev.Value, -_xlim, _xlim));
+                break;
+            case ScenarioEventKind.PushLink:
+                _pulseTarget = ev.Target;
+                _pulseForce = Math.Clamp(ev.Value, -30.0, 30.0);
+                _pulseUntil = _state.Time + Math.Ceiling(Math.Clamp(ev.Duration, 0.001, 5.0) / _dt) * _dt;
+                break;
+            case ScenarioEventKind.PulseCart:
+                _cartPulseForce = Math.Clamp(ev.Value, -_umax, _umax);
+                _cartPulseUntil = _state.Time + Math.Ceiling(Math.Clamp(ev.Duration, 0.001, 5.0) / _dt) * _dt;
+                break;
+            case ScenarioEventKind.SetManualCartForce:
+                Volatile.Write(ref _manualForce, Math.Clamp(ev.Value, -_umax, _umax));
+                break;
+        }
+    }
 
     private void ClearInputs()
     {
