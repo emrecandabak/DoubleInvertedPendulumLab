@@ -79,36 +79,41 @@ public sealed class SimulationHub(IHubContext<SimulationHub> hubContext) : Hub
 
     public async Task SetReference(double value)
     {
-        if (!double.IsFinite(value) || Math.Abs(value) > 1.8)
+        double xlim = Sessions.TryGetValue(Context.ConnectionId, out var s) ? s.Engine.TrackHalfLength : 1.8;
+        if (!double.IsFinite(value) || Math.Abs(value) > xlim)
         {
-            await Clients.Caller.SendAsync("SimulationError", "Reference must be finite and within [-1.8, 1.8] m.");
+            await Clients.Caller.SendAsync("SimulationError",
+                FormattableString.Invariant($"Reference must be finite and within ±{xlim:0.0##} m (the track half length x_lim)."));
             return;
         }
-        if (Sessions.TryGetValue(Context.ConnectionId, out var s))
-            s.Engine.SetReference(value);
+        s?.Engine.SetReference(value);
     }
 
+    // DLS.F.8: a constant cart force within ±u_max.
     public async Task SetManualCartForce(double force)
     {
-        if (!double.IsFinite(force) || Math.Abs(force) > 30.0)
+        double umax = Sessions.TryGetValue(Context.ConnectionId, out var s) ? s.Engine.ForceLimit : 80.0;
+        if (!double.IsFinite(force) || Math.Abs(force) > umax)
         {
-            await Clients.Caller.SendAsync("SimulationError", "Manual cart force must be finite and within [-30, 30] N.");
+            await Clients.Caller.SendAsync("SimulationError",
+                FormattableString.Invariant($"Manual cart force must be finite and within ±{umax:0.##} N (the actuator limit u_max)."));
             return;
         }
-        if (Sessions.TryGetValue(Context.ConnectionId, out var s))
-            s.Engine.SetManualCartForce(force);
+        s?.Engine.SetManualCartForce(force);
     }
 
+    // DLS.F.8: a cart force pulse of amplitude up to u_max, 1 ms to 5 s.
     public async Task PulseCart(double force, double duration)
     {
-        if (!double.IsFinite(force) || Math.Abs(force) > 30.0
+        double umax = Sessions.TryGetValue(Context.ConnectionId, out var s) ? s.Engine.ForceLimit : 80.0;
+        if (!double.IsFinite(force) || Math.Abs(force) > umax
             || !double.IsFinite(duration) || duration < 0.001 || duration > 5.0)
         {
-            await Clients.Caller.SendAsync("SimulationError", "Cart pulse requires force in [-30, 30] N and duration in [0.001, 5] s.");
+            await Clients.Caller.SendAsync("SimulationError",
+                FormattableString.Invariant($"Cart pulse requires force within ±{umax:0.##} N (u_max) and duration in [0.001, 5] s."));
             return;
         }
-        if (Sessions.TryGetValue(Context.ConnectionId, out var s))
-            s.Engine.PulseCart(force, duration);
+        s?.Engine.PulseCart(force, duration);
     }
 
     public async Task PushLink(DisturbanceTarget target, double force, double duration)

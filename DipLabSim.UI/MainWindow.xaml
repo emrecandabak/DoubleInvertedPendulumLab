@@ -337,10 +337,10 @@
                                             </StackPanel>
                                             <TextBlock Text="{Binding ManualX, StringFormat='{}{0:+0.000;-0.000;0.000} m'}" Foreground="{StaticResource AccentCyanBrush}" FontFamily="Consolas" FontWeight="Bold" FontSize="12" DockPanel.Dock="Right" />
                                         </DockPanel>
-                                        <Slider Minimum="-1.8" Maximum="1.8" SmallChange="0.01" LargeChange="0.1" Value="{Binding ManualX}" Style="{StaticResource LabSlider}" Margin="0,6,0,0" />
+                                        <Slider Minimum="{Binding NegativeTrackHalfLength}" Maximum="{Binding TrackHalfLength}" SmallChange="0.01" LargeChange="0.1" Value="{Binding ManualX}" Style="{StaticResource LabSlider}" Margin="0,6,0,0" />
                                         <DockPanel LastChildFill="False" Margin="0,2,0,0">
-                                            <TextBlock Text="-1.8 m" Foreground="{StaticResource TextMutedBrush}" FontSize="9" DockPanel.Dock="Left" />
-                                            <TextBlock Text="+1.8 m" Foreground="{StaticResource TextMutedBrush}" FontSize="9" DockPanel.Dock="Right" />
+                                            <TextBlock Text="{Binding NegativeTrackHalfLength, StringFormat='{}{0:0.0#} m'}" Foreground="{StaticResource TextMutedBrush}" FontSize="9" DockPanel.Dock="Left" />
+                                            <TextBlock Text="{Binding TrackHalfLength, StringFormat='+{0:0.0#} m'}" Foreground="{StaticResource TextMutedBrush}" FontSize="9" DockPanel.Dock="Right" />
                                         </DockPanel>
                                     </StackPanel>
                                 </Border>
@@ -403,7 +403,7 @@
                                     <TextBlock Text="{Binding CartForce, StringFormat='{}{0:F1} N'}" Foreground="{StaticResource AccentCyanBrush}" FontFamily="Consolas" FontWeight="Bold" FontSize="11" DockPanel.Dock="Right" />
                                 </DockPanel>
                                 <TextBox Text="{Binding CartForce, UpdateSourceTrigger=LostFocus}" Style="{StaticResource LabTextBox}" />
-                                <Slider Minimum="0" Maximum="30" SmallChange="0.5" LargeChange="2" Value="{Binding CartForce}" Style="{StaticResource LabSlider}" Margin="0,6,0,10" />
+                                <Slider Minimum="0" Maximum="{Binding ForceLimit}" SmallChange="0.5" LargeChange="2" Value="{Binding CartForce}" Style="{StaticResource LabSlider}" Margin="0,6,0,10" />
                                 <StackPanel Orientation="Horizontal" Margin="0,2,0,4">
                                     <TextBlock Text="Continuous cart force (held until Stop / Reset)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" VerticalAlignment="Center" />
                                     <Label Style="{StaticResource HelpBadge}" ToolTip="{x:Static help:HelpTexts.ContinuousForce}" />
@@ -490,7 +490,8 @@
                                                 SupervisorHasPredictedWindow="{Binding SupervisorHasPredictedWindow}"
                                                 SupervisorPredictedWindowTime="{Binding SupervisorPredictedWindowTime}"
                                                 L1="{Binding L1}"
-                                                L2="{Binding L2}" />
+                                                L2="{Binding L2}"
+                                                TrackHalfLength="{Binding TrackHalfLength}" />
                 </Border>
 
                 <!-- WORKSPACE HORIZONTAL SPLITTER -->

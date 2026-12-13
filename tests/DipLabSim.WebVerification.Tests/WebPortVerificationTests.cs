@@ -445,6 +445,25 @@ public class WebPortVerificationTests(ITestOutputHelper output)
         Assert.False(complete.Task.IsCompleted);
     }
 
+    // A configuration file saved before the rig limits became plant parameters has no xlim/umax:
+    // it still loads, with the reference values; a file without another value is still refused.
+    [Fact]
+    public void ConfigWithoutRigLimitsLoadsWithReferenceValues()
+    {
+        var p = new LabParameters();
+        p.PlantParameters.Remove("xlim"); p.PlantParameters.Remove("umax");
+        string oldFile = JsonSerializer.Serialize(p, WebJsonOptions);
+        Assert.DoesNotContain("xlim", oldFile);
+        var loaded = JsonSerializer.Deserialize<LabParameters>(oldFile, WebJsonOptions)!;
+        Assert.Empty(loaded.Problems());
+        Assert.Equal(1.8, loaded.PlantParameters["xlim"]);
+        Assert.Equal(80.0, loaded.PlantParameters["umax"]);
+
+        p.PlantParameters.Remove("m2");
+        var noM2 = JsonSerializer.Deserialize<LabParameters>(JsonSerializer.Serialize(p, WebJsonOptions), WebJsonOptions)!;
+        Assert.Contains(noM2.Problems(), m => m.Contains("m2"));
+    }
+
     /// <summary>
     /// DLS.P.5 drift: anchored at the first sample, the largest |Δwall − Δsim| / Δwall in percent
     /// over all samples at least <paramref name="minWindowSec"/> after the anchor.

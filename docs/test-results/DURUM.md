@@ -50,7 +50,7 @@ Aksiyon türleri:
 
 | Test | Gereksinim | Neden | Aksiyon |
 |---|---|---|---|
-| IT.9 Ray / aktüatör sınırı | F.6, F.7 | Kuvvet ±100 N'da kırpılıyor; umax ve xlim parametre değil (Tablo 2'de parametre olarak geçiyorlar) | **H**: umax (varsayılan 30 N) ve xlim plant/rig parametresi olur. Swing-up ön ayarı umax'ı kendi yükseltir |
+| IT.9 Ray / aktüatör sınırı ✅ | F.6, F.7 | Kuvvet ±100 N'da kırpılıyor; umax ve xlim parametre değil (Tablo 2'de parametre olarak geçiyorlar) | **H**: umax (referans 80 N, aşağıdaki karara bakın) ve xlim plant/rig parametresi oldu |
 | IT.13 LQR tasarımı | F.30, F.11 | K %4,3 sapıyor: tasarım h = 2,5 ms'de yapılıyor, oysa 5 ms ZOH olmalı | **Ö** (IT.10'a bağlı): tasarım Ts ile yapılır. Tolerans gevşetilmez |
 | IT.16 Kontrolcü hatası (yerleşik/test-double kontrolcü) | F.28, F.31 | Koşu duruyor ama "fault" durumu yok; NaN mesajı kontrolcüyü adlandırmıyor | **H/Ö**: koşu durumu "stopped on a fault" olur; mesajda kontrolcü adı ve neden yer alır |
 | IT.18 Sayısal hata ✅ | F.18, F.14 | Mesaj bozulan değişkeni söylemiyor | **H**: mesaj zamanı ve değişkenin adını verir |
@@ -103,6 +103,26 @@ Testler rapordan çıkarılır; harness'te FAIL yerine DESCOPED yazar.
 | C.5 Referans bilgisayar | Ölçülmedi | **Ölç**: makine bilgisi rapora yazılır |
 | Q.3 Sürüm etiketi | Etiket yok | **Ö**: teslim sürümü etiketlenir |
 
+## Küme 2 kararı: umax = 80 N (13 Aralık 2026)
+
+umax aktüatörün sınırıdır; seçilen kontrolcüye göre değişmez. Bu yüzden tek bir referans değer seçildi: 80 N. Swing-up bu değerle tasarlanıp 300 koşuluk Monte Carlo ile doğrulandı.
+
+Referans LQR ile 0,1 s'lik itme ölçümü:
+
+| umax | Üst 2 N | Üst 3 N | Swing-up (aşağıdan) |
+|---|---|---|---|
+| 30 N | kaybedildi | kaybedildi | 52 s, \|x\| 1,18 m |
+| 80 N | dengede (69,6 N) | kaybedildi | 6,3 s, \|x\| 0,92 m |
+
+Sonuçlar:
+- **REQ v1.2:** Tablo 2'deki umax 30 N'dan 80 N'a çıkar.
+- **TST v1.1:** AT.8'deki itme 2 N'dan 3 N'a çıkar (bağlantılar 1,19 s'de kaybolur). IT.9 ve AT.2'nin beklentisi "100 N istenirse 80 N uygulanır" olur.
+- **Kod:** xlim (1,8 m) ve umax (80 N) iki motorda da plant parametresi oldu ve parametre panelinde görünüyor.
+  - Toplam araba kuvveti ±umax ile, ray ±xlim ile sınırlanıyor.
+  - Elle verilen araba kuvveti en fazla umax olabilir (F.8).
+  - Çizilen ray, kaydırıcılar ve swing-up'ın tahmin simülasyonu xlim'e bağlı.
+- **Lab kılavuzu:** sayısal sonuçlar değişmedi (`LabGuideCheck` çıktısı önce ve sonra birebir aynı). Metindeki 30 N ve ±1,8 m ifadeleri parametre olarak güncellendi.
+
 ## Çalışma sırası (bağımlılık kümeleri)
 
 ✅ = tamamlandı. Küme 1 bitti:
@@ -114,7 +134,7 @@ Testler rapordan çıkarılır; harness'te FAIL yerine DESCOPED yazar.
 
 
 1. ✅ Hızlı hatalar: I.8, IT.18, IT.22, tempo testi (K)
-2. umax / xlim parametreleri: IT.9
+2. ✅ umax / xlim parametreleri: IT.9
 3. Konfigürasyon dosyası sürümü ve masaüstünde kaydet/yükle: IT.19, AT.15
 4. Örnekleme süresi ve ZOH, F.19 kontrolü, kontrolcü tarafı parametreler: IT.10, IT.13, AT.9
 5. Koşu gözetmeni ve durumlar: AT.8, IT.17, IT.16, AT.18 (tek adım)

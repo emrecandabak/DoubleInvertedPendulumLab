@@ -217,4 +217,24 @@ public class UiAcceptanceTests
         Assert.All(fixedLabels, l => Assert.DoesNotContain(",", l));
         Assert.Contains(fixedLabels, l => l.Contains('.'));
     });
+
+    // DLS.F.6 / F.7: the track half length and actuator limit are plant parameters; lowering them
+    // while paused pulls the cart, the initial-state slider and the cart force inside the new limits.
+    [Fact]
+    public void ShorterTrackAndLowerForceLimitApplyWhilePaused() => Sta(() =>
+    {
+        using var vm = new MainViewModel();
+        Assert.Equal(1.8, vm.TrackHalfLength);
+        Assert.Equal(80.0, vm.ForceLimit);
+        vm.ManualX = 1.7;
+        vm.CartForce = 60;
+        vm.CurrentPlant.SetParameter("xlim", 1.0);
+        vm.CurrentPlant.SetParameter("umax", 30);
+        Assert.Equal(1.0, vm.TrackHalfLength);
+        Assert.Equal(-1.0, vm.NegativeTrackHalfLength);
+        Assert.Equal(1.0, vm.ManualX);
+        Assert.Equal(30.0, vm.CartForce);
+        vm.ManualX = 1.5;
+        Assert.Equal(1.0, vm.ManualX);
+    });
 }

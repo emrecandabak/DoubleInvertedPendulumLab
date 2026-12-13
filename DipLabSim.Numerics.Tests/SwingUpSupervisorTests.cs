@@ -198,7 +198,7 @@ public class SwingUpSupervisorTests
         Assert.True(maxPredictedLeadTime > 0.02, $"Expected predictive lead time > 20 ms, got {maxPredictedLeadTime:F3} s.");
         Assert.InRange(balanceEnteredAt, 0.5, 12.0);
         Assert.Equal(SupervisorMode.Balance, supervisor.Mode);
-        Assert.True(maxAbsX < SimulationLoop.CartBoundary - 1e-3, $"Cart touched rail during swing-up (max |x| = {maxAbsX:F3} m).");
+        Assert.True(maxAbsX < SimulationLoop.DefaultTrackHalfLength - 1e-3, $"Cart touched rail during swing-up (max |x| = {maxAbsX:F3} m).");
 
         var final = loop.PausedState;
         Assert.InRange(Math.Abs(final.X), 0, 0.05);

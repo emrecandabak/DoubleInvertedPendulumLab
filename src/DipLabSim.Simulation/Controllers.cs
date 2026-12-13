@@ -315,7 +315,7 @@ public sealed class LqrController : IController
         {
             Help = "Actuator limit: the controller's force is clipped to ±u_max. The LQR design does not know about "
                 + "this limit, so with a low value large disturbances can no longer be rejected. "
-                + "The simulator also clips the total force (controller + manual) to ±100 N."
+                + "The rig also clips the total force (controller + manual) to its actuator limit u_max (Plant tab, default 80 N)."
         }
     ];
 
@@ -537,7 +537,7 @@ public sealed class CascadePidController : IController
         new("MaxForce", "Saturation Limit", "u_max", "N", "4. Output Limits", 80.0, 5.0, 100.0, 1.0)
         {
             Help = "Actuator limit: the controller's force is clipped to ±u_max. With a low value large disturbances "
-                + "can no longer be rejected. The simulator also clips the total force (controller + manual) to ±100 N."
+                + "can no longer be rejected. The rig also clips the total force (controller + manual) to its actuator limit u_max (Plant tab, default 80 N)."
         }
     ];
 

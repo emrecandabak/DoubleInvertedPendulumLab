@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import type {
   DisturbanceTarget,
   LabMetadata,
@@ -104,6 +104,13 @@ export const SidebarPanel = memo(function SidebarPanel({
   const controllerGroups = groupByCategory(activeControllerDescriptors);
 
   // Display unit conversion only (radians -> degrees)
+  // Rig limits (plant parameters, DLS-REQ Table 2): track half length and actuator force limit.
+  const xlim = parameters.plantParameters['xlim'] ?? 1.8;
+  const umax = parameters.plantParameters['umax'] ?? 80;
+  // A lower actuator limit also lowers the cart force the buttons will ask for (DLS.F.8).
+  useEffect(() => {
+    setCartForceMag((f) => Math.min(f, umax));
+  }, [umax]);
   const theta1Deg = (parameters.initialTheta1 * 180.0) / Math.PI;
   const theta2Deg = (parameters.initialTheta2 * 180.0) / Math.PI;
 
@@ -330,8 +337,8 @@ export const SidebarPanel = memo(function SidebarPanel({
             <input
               type="range"
               disabled={isConfigLocked}
-              min={-1.8}
-              max={1.8}
+              min={-xlim}
+              max={xlim}
               step={0.01}
               value={parameters.initialX}
               onChange={(e) =>
@@ -344,8 +351,8 @@ export const SidebarPanel = memo(function SidebarPanel({
               className="lab-slider mt-2"
             />
             <div className="flex justify-between text-[9px] text-[#64748B] mt-0.5">
-              <span>-1.8 m</span>
-              <span>+1.8 m</span>
+              <span>-{xlim} m</span>
+              <span>+{xlim} m</span>
             </div>
           </div>
 
@@ -445,8 +452,8 @@ export const SidebarPanel = memo(function SidebarPanel({
             </div>
             <input
               type="range"
-              min={-1.2}
-              max={1.2}
+              min={-Math.min(1.2, xlim)}
+              max={Math.min(1.2, xlim)}
               step={0.05}
               value={parameters.reference}
               onChange={(e) => onUpdateReference(Number(e.target.value))}
@@ -492,14 +499,14 @@ export const SidebarPanel = memo(function SidebarPanel({
           </div>
           <DecimalInput
             value={cartForceMag}
-            normalize={(v) => Math.min(30, Math.max(0, Math.abs(v)))}
+            normalize={(v) => Math.min(umax, Math.max(0, Math.abs(v)))}
             onChange={(v) => setCartForceMag(v)}
             className="w-full px-2 py-1 font-mono text-xs bg-[#202438] border border-[#2A2F45] rounded focus:outline-none focus:border-[#00D2FF]"
           />
           <input
             type="range"
             min={0}
-            max={30}
+            max={umax}
             step={0.5}
             value={cartForceMag}
             onChange={(e) => setCartForceMag(Number(e.target.value))}

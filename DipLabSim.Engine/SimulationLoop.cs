@@ -40,6 +40,7 @@ public sealed class SimulationLoop : IDisposable
         _solver = solver;
         _controller = controller;
         InitializeController();
+        RefreshRigLimits();
     }
 
     public ChannelReader<SimulationFrame> Frames => _frames.Reader;
@@ -81,6 +82,7 @@ public sealed class SimulationLoop : IDisposable
         _controller = controller;
         _dt = dt;
         InitializeController();
+        RefreshRigLimits();
         ClearInputs();
         Volatile.Write(ref _fault, null);
         _log.Clear();
@@ -127,13 +129,42 @@ public sealed class SimulationLoop : IDisposable
         }
     }
 
-    public const double CartBoundary = 1.8;
+    /// <summary>Reference track half length x_lim (m), used when the plant does not describe one.</summary>
+    public const double DefaultTrackHalfLength = 1.8;
+
+    /// <summary>Reference actuator force limit u_max (N), used when the plant does not describe one.</summary>
+    public const double DefaultForceLimit = 80.0;
+
+    private double _xlim = DefaultTrackHalfLength, _umax = DefaultForceLimit;
+
+    /// <summary>The cart stops at ±x_lim (DLS.F.6); read from the plant's "xlim" parameter.</summary>
+    public double TrackHalfLength => _xlim;
+
+    /// <summary>The total cart force is clipped to ±u_max (DLS.F.7); read from the plant's "umax" parameter.</summary>
+    public double ForceLimit => _umax;
+
+    // Rig limits are plant parameters, which are edited only while paused: read them whenever a
+    // run (re)starts or a single step is taken, never inside the physics loop.
+    private void RefreshRigLimits()
+    {
+        _xlim = RigParameter(_plant, "xlim", DefaultTrackHalfLength);
+        _umax = RigParameter(_plant, "umax", DefaultForceLimit);
+    }
+
+    private static double RigParameter(IPlant plant, string key, double fallback)
+    {
+        var descriptors = plant.GetParameterDescriptors();
+        for (int i = 0; i < descriptors.Count; i++)
+            if (descriptors[i].Key == key) return plant.GetParameter(key);
+        return fallback;
+    }
 
     public void SetState(in PendulumState state)
     {
         EnsurePaused();
         if (!IsFinite(state)) throw new ArgumentOutOfRangeException(nameof(state));
-        _state = state with { X = Math.Clamp(state.X, -CartBoundary, CartBoundary) };
+        RefreshRigLimits();
+        _state = state with { X = Math.Clamp(state.X, -_xlim, _xlim) };
         _controller?.Reset();
         ClearInputs();
         Volatile.Write(ref _fault, null);
@@ -144,6 +175,7 @@ public sealed class SimulationLoop : IDisposable
     public void StepOnce()
     {
         EnsurePaused();
+        RefreshRigLimits();
         AdvanceOneStep();
     }
 
@@ -153,6 +185,7 @@ public sealed class SimulationLoop : IDisposable
         if (_running) return;
         _worker?.Join();
         if (Fault != null) return; // reset or reconfigure after a numerical fault
+        RefreshRigLimits();
         _running = true;
         _worker = new Thread(Run) { IsBackground = true, Name = "DipLabSim physics" };
         _worker.Start();
@@ -216,15 +249,15 @@ public sealed class SimulationLoop : IDisposable
         if (_plant is ITargetedDisturbancePlant targeted) targeted.DisturbanceTarget = _pulseTarget;
         double cartPulse = _state.Time < _cartPulseUntil - _dt * 1e-6 ? _cartPulseForce : 0;
         double controllerForce = _controller?.ComputeControlInput(in _state, in _reference, _dt) ?? 0;
-        double u = Math.Clamp(controllerForce + ManualForce + cartPulse, -100, 100);
+        double u = Math.Clamp(controllerForce + ManualForce + cartPulse, -_umax, _umax);
         var next = _solver.Step(_plant, _state, u, force, _dt);
         string? numericalFault = DescribeNumericalFault(in next, _state.Time + _dt);
         if (numericalFault is not null)
             throw new ArithmeticException(numericalFault);
-        if (next.X >= CartBoundary)
-            next = next with { X = CartBoundary, Dx = next.Dx > 0 ? 0 : next.Dx };
-        else if (next.X <= -CartBoundary)
-            next = next with { X = -CartBoundary, Dx = next.Dx < 0 ? 0 : next.Dx };
+        if (next.X >= _xlim)
+            next = next with { X = _xlim, Dx = next.Dx > 0 ? 0 : next.Dx };
+        else if (next.X <= -_xlim)
+            next = next with { X = -_xlim, Dx = next.Dx < 0 ? 0 : next.Dx };
         _state = next;
         Publish(u, force);
     }

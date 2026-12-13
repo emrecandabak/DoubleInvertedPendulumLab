@@ -18,6 +18,20 @@ public partial class PendulumCanvasControl : UserControl
             typeof(PendulumCanvasControl),
             new FrameworkPropertyMetadata(PendulumState.Zero, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    /// <summary>Half length of the track x_lim (m): the drawn rail and its end stops follow it (DLS.F.6).</summary>
+    public static readonly DependencyProperty TrackHalfLengthProperty =
+        DependencyProperty.Register(
+            nameof(TrackHalfLength),
+            typeof(double),
+            typeof(PendulumCanvasControl),
+            new FrameworkPropertyMetadata(1.8, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public double TrackHalfLength
+    {
+        get => (double)GetValue(TrackHalfLengthProperty);
+        set => SetValue(TrackHalfLengthProperty, value);
+    }
+
     public static readonly DependencyProperty ControlForceUProperty =
         DependencyProperty.Register(
             nameof(ControlForceU),
@@ -289,8 +303,8 @@ public partial class PendulumCanvasControl : UserControl
         // 1. Clear background
         canvas.Clear(_bgPaint.Color);
 
-        // 2. Compute coordinate mapping (fixed camera: entire ±1.8 m rail + cart always fit cleanly, no teleporting)
-        const float railLimitMeters = 1.8f;
+        // 2. Compute coordinate mapping (fixed camera: entire ±x_lim rail + cart always fit cleanly, no teleporting)
+        float railLimitMeters = (float)Math.Max(0.1, TrackHalfLength);
         const float horizontalMarginPx = 64f; // cart half-width (42 px) + end-stop bumper + margin
         float centerX = width * 0.5f;
         float trackY = height * 0.52f;
@@ -308,8 +322,8 @@ public partial class PendulumCanvasControl : UserControl
         // 3. Draw grid lines
         DrawGrid(canvas, width, height, centerX, trackY, scale);
 
-        // 4. Draw track rail, physical ±1.8 m end stops, and distance scale
-        DrawTrack(canvas, in st, centerX, trackY, scale);
+        // 4. Draw track rail, physical ±x_lim end stops, and distance scale
+        DrawTrack(canvas, in st, railLimitMeters, centerX, trackY, scale);
 
         // 5. Draw cart and pendulums
         DrawDIPC(canvas, in st, ControlForceU, (float)l1, (float)l2, centerX, trackY, scale);
@@ -347,24 +361,25 @@ public partial class PendulumCanvasControl : UserControl
         }
     }
 
-    private void DrawTrack(SKCanvas canvas, in PendulumState state, float centerX, float trackY, float scale)
+    private void DrawTrack(SKCanvas canvas, in PendulumState state, float xlim, float centerX, float trackY, float scale)
     {
-        float trackLeft = centerX - 1.8f * scale;
-        float trackRight = centerX + 1.8f * scale;
+        float trackLeft = centerX - xlim * scale;
+        float trackRight = centerX + xlim * scale;
 
         // Outer Rail
         canvas.DrawLine(trackLeft, trackY, trackRight, trackY, _trackRailPaint);
         // Inner Slot
         canvas.DrawLine(trackLeft, trackY, trackRight, trackY, _trackSlotPaint);
 
-        // Physical ±1.8 m end-stop bumpers (highlight in red on contact)
-        var leftStopPaint = state.X <= -1.795 ? _railStopHitPaint : _railStopPaint;
-        var rightStopPaint = state.X >= 1.795 ? _railStopHitPaint : _railStopPaint;
+        // Physical ±x_lim end-stop bumpers (highlight in red on contact)
+        var leftStopPaint = state.X <= -xlim + 0.005 ? _railStopHitPaint : _railStopPaint;
+        var rightStopPaint = state.X >= xlim - 0.005 ? _railStopHitPaint : _railStopPaint;
         canvas.DrawRoundRect(new SKRect(trackLeft - 8f, trackY - 14f, trackLeft, trackY + 14f), 2f, 2f, leftStopPaint);
         canvas.DrawRoundRect(new SKRect(trackRight, trackY - 14f, trackRight + 8f, trackY + 14f), 2f, 2f, rightStopPaint);
 
-        // Distance scale ticks: -1.5m to +1.5m every 0.25m
-        for (double m = -1.5; m <= 1.501; m += 0.25)
+        // Distance scale ticks every 0.25 m, labelled every 0.5 m, up to the last half metre inside the rail
+        double tickMax = Math.Floor((xlim - 0.2) / 0.5) * 0.5;
+        for (double m = -tickMax; m <= tickMax + 0.001; m += 0.25)
         {
             float tx = centerX + (float)(m * scale);
             bool isMajor = Math.Abs(m % 0.5) < 0.01;

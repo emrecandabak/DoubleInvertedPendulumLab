@@ -74,6 +74,18 @@ public abstract class DoublePendulumPlant : ITargetedDisturbancePlant
         {
             Help = "Rotational friction in the joint between the two links, acting on their relative angular "
                 + "velocity θ̇₂ − θ̇₁. A larger value resists the links bending relative to each other." + RedesignNote
+        },
+        // The rig around the pendulum (DLS-REQ Table 2): the track and the actuator, not the dynamics.
+        new("xlim", "Track Half Length", "x_lim", "m", "Track & Actuator", 1.8, 0.5, 5, 0.05)
+        {
+            Help = "Half length of the track. The cart stops at ±x_lim, its velocity into the end is set to zero, "
+                + "and it stays there until the net force points away from the end. The drawing follows the value."
+        },
+        new("umax", "Actuator Force Limit", "u_max", "N", "Track & Actuator", 80, 1, 100, 1)
+        {
+            Help = "Largest force the cart actuator can apply. The total cart force (controller plus manual force) "
+                + "is limited to ±u_max whatever the controller or the user asks for. A controller's own "
+                + "saturation limit above u_max has no further effect."
         }
     ];
     private static readonly IReadOnlyList<ParameterDescriptor> ReadOnlyDescriptors = Array.AsReadOnly(Descriptors);
@@ -84,6 +96,12 @@ public abstract class DoublePendulumPlant : ITargetedDisturbancePlant
     public DisturbanceTarget DisturbanceTarget { get; set; } = DisturbanceTarget.UpperLinkTip;
 
     protected double M, M1, M2, L1, L2, R1, R2, J1, J2, Gravity, B, C1, C2;
+
+    /// <summary>Half length of the track, x_lim (m): the cart stops at ±x_lim.</summary>
+    public double TrackHalfLength { get; private set; }
+
+    /// <summary>Actuator force limit, u_max (N): the total cart force is clipped to ±u_max.</summary>
+    public double ForceLimit { get; private set; }
     protected double D1, D2, D3, D4, D5, D6;
 
     protected DoublePendulumPlant() => ResetToDefaults();
@@ -121,6 +139,7 @@ public abstract class DoublePendulumPlant : ITargetedDisturbancePlant
         L1 = _values["L1"]; L2 = _values["L2"]; R1 = _values["l1"]; R2 = _values["l2"];
         J1 = _values["J1"]; J2 = _values["J2"]; Gravity = _values["g"];
         B = _values["b"]; C1 = _values["c1"]; C2 = _values["c2"];
+        TrackHalfLength = _values["xlim"]; ForceLimit = _values["umax"];
         D1 = M + M1 + M2; D2 = M1 * R1 + M2 * L1; D3 = M2 * R2;
         D4 = J1 + M1 * R1 * R1 + M2 * L1 * L1;
         D5 = M2 * L1 * R2; D6 = J2 + M2 * R2 * R2;

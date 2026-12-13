@@ -194,7 +194,8 @@ $l_1,\ l_2$ & joint to centre of mass & 0.25, 0.375 m\\
 $J_1,\ J_2$ & inertia about the centre & 0.0104, 0.0352 kg\,m$^2$\\
 $g$ & gravity & 9.81 m/s$^2$\\
 $b,\ c_1,\ c_2$ & cart and joint damping & 0 (no friction)\\
-rail & travel of the cart & $\pm 1.8$ m\\ \bottomrule
+$x_{\lim}$ & half length of the rail & 1.8 m\\
+$u_{\max}$ & actuator force limit & 80 N\\ \bottomrule
 \end{tabular}
 \captionof{table}{Default plant parameters. All of them can be changed in the \tabname{Plant}.}\label{tab:plant}
 \end{minipage}
@@ -203,7 +204,7 @@ rail & travel of the cart & $\pm 1.8$ m\\ \bottomrule
 The simulator describes the system by six numbers, the \emph{state}
 \[ z=[\,x,\ \theta_1,\ \theta_2,\ \dot x,\ \dot\theta_1,\ \dot\theta_2\,]^T .\]
 \begin{itemize}
-\item $x$ [m] is the cart position, positive to the right, with rail stops at $\pm1.8$ m.
+\item $x$ [m] is the cart position, positive to the right, with rail stops at $\pm x_{\lim}$ (default 1.8 m).
 \item $\theta_1$ and $\theta_2$ [rad] are the \textbf{absolute} angles of the lower and the upper link, both measured from
 the upward vertical: $0$ is upright, $\pm\pi$ is hanging down, positive is clockwise (the link leans to the right).
 $\theta_2$ is \emph{not} measured relative to the lower link.
@@ -414,11 +415,11 @@ Velocities always start at zero.
 \item \textbf{Live cart reference} $x_{\mathrm{ref}}$: where the controller should bring the cart (slider or
 \btn{-0.5 m} \btn{0.0 m} \btn{+0.5 m}). It can also be set before a run.
 \item \textbf{Cart force}: a constant force (\btn{Cart ←}, \btn{Stop force}, \btn{Cart →}) or a short pulse
-(\btn{Pulse Cart ←}, \btn{Pulse Cart →}), size from the \field{Cart force [N]} slider (0--30 N).
+(\btn{Pulse Cart ←}, \btn{Pulse Cart →}), size from the \field{Cart force [N]} slider (0 to $u_{\max}$, default 80 N).
 \item \textbf{Link disturbance}: a horizontal push at the \field{UpperLinkTip} (free end) or \field{LowerLinkTip}
 (middle joint), 0--30 N, 0.001--5 s, with \btn{Push ←} and \btn{Push →}. It appears as a red arrow in the rig view.
 \end{itemize}
-The total of controller force and manual cart force is limited to $\pm100$ N.
+The total of controller force and manual cart force is limited to $\pm u_{\max}$ (default 80 N, \tabname{Plant}).
 \end{description}
 
 \subsection{Help on every setting}
@@ -710,7 +711,7 @@ with the links upright. The controller balances the force by leaning the links s
 \item Without the force the cascade PID balances in about 1.8 s, very much like the LQR.
 \item With 5 N on the cart and $K_{i,x}=0$ the cart comes to rest at about \textbf{1.65 m}, close to the rail stop.
 \item With $K_{i,x}=0.02$ the offset drops to about \textbf{0.66 m}; with $0.05$ the response oscillates and the cart
-reaches the end of the rail ($1.8$ m) before it settles.
+reaches the end of the rail ($x_{\lim}=1.8$ m) before it settles.
 \item With $m_2=0.9$ kg the default gains still balance. \btn{Auto-Calculate} raises the inner gains (for example
 $K_{p,1}$ from 257.9 to about 290 N/rad and $K_{d,1}$ from 9.43 to about 10.4 N\,s/rad).
 \end{itemize}
@@ -896,7 +897,9 @@ Geometry & lower / upper link length & $L_1$, $L_2$ & m & 0.5, 0.75 & 0.05 -- 1.
 Inertias & inertia about the centre of mass & $J_1$, $J_2$ & kg\,m$^2$ & 0.010417, 0.035156 & $10^{-6}$ -- 1\\
 Environment & gravity & $g$ & m/s$^2$ & 9.81 & 0 -- 20\\
 Damping & cart viscous damping & $b$ & N\,s/m & 0 & 0 -- 5\\
- & cart/lower joint, lower/upper joint & $c_1$, $c_2$ & N\,m\,s/rad & 0 & 0 -- 0.5\\ \bottomrule
+ & cart/lower joint, lower/upper joint & $c_1$, $c_2$ & N\,m\,s/rad & 0 & 0 -- 0.5\\
+Track \& Actuator & half length of the rail & $x_{\lim}$ & m & 1.8 & 0.5 -- 5\\
+ & actuator force limit (total cart force) & $u_{\max}$ & N & 80 & 1 -- 100\\ \bottomrule
 \end{tabular}
 \end{center}
 
@@ -933,11 +936,11 @@ Solver & Forward Euler, Heun, Runge--Kutta 4, Backward Euler & Runge--Kutta 4\\
 $dt$ & 0.0001, 0.0005, 0.001, 0.002, 0.005, 0.01 s & 0.001 s\\
 \field{T\_final} & any length; empty = until \reset & 120 s\\
 Frames sent to the page & every 0.01 s (100 per second) & --\\
-Initial state & $x\in[-1.8,1.8]$ m, $\theta_1,\theta_2\in[-\pi,\pi]$ rad, velocities 0 & Perturbed $(0, 0.05, -0.03)$\\
-Reference $x_{\mathrm{ref}}$ & $-1.8$ -- $1.8$ m, also during a run & 0\\
-Cart force / pulse & 0 -- 30 N; pulse 0.001 -- 5 s & 5 N, 0.1 s\\
+Initial state & $x\in[-x_{\lim},x_{\lim}]$ m, $\theta_1,\theta_2\in[-\pi,\pi]$ rad, velocities 0 & Perturbed $(0, 0.05, -0.03)$\\
+Reference $x_{\mathrm{ref}}$ & $-x_{\lim}$ -- $x_{\lim}$, also during a run & 0\\
+Cart force / pulse & 0 -- $u_{\max}$; pulse 0.001 -- 5 s & 5 N, 0.1 s\\
 Link push & upper or lower tip, 0 -- 30 N, 0.001 -- 5 s & upper tip, 2 N, 0.1 s\\
-Total cart force & clipped to $\pm100$ N & --\\ \bottomrule
+Total cart force & clipped to $\pm u_{\max}$ & 80 N\\ \bottomrule
 \end{tabular}
 \end{center}
 

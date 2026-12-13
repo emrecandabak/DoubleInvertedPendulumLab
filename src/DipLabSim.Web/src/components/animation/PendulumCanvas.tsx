@@ -9,6 +9,8 @@ interface PendulumCanvasProps {
   previewTheta2: number;
   previewL1: number;
   previewL2: number;
+  /** Half length of the track x_lim [m] (plant parameter "xlim", DLS.F.6). */
+  trackHalfLength: number;
   previewReference: number | null;
   controllerName: string;
   isSwingUpSupervisor: boolean;
@@ -33,6 +35,7 @@ export const PendulumCanvas = memo(function PendulumCanvas({
   previewTheta2,
   previewL1,
   previewL2,
+  trackHalfLength,
   previewReference,
   controllerName,
   isSwingUpSupervisor,
@@ -55,7 +58,7 @@ export const PendulumCanvas = memo(function PendulumCanvas({
   }, []);
 
   const { width, height } = size;
-  const railLimitMeters = 1.8;
+  const railLimitMeters = Math.max(0.1, Number.isFinite(trackHalfLength) ? trackHalfLength : 1.8);
   const horizontalMarginPx = 64;
   const centerX = width * 0.5;
   const trackY = height * 0.52;
@@ -111,17 +114,18 @@ export const PendulumCanvas = memo(function PendulumCanvas({
   for (let gy = trackY; gy >= 0; gy -= halfMeterPx) horizontalLines.push(gy);
   for (let gy = trackY + halfMeterPx; gy <= height; gy += halfMeterPx) horizontalLines.push(gy);
 
-  // Track rail & ticks (-1.5 m to +1.5 m every 0.25 m)
+  // Track rail & ticks every 0.25 m, labelled every 0.5 m, up to the last half metre inside the rail
   const trackLeft = centerX - railLimitMeters * scale;
   const trackRight = centerX + railLimitMeters * scale;
   const ticks: Array<{ m: number; tx: number; major: boolean }> = [];
-  for (let i = -6; i <= 6; i++) {
+  const tickSteps = Math.floor((railLimitMeters - 0.2) / 0.5) * 2;
+  for (let i = -tickSteps; i <= tickSteps; i++) {
     const m = i * 0.25;
     ticks.push({ m, tx: centerX + m * scale, major: i % 2 === 0 });
   }
 
-  const leftStopHit = x <= -1.795;
-  const rightStopHit = x >= 1.795;
+  const leftStopHit = x <= -railLimitMeters + 0.005;
+  const rightStopHit = x >= railLimitMeters - 0.005;
 
   // Control arrow & disturbance arrow (during live run, server frame supplies exact joint/tip coordinates)
   const showControlArrow = Math.abs(controlU) > 0.1;
@@ -224,7 +228,7 @@ export const PendulumCanvas = memo(function PendulumCanvas({
           strokeLinecap="round"
         />
 
-        {/* Physical ±1.8 m End-Stop Bumpers */}
+        {/* Physical ±x_lim End-Stop Bumpers */}
         <rect
           x={trackLeft - 8}
           y={trackY - 14}

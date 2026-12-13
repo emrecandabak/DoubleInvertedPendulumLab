@@ -133,15 +133,15 @@ public sealed record LabMetadata(
                 + "Perturbed (0.05, −0.03): small tilt for testing LQR and Cascade PID.\n"
                 + "Zero All: identical to Upright.",
             CartPosition:
-                "Initial cart position x(0) in m. Physical rail stops are at ±1.8 m.",
+                "Initial cart position x(0) in m. Physical rail stops are at ±x_lim (Plant tab, default 1.8 m).",
             Theta1:
                 "Initial angle of the lower link from upright [rad]. 0 = upright, ±π = hanging down.",
             Theta2:
                 "Initial angle of the upper link from upright [rad] (absolute, not relative to Link 1).",
             Reference:
-                "Target cart position x_ref [m] within [-1.8, 1.8]. Can also be changed live during a run.",
+                "Target cart position x_ref [m] within ±x_lim (default 1.8 m). Can also be changed live during a run.",
             CartForce:
-                "Magnitude [N] used by the Cart ← / → and Pulse Cart buttons. Total actuator + manual cart force is clipped to ±100 N.",
+                "Magnitude [N] used by the Cart ← / → and Pulse Cart buttons. Total actuator + manual cart force is clipped to ±u_max (Plant tab, default 80 N).",
             ContinuousForce:
                 "Applies a continuous manual force on the cart (queued on the server between frames) until Stop force or Stop/Reset.",
             CartPulse:
@@ -192,7 +192,7 @@ public static class LabInspector
         {
             var initial = new PendulumState(
                 0.0,
-                Math.Clamp(parameters.InitialX, -SimulationRun.CartBoundary, SimulationRun.CartBoundary),
+                Math.Clamp(parameters.InitialX, -plant.TrackHalfLength, plant.TrackHalfLength),
                 parameters.InitialTheta1,
                 parameters.InitialTheta2,
                 0.0,
@@ -200,7 +200,7 @@ public static class LabInspector
                 0.0);
             var frame = SimulationRun.CreateFrame(
                 in initial,
-                isOpenLoop ? null : Math.Clamp(parameters.Reference, -SimulationRun.CartBoundary, SimulationRun.CartBoundary),
+                isOpenLoop ? null : Math.Clamp(parameters.Reference, -plant.TrackHalfLength, plant.TrackHalfLength),
                 0.0,
                 0.0,
                 0.0,

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 namespace DipLabSim.Simulation;
 
 public enum PlantModelKind
@@ -27,8 +28,22 @@ public enum ControllerKind
 /// Everything one run needs, in SI units. The page receives it as defaults, edits it and
 /// sends it back with Start. Carries the validation rules the server checks before a run.
 /// </summary>
-public sealed class LabParameters
+public sealed class LabParameters : IJsonOnDeserialized
 {
+    /// <summary>
+    /// Plant parameters added after files were first saved (the rig limits x_lim and u_max, DLS-REQ
+    /// Table 2). A file without them is read with their reference values, so older saved experiments
+    /// still load. Every other missing value is still an error (DLS.F.35).
+    /// </summary>
+    private static readonly string[] RigKeysAddedLater = ["xlim", "umax"];
+
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        if (PlantParameters is null) return;
+        foreach (var key in RigKeysAddedLater)
+            if (!PlantParameters.ContainsKey(key)) PlantParameters[key] = ReferencePlant.GetParameter(key);
+    }
+
     private static readonly DoublePendulumPlant ReferencePlant = new NonlinearEulerLagrangePlant();
     private static readonly LqrController ReferenceLqr = new();
     private static readonly CascadePidController ReferencePid = new();
@@ -58,7 +73,7 @@ public sealed class LabParameters
     /// <summary>Selected feedback controller.</summary>
     public ControllerKind Controller { get; set; } = ControllerKind.Lqr;
 
-    /// <summary>Initial horizontal cart position x(0) in m (within [-1.8, 1.8]).</summary>
+    /// <summary>Initial horizontal cart position x(0) in m (within ±x_lim, default 1.8 m).</summary>
     public double InitialX { get; set; } = 0.0;
 
     /// <summary>Initial lower-link angle theta1(0) from upright in rad.</summary>
@@ -109,11 +124,14 @@ public sealed class LabParameters
         if (!Enum.IsDefined(Controller))
             problems.Add("Unknown controller selection.");
 
-        if (!double.IsFinite(Reference) || Math.Abs(Reference) > 1.8)
-            problems.Add("The cart reference must be finite and within [-1.8, 1.8] m.");
+        // The track half length is itself a plant parameter (checked below); use it when it is valid.
+        double xlim = PlantParameters is not null && PlantParameters.TryGetValue("xlim", out double xl)
+                      && double.IsFinite(xl) && xl > 0 ? xl : ReferencePlant.TrackHalfLength;
+        if (!double.IsFinite(Reference) || Math.Abs(Reference) > xlim)
+            problems.Add(string.Create(CultureInfo.InvariantCulture, $"The cart reference must be finite and within ±{xlim:0.0##} m (the track half length x_lim)."));
 
-        if (!double.IsFinite(InitialX) || Math.Abs(InitialX) > 1.8)
-            problems.Add("Initial cart position x must be within [-1.8, 1.8] m.");
+        if (!double.IsFinite(InitialX) || Math.Abs(InitialX) > xlim)
+            problems.Add(string.Create(CultureInfo.InvariantCulture, $"Initial cart position x must be within ±{xlim:0.0##} m (the track half length x_lim)."));
         if (!double.IsFinite(InitialTheta1) || Math.Abs(InitialTheta1) > 10.0 * Math.PI)
             problems.Add("Initial lower-link angle theta1 must be finite and within [-10π, 10π] rad.");
         if (!double.IsFinite(InitialTheta2) || Math.Abs(InitialTheta2) > 10.0 * Math.PI)

@@ -208,6 +208,47 @@ public class EngineTests
         Assert.Equal(0.1, loop.Log[0].Theta1);
     }
 
+    // DLS.F.6 / F.7 / IT.9: the track half length and the actuator limit are plant parameters.
+    [Fact]
+    public void TrackHalfLengthAndForceLimitComeFromThePlant()
+    {
+        var plant = new NonlinearEulerLagrangePlant();
+        Assert.Equal(1.8, plant.GetParameter("xlim"));
+        Assert.Equal(80.0, plant.GetParameter("umax"));
+        using var loop = new SimulationLoop(plant, new Rk4Solver(), new ConstantForceController(100));
+        loop.SetState(PendulumState.Zero);
+        loop.StepOnce();
+        Assert.True(loop.Frames.TryRead(out _)); // the t = 0 frame from SetState
+        Assert.True(loop.Frames.TryRead(out var frame));
+        Assert.Equal(80.0, frame.ControlForceU); // a 100 N request is clipped to u_max
+
+        plant.SetParameter("umax", 30);
+        plant.SetParameter("xlim", 1.0);
+        loop.SetState(PendulumState.Zero);
+        while (loop.Frames.TryRead(out _)) { }
+        loop.StepOnce();
+        Assert.True(loop.Frames.TryRead(out frame));
+        Assert.Equal(30.0, frame.ControlForceU);
+        double maxX = 0;
+        for (int i = 0; i < 3000; i++) { loop.StepOnce(); maxX = Math.Max(maxX, loop.PausedState.X); }
+        Assert.Equal(1.0, maxX, 12); // the cart reaches the new x_lim and never passes it
+        Assert.Equal(1.0, loop.TrackHalfLength);
+        Assert.Equal(30.0, loop.ForceLimit);
+    }
+
+    private sealed class ConstantForceController(double force) : IController
+    {
+        public string Name => "Constant force";
+        public string Description => "";
+        public IReadOnlyList<ParameterDescriptor> GetParameterDescriptors() => [];
+        public double GetParameter(string key) => throw new ArgumentException(key);
+        public void SetParameter(string key, double value) => throw new ArgumentException(key);
+        public void Initialize(IReadOnlyDictionary<string, double> plantParameters) { }
+        public double ComputeControlInput(in PendulumState state, in PendulumState reference, double dt) => force;
+        public void Reset() { }
+        public void Dispose() { }
+    }
+
     private sealed class NanFromHalfSecondPlant : DoublePendulumPlant
     {
         private readonly NonlinearEulerLagrangePlant _inner = new();

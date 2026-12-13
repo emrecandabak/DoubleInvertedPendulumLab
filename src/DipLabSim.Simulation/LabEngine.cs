@@ -10,14 +10,14 @@ namespace DipLabSim.Simulation;
 /// </summary>
 internal sealed class SimulationRun
 {
-    public const double CartBoundary = 1.8;
-
     private readonly DoublePendulumPlant _plant;
     private readonly IOdeSolver _solver;
     private readonly IController _controller;
     private readonly bool _isOpenLoop;
     private readonly double _dt;
     private readonly long _totalSteps;
+    private readonly double _xlim; // track half length x_lim (m), DLS.F.6
+    private readonly double _umax; // actuator force limit u_max (N), DLS.F.7
 
     private long _completedSteps;
     private PendulumState _state;
@@ -50,29 +50,33 @@ internal sealed class SimulationRun
         _isOpenLoop = isOpenLoop;
         _dt = stepSize;
         _totalSteps = totalSteps;
-        _state = initialState with { X = Math.Clamp(initialState.X, -CartBoundary, CartBoundary) };
-        _reference = new PendulumState(0, Math.Clamp(initialReference, -CartBoundary, CartBoundary), 0, 0, 0, 0, 0);
+        _xlim = plant.TrackHalfLength;
+        _umax = plant.ForceLimit;
+        _state = initialState with { X = Math.Clamp(initialState.X, -_xlim, _xlim) };
+        _reference = new PendulumState(0, Math.Clamp(initialReference, -_xlim, _xlim), 0, 0, 0, 0, 0);
     }
 
     public double StepSize => _dt;
+    public double TrackHalfLength => _xlim;
+    public double ForceLimit => _umax;
     public bool Finished => _completedSteps >= _totalSteps;
 
     public void SetReference(double value)
     {
         if (!double.IsFinite(value)) return;
-        _reference = _reference with { X = Math.Clamp(value, -CartBoundary, CartBoundary) };
+        _reference = _reference with { X = Math.Clamp(value, -_xlim, _xlim) };
     }
 
     public void SetManualCartForce(double force)
     {
         if (!double.IsFinite(force)) return;
-        _manualForce = Math.Clamp(force, -30.0, 30.0);
+        _manualForce = Math.Clamp(force, -_umax, _umax);
     }
 
     public void PulseCart(double force, double duration)
     {
         if (!double.IsFinite(force) || !double.IsFinite(duration) || duration <= 0) return;
-        _cartPulseForce = Math.Clamp(force, -30.0, 30.0);
+        _cartPulseForce = Math.Clamp(force, -_umax, _umax);
         _cartPulseUntil = _state.Time + Math.Ceiling(Math.Clamp(duration, 0.001, 5.0) / _dt) * _dt;
     }
 
@@ -91,17 +95,17 @@ internal sealed class SimulationRun
         double cartPulse = _state.Time < _cartPulseUntil - _dt * 1e-6 ? _cartPulseForce : 0.0;
         double controllerForce = _controller.ComputeControlInput(in _state, in _reference, _dt);
         double activeManual = _manualForce + cartPulse;
-        double u = Math.Clamp(controllerForce + activeManual, -100.0, 100.0);
+        double u = Math.Clamp(controllerForce + activeManual, -_umax, _umax);
 
         var next = _solver.Step(_plant, _state, u, force, _dt);
         string? numericalFault = DescribeNumericalFault(in next, _state.Time + _dt);
         if (numericalFault is not null)
             throw new ArithmeticException(numericalFault);
 
-        if (next.X >= CartBoundary)
-            next = next with { X = CartBoundary, Dx = next.Dx > 0 ? 0.0 : next.Dx };
-        else if (next.X <= -CartBoundary)
-            next = next with { X = -CartBoundary, Dx = next.Dx < 0 ? 0.0 : next.Dx };
+        if (next.X >= _xlim)
+            next = next with { X = _xlim, Dx = next.Dx > 0 ? 0.0 : next.Dx };
+        else if (next.X <= -_xlim)
+            next = next with { X = -_xlim, Dx = next.Dx < 0 ? 0.0 : next.Dx };
 
         _state = next;
         _lastAppliedControlU = u;
@@ -256,6 +260,12 @@ public sealed class LabEngine
     /// that enumerates <see cref="Run"/>, or after the run.
     /// </summary>
     public RunLog Log { get; } = new();
+
+    /// <summary>Half length of the track x_lim (m) of this run.</summary>
+    public double TrackHalfLength => _simulation.TrackHalfLength;
+
+    /// <summary>Actuator force limit u_max (N) of this run.</summary>
+    public double ForceLimit => _simulation.ForceLimit;
 
     /// <summary>True when the run has no final time and goes on until it is stopped.</summary>
     public bool RunsUntilStopped => _parameters.FinalTime == 0;

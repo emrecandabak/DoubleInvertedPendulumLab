@@ -36,7 +36,7 @@ double[] Arr(in PendulumState s) => [s.X, s.Theta1, s.Theta2, s.Dx, s.DTheta1, s
 Dictionary<string, double> RefLqr() => new()
 {
     ["Qx"] = 10, ["QTheta1"] = 100, ["QTheta2"] = 100, ["QDx"] = 1, ["QDTheta1"] = 1, ["QDTheta2"] = 1,
-    ["R"] = 0.1, ["MaxForce"] = 30
+    ["R"] = 0.1, ["MaxForce"] = 80 // the rig's u_max (DLS-REQ Table 2, v1.2): the controller does not saturate below it
 };
 LabParameters RefCfg(ControllerKind c, double th1Deg, double th2Deg, double tf, bool refLqr = true)
 {
@@ -270,6 +270,7 @@ List<Frame> s1;
 
 // ================================================================= IT.9 track stops / actuator limit
 {
+    // Reference rig: x_lim = 1.8 m, u_max = 80 N (plant parameters "xlim", "umax").
     var p = RefCfg(ControllerKind.OpenLoop, 0, 0, 4.0);
     var fs = RunLab(p, (0.0, e => e.SetManualCartForce(30)), (2.5, e => e.SetManualCartForce(-5)));
     double maxX = fs.Max(f => f.X);
@@ -277,13 +278,22 @@ List<Frame> s1;
     bool reached = fs.Any(f => f.X >= 1.8 - 1e-12);
     bool leaves = At(fs, 3.5).X < 1.8;
     // actuator limit with a 100 N test-double controller through the product's own step routine
-    var run = NewRun(NewPlant(PlantModelKind.EulerLagrange), new Rk4Solver(), new ConstCtrl(100), false, 0.001, 10, S(0, 0, 0));
-    Step(run); double uPlus = Snap(run).Control;
-    var run2 = NewRun(NewPlant(PlantModelKind.EulerLagrange), new Rk4Solver(), new ConstCtrl(-100), false, 0.001, 10, S(0, 0, 0));
-    Step(run2); double uMinus = Snap(run2).Control;
-    bool limit = Math.Abs(uPlus - 30) < 1e-12 && Math.Abs(uMinus + 30) < 1e-12;
-    Rec("IT.9", "Track stops and actuator limit", reached && maxX <= 1.8 && stopped && leaves && limit ? "PASS" : "FAIL",
-        $"30 N: x reaches 1.8 m: {reached}, max x {F(maxX, "F4")} m, no velocity into the end over {atStop.Count} samples at the stop: {stopped}; -5 N leaves the end: {leaves}. Controller asking +-100 N: plant receives {F(uPlus)} / {F(uMinus)} N (REQ u_max = 30 N; engine clamps at +-100 N, built-in controllers at their MaxForce parameter, default 80 N)");
+    double Applied(double ask, double? umax = null)
+    {
+        var pl = NewPlant(PlantModelKind.EulerLagrange); if (umax is double u) pl.SetParameter("umax", u);
+        var run = NewRun(pl, new Rk4Solver(), new ConstCtrl(ask), false, 0.001, 10, S(0, 0, 0));
+        Step(run); return Snap(run).Control;
+    }
+    double uPlus = Applied(100), uMinus = Applied(-100), u30 = Applied(100, 30);
+    bool limit = uPlus == 80 && uMinus == -80 && u30 == 30;
+    // the track half length is a parameter too: x_lim = 1.0 m stops the cart at 1.0 m
+    var shortTrack = RefCfg(ControllerKind.OpenLoop, 0, 0, 2.0); shortTrack.PlantParameters["xlim"] = 1.0;
+    var fsShort = RunLab(shortTrack, (0.0, e => e.SetManualCartForce(30)));
+    double maxShort = fsShort.Max(f => f.X); bool shortOk = Math.Abs(maxShort - 1.0) < 1e-12;
+    Rec("IT.9", "Track stops and actuator limit", reached && maxX <= 1.8 && stopped && leaves && limit && shortOk ? "PASS" : "FAIL",
+        $"30 N: x reaches 1.8 m: {reached}, max x {F(maxX, "F4")} m, no velocity into the end over {atStop.Count} samples at the stop: {stopped}; -5 N leaves the end: {leaves}. "
+        + $"Controller asking +-100 N: plant receives {F(uPlus)} / {F(uMinus)} N (u_max = 80 N); with u_max set to 30 N: {F(u30)} N. "
+        + $"x_lim set to 1.0 m: cart stops at {F(maxShort, "F4")} m");
 }
 
 // ================================================================= IT.10 sampling and hold
@@ -459,11 +469,11 @@ Rec("IT.23", "Core without a window", "PASS", "CI job 'web-and-numerical' runs d
     var fs = RunLab(RefCfg(ControllerKind.OpenLoop, 0, 0, 0.5), (0.0, e => e.SetManualCartForce(10)));
     var f = At(fs, 0.010);
     bool ok = Math.Abs(f.X / 0.304e-3 - 1) <= 0.03 && Math.Abs(f.Theta1 / -0.750e-3 - 1) <= 0.03 && Math.Abs(f.Theta2 / 0.143e-3 - 1) <= 0.03;
-    var lim = RunLab(RefCfg(ControllerKind.OpenLoop, 0, 0, 0.1), (0.0, e => e.SetManualCartForce(50)));
+    var lim = RunLab(RefCfg(ControllerKind.OpenLoop, 0, 0, 0.1), (0.0, e => e.SetManualCartForce(100)));
     var pul = RunLab(RefCfg(ControllerKind.OpenLoop, 0, 0, 0.5), (0.1, e => e.PulseCart(5, 0.001)));
     int np = pul.Count(x => x.ManualCartForce == 5);
-    Rec("AT.2", "Cart force and sign convention", ok && At(lim, 0.05).Control == 30 && np == 1 ? "PASS" : "FAIL",
-        $"10 N at 10 ms: x={F(f.X * 1e3, "F4")} mm, th1={F(f.Theta1 * 1e3, "F4")} mrad, th2={F(f.Theta2 * 1e3, "F4")} mrad (exp. 0.304, -0.750, 0.143 +-3%); 50 N request applied as {F(At(lim, 0.05).Control)} N; 5 N/1 ms pulse in {np} sample(s)");
+    Rec("AT.2", "Cart force and sign convention", ok && At(lim, 0.05).Control == 80 && np == 1 ? "PASS" : "FAIL",
+        $"10 N at 10 ms: x={F(f.X * 1e3, "F4")} mm, th1={F(f.Theta1 * 1e3, "F4")} mrad, th2={F(f.Theta2 * 1e3, "F4")} mrad (exp. 0.304, -0.750, 0.143 +-3%); 100 N request applied as {F(At(lim, 0.05).Control)} N (u_max = 80 N); 5 N/1 ms pulse in {np} sample(s)");
 }
 {
     var lo = RunLab(RefCfg(ControllerKind.OpenLoop, 0, 0, 0.5), (0.0, e => e.PushLink(DisturbanceTarget.LowerLinkTip, 2, 0.1)));
@@ -487,9 +497,9 @@ Rec("IT.23", "Core without a window", "PASS", "CI job 'web-and-numerical' runs d
 void Perf(string id, string name, List<Frame> fs, double t0, double settleLim, double xLim, bool needNoSat, string extra = "")
 {
     var m = Metrics(fs, t0);
-    bool ok = !m.lost && m.settle <= settleLim && m.maxX <= xLim && (!needNoSat || m.maxU < 30 - 1e-9);
+    bool ok = !m.lost && m.settle <= settleLim && m.maxX <= xLim && (!needNoSat || m.maxU < 80 - 1e-9);
     Rec(id, name, ok ? "PASS" : "FAIL",
-        $"lost: {m.lost}; angles settled within +-0.5 deg {F(m.settle, "F2")} s after {F(t0, "F1")} s (limit {settleLim} s); max |x| {F(m.maxX, "F3")} m (limit {xLim}); max |u| {F(m.maxU, "F2")} N{(needNoSat ? " (limit < 30)" : "")}; max |th| {F(m.maxThDeg, "F2")} deg{extra}");
+        $"lost: {m.lost}; angles settled within +-0.5 deg {F(m.settle, "F2")} s after {F(t0, "F1")} s (limit {settleLim} s); max |x| {F(m.maxX, "F3")} m (limit {xLim}); max |u| {F(m.maxU, "F2")} N{(needNoSat ? " (limit < u_max = 80)" : "")}; max |th| {F(m.maxThDeg, "F2")} deg{extra}");
 }
 Perf("AT.5", "Recovery from an initial tilt (P.1)", RunLab(RefCfg(ControllerKind.Lqr, 5, 5, 6.0)), 0, 4.0, 0.5, true, "; prototype: 2.86 s, 0.297 m, 8.17 N");
 {
@@ -504,12 +514,13 @@ Perf("AT.5", "Recovery from an initial tilt (P.1)", RunLab(RefCfg(ControllerKind
 Perf("AT.7a", "Disturbance rejection S4, upper 1 N (P.3)", RunLab(RefCfg(ControllerKind.Lqr, 0, 0, 8.0), (1.0, e => e.PushLink(DisturbanceTarget.UpperLinkTip, 1, 0.1))), 1.0, 5.0, 1.0, false, "; prototype 0.474 m, 3.71 s");
 Perf("AT.7b", "Disturbance rejection S5, lower 2 N (P.3)", RunLab(RefCfg(ControllerKind.Lqr, 0, 0, 8.0), (1.0, e => e.PushLink(DisturbanceTarget.LowerLinkTip, 2, 0.1))), 1.0, 5.0, 1.0, false, "; prototype 0.336 m, 3.29 s");
 {
-    var fs = RunLab(RefCfg(ControllerKind.Lqr, 0, 0, 5.0), (1.0, e => e.PushLink(DisturbanceTarget.UpperLinkTip, 2, 0.1)));
+    // S6: 3 N at the upper tip for 0.1 s. With u_max = 80 N the reference LQR still catches 2 N (DLS-TST v1.1).
+    var fs = RunLab(RefCfg(ControllerKind.Lqr, 0, 0, 5.0), (1.0, e => e.PushLink(DisturbanceTarget.UpperLinkTip, 3, 0.1)));
     var m = Metrics(fs, 1.0);
     var lostAt = fs.FirstOrDefault(f => Math.Max(Math.Abs(f.Theta1), Math.Abs(f.Theta2)) > 30 * Deg);
     double uAfter = lostAt is null ? double.NaN : fs.Where(f => f.Time > lostAt.Time).Max(f => Math.Abs(f.Control));
     Rec("AT.8", "Links lost (F.31, F.32)", "FAIL",
-        $"S6 (upper tip 2 N): links {(m.lost ? $"exceed 30 deg at {F(lostAt!.Time, "F3")} s" : $"are NOT lost with this controller (max {F(m.maxThDeg, "F1")} deg)")}; no 'links lost' state exists and the cart force is not set to 0{(m.lost ? $" (max |u| afterwards {F(uAfter, "F1")} N)" : "")}");
+        $"S6 (upper tip 3 N): links {(m.lost ? $"exceed 30 deg at {F(lostAt!.Time, "F3")} s" : $"are NOT lost with this controller (max {F(m.maxThDeg, "F1")} deg)")}; no 'links lost' state exists and the cart force is not set to 0{(m.lost ? $" (max |u| afterwards {F(uAfter, "F1")} N)" : "")}");
 }
 {
     var p = RefCfg(ControllerKind.Lqr, 5, 5, 6.0); p.PlantParameters["m2"] = 0.9;

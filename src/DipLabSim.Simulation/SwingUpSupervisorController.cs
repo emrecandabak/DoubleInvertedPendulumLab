@@ -80,10 +80,14 @@ public sealed class SwingUpSupervisorController : IController
     public const double LookaheadStep = 0.01;
     /// <summary>Minimum time between swing-up lookahead rollouts (s).</summary>
     public const double LookaheadInterval = 0.025;
-    /// <summary>Rail end used to clamp the cart in the shadow simulation (m). Matches the engine rail.</summary>
+    /// <summary>Rail end of the reference track (m); the shadow simulation uses the plant's x_lim.</summary>
     public const double ShadowRailLimit = 1.8;
-    /// <summary>The predicted cart position must stay below this (m), leaving a margin to the rail end.</summary>
+    /// <summary>For the reference track the predicted cart position must stay below this (m).</summary>
     public const double CartMarginLimit = 1.4;
+    private const double CartMarginToRail = ShadowRailLimit - CartMarginLimit;
+
+    /// <summary>Rail end used in the shadow simulation: the plant's track half length x_lim (m).</summary>
+    public double RailLimit => _plantParameters.TryGetValue("xlim", out double x) ? x : ShadowRailLimit;
     /// <summary>Angle bound for the capture test and the fallback check (rad).</summary>
     public const double AngleLimit = Math.PI / 2;
     // Absolute convergence floor so that a start at exactly upright (V(0) = 0) still passes.
@@ -275,6 +279,7 @@ public sealed class SwingUpSupervisorController : IController
         ConfigureShadowPlant();
         _lqr.Initialize(_plantParameters);
         _swingUp.Initialize(_plantParameters);
+        ForwardMaxForce(); // u_max may have changed
         RecomputeLyapunovFunction();
     }
 
@@ -443,6 +448,7 @@ public sealed class SwingUpSupervisorController : IController
         int checksUsed = 0;
         int lastCheckStep = -2;
 
+        double rail = RailLimit;
         for (int step = 1; step <= _lookaheadSteps; step++)
         {
             double u = _swingUp.ComputeControlInput(s, reference, LookaheadStep);
@@ -452,8 +458,8 @@ public sealed class SwingUpSupervisorController : IController
             {
                 break;
             }
-            if (s.X >= ShadowRailLimit) s = s with { X = ShadowRailLimit, Dx = Math.Min(0.0, s.Dx) };
-            else if (s.X <= -ShadowRailLimit) s = s with { X = -ShadowRailLimit, Dx = Math.Max(0.0, s.Dx) };
+            if (s.X >= rail) s = s with { X = rail, Dx = Math.Min(0.0, s.Dx) };
+            else if (s.X <= -rail) s = s with { X = -rail, Dx = Math.Max(0.0, s.Dx) };
 
             double v = Lyapunov(s, reference);
             if (v < minV) minV = v;
@@ -516,10 +522,10 @@ public sealed class SwingUpSupervisorController : IController
         return false;
     }
 
-    private static bool WithinCaptureBounds(in PendulumState s, in PendulumState reference) =>
+    private bool WithinCaptureBounds(in PendulumState s, in PendulumState reference) =>
         double.IsFinite(s.X) && double.IsFinite(s.Dx)
         && double.IsFinite(s.DTheta1) && double.IsFinite(s.DTheta2)
-        && Math.Abs(s.X) < CartMarginLimit
+        && Math.Abs(s.X) < RailLimit - CartMarginToRail
         && Math.Abs(DpcLinearizer.WrapAngle(s.Theta1 - reference.Theta1)) < AngleLimit
         && Math.Abs(DpcLinearizer.WrapAngle(s.Theta2 - reference.Theta2)) < AngleLimit;
 
@@ -543,14 +549,22 @@ public sealed class SwingUpSupervisorController : IController
         _lookaheadSteps = _lookaheadHorizon > 0 ? Math.Max(1, (int)Math.Round(_lookaheadHorizon / LookaheadStep)) : 0;
     }
 
+    /// <summary>
+    /// The force the supervisor can count on: its own saturation limit, but never more than the
+    /// actuator limit u_max of the rig (plant parameter "umax"). The shadow rollouts and c_sat use it,
+    /// so the predictions never assume more force than the cart can get (DLS.F.7).
+    /// </summary>
+    private double EffectiveMaxForce =>
+        _plantParameters.TryGetValue("umax", out double umax) && umax > 0 ? Math.Min(_maxForce, umax) : _maxForce;
+
     private void ForwardMaxForce()
     {
-        _lqr.SetParameter("MaxForce", _maxForce);
+        _lqr.SetParameter("MaxForce", EffectiveMaxForce);
         foreach (var d in _swingUp.GetParameterDescriptors())
         {
             if (d.Key == "MaxForce")
             {
-                _swingUp.SetParameter("MaxForce", Math.Clamp(_maxForce, d.MinValue, d.MaxValue));
+                _swingUp.SetParameter("MaxForce", Math.Clamp(EffectiveMaxForce, d.MinValue, d.MaxValue));
                 break;
             }
         }
@@ -593,7 +607,7 @@ public sealed class SwingUpSupervisorController : IController
         SmallLinearSystem.Solve(_work36, _work6, 6);
         double kPinvK = 0;
         for (int i = 0; i < 6; i++) kPinvK += _k[i] * _work6[i];
-        double cSat = kPinvK > 0 && double.IsFinite(kPinvK) ? _maxForce * _maxForce / kPinvK : 0.0;
+        double cSat = kPinvK > 0 && double.IsFinite(kPinvK) ? EffectiveMaxForce * EffectiveMaxForce / kPinvK : 0.0;
         Volatile.Write(ref _cSat, cSat);
     }
 }

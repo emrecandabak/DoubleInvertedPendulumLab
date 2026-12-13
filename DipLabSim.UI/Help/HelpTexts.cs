@@ -77,7 +77,7 @@ public static class HelpTexts
         + "Zero All: identical to Upright.";
 
     public const string CartPosition =
-        "Initial cart position. The track ends at ±1.8 m; the cart stops there and its velocity is set to zero.";
+        "Initial cart position. The track ends at ±x_lim (Plant tab, default 1.8 m); the cart stops there and its velocity is set to zero.";
 
     public const string Theta1 =
         "Initial angle of the lower link from upright. 0 = upright, ±π = hanging down.";
@@ -88,13 +88,13 @@ public static class HelpTexts
 
     public const string CartForce =
         "Size of the force used by the Cart ← / → and Pulse Cart buttons. It is added to the controller's force "
-        + "and the total is clipped to ±100 N.";
+        + "and the total is clipped to ±u_max (Plant tab, default 80 N).";
 
     public const string ContinuousForce =
         "Applies the cart force continuously: a constant disturbance. It stays on until Stop force or Reset, and is "
         + "also cleared when you change the plant, controller, solver or dt. Watch where the cart settles: a controller "
         + "without integral action keeps the links upright with the cart offset from x = 0, and the offset grows with "
-        + "the force. With the default plant and LQR, from about 6 N the cart ends pinned at the rail (1.8 m) with the "
+        + "the force. With the default plant and LQR, from about 6 N the cart ends pinned at the rail (x_lim) with the "
         + "links leaning.";
 
     public const string CartPulse =

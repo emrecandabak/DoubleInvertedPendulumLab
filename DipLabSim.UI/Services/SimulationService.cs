@@ -41,6 +41,13 @@ public sealed class SimulationService : IDisposable
         _engine.SetState(new(CurrentState.Time, x, theta1, theta2, 0, 0, 0));
         Drain();
     }
+    /// <summary>While paused, puts a cart that lies outside a shortened track (±x_lim) at its end.</summary>
+    public void KeepCartOnTrack(double xlim)
+    {
+        if (IsRunning || Math.Abs(CurrentState.X) <= xlim) return;
+        _engine.SetState(CurrentState with { X = Math.Clamp(CurrentState.X, -xlim, xlim), Dx = 0 });
+        Drain();
+    }
     public void Reset(PendulumState initial)
     {
         Pause();

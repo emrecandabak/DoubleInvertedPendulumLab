@@ -27,6 +27,9 @@ function formatSigned(v: number, digits: number): string {
   return `${sign}${Math.abs(v).toFixed(digits)}`;
 }
 
+/** Track half length x_lim [m] of a configuration (plant parameter "xlim", DLS.F.6). */
+const trackHalfLength = (p: LabParameters): number => p.plantParameters['xlim'] ?? 1.8;
+
 /** T_final as shown in its field: empty for 0, which means "run until Stop". */
 const finalTimeText = (value: number): string => (value === 0 ? '' : String(value));
 
@@ -172,6 +175,11 @@ export default function App() {
         if (key === 'L2' && nextPlant['l2'] > value) nextPlant['l2'] = value;
         if (key === 'l1' && value > nextPlant['L1']) nextPlant['l1'] = nextPlant['L1'];
         if (key === 'l2' && value > nextPlant['L2']) nextPlant['l2'] = nextPlant['L2'];
+        if (key === 'xlim') {
+          // A shorter track pulls the initial cart position and the set point inside it.
+          const clampX = (x: number) => Math.max(-value, Math.min(value, x));
+          return { ...p, plantParameters: nextPlant, initialX: clampX(p.initialX), reference: clampX(p.reference) };
+        }
         return { ...p, plantParameters: nextPlant };
       });
     },
@@ -237,7 +245,7 @@ export default function App() {
         if (!prev) return prev;
         const next: LabParameters = {
           ...prev,
-          initialX: Math.max(-1.8, Math.min(1.8, initialX)),
+          initialX: Math.max(-trackHalfLength(prev), Math.min(trackHalfLength(prev), initialX)),
           initialTheta1,
           initialTheta2,
         };
@@ -252,7 +260,8 @@ export default function App() {
 
   const handleUpdateReference = useCallback(
     (xRef: number) => {
-      const clamped = Math.max(-1.8, Math.min(1.8, xRef));
+      const xlim = parameters ? trackHalfLength(parameters) : 1.8;
+      const clamped = Math.max(-xlim, Math.min(xlim, xRef));
       setParameters((prev) => {
         if (!prev) return prev;
         const next = { ...prev, reference: clamped };
@@ -266,7 +275,7 @@ export default function App() {
         setStatusNote(`Live cart reference updated: x_ref = ${clamped.toFixed(2)} m`);
       }
     },
-    [schedulePreview, setReference, sim.status],
+    [parameters, schedulePreview, setReference, sim.status],
   );
 
   const handleSetManualCartForce = useCallback(
@@ -690,6 +699,7 @@ export default function App() {
               previewTheta2={parameters.initialTheta2}
               previewL1={parameters.plantParameters['L1'] ?? 0.5}
               previewL2={parameters.plantParameters['L2'] ?? 0.75}
+              trackHalfLength={parameters.plantParameters['xlim'] ?? 1.8}
               previewReference={parameters.controller === 3 ? null : parameters.reference}
               controllerName={selectedControllerOption?.name ?? 'DIPC TELEMETRY'}
               isSwingUpSupervisor={parameters.controller === 2}

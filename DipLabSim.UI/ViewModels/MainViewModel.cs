@@ -85,6 +85,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool IsPaused => !IsRunning;
     public double L1 => CurrentPlant.GetParameter("L1");
     public double L2 => CurrentPlant.GetParameter("L2");
+    /// <summary>Track half length x_lim (m) of the rig, DLS.F.6.</summary>
+    public double TrackHalfLength => CurrentPlant.TrackHalfLength;
+    public double NegativeTrackHalfLength => -CurrentPlant.TrackHalfLength;
+    /// <summary>Actuator force limit u_max (N) of the rig, DLS.F.7; also bounds the manual cart force (F.8).</summary>
+    public double ForceLimit => CurrentPlant.ForceLimit;
     public double ManualTheta1Deg => ManualTheta1 * 180 / Math.PI;
     public double ManualTheta2Deg => ManualTheta2 * 180 / Math.PI;
 
@@ -130,6 +135,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RebuildParameterItems();
         Configure();
         OnPropertyChanged(nameof(L1)); OnPropertyChanged(nameof(L2));
+        RigLimitsChanged();
     }
     partial void OnSelectedSolverChanged(IOdeSolver value) => Configure();
     partial void OnSelectedStepChanged(double value) => Configure();
@@ -141,10 +147,20 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Configure();
     }
     partial void OnSelectedSpeedChanged(double value) => _simulation.SpeedMultiplier = value;
+    private void RigLimitsChanged()
+    {
+        OnPropertyChanged(nameof(TrackHalfLength)); OnPropertyChanged(nameof(NegativeTrackHalfLength));
+        OnPropertyChanged(nameof(ForceLimit));
+        if (Math.Abs(ManualX) > TrackHalfLength) ManualX = Math.Clamp(ManualX, -TrackHalfLength, TrackHalfLength);
+        if (CartForce > ForceLimit) CartForce = ForceLimit;
+        if (Math.Abs(ManualCartForce) > ForceLimit) ManualCartForce = Math.Clamp(ManualCartForce, -ForceLimit, ForceLimit);
+        // A paused cart that is now outside a shorter track is put at its end, not left to jump there on Play.
+        _simulation.KeepCartOnTrack(TrackHalfLength);
+    }
     partial void OnCartForceChanged(double value)
     {
         if (!double.IsFinite(value)) { CartForce = 5; return; }
-        double clamped = Math.Clamp(Math.Abs(value), 0, 30);
+        double clamped = Math.Clamp(Math.Abs(value), 0, ForceLimit);
         if (clamped != value) CartForce = clamped;
     }
     partial void OnCartPulseDurationChanged(double value)
@@ -156,13 +172,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     partial void OnManualCartForceChanged(double value)
     {
         if (!double.IsFinite(value)) { ManualCartForce = 0; return; }
-        double bounded = Math.Clamp(value, -30, 30);
+        double bounded = Math.Clamp(value, -ForceLimit, ForceLimit);
         if (bounded != value) { ManualCartForce = bounded; return; }
         _simulation.ManualForce = bounded;
     }
     partial void OnManualXChanged(double value)
     {
-        if (double.IsFinite(value) && Math.Abs(value) > 1.8) { ManualX = Math.Clamp(value, -1.8, 1.8); return; }
+        if (double.IsFinite(value) && Math.Abs(value) > TrackHalfLength) { ManualX = Math.Clamp(value, -TrackHalfLength, TrackHalfLength); return; }
         UpdateManualState();
     }
     partial void OnManualTheta1Changed(double value) { OnPropertyChanged(nameof(ManualTheta1Deg)); UpdateManualState(); }
@@ -227,6 +243,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         foreach (var item in ParameterItems) item.RefreshFromPlant();
         OnPropertyChanged(nameof(L1)); OnPropertyChanged(nameof(L2));
+        RigLimitsChanged();
         if (!IsRunning)
         {
             SelectedController.Initialize(GetCurrentPlantParametersDictionary());
@@ -302,7 +319,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _simulation.PulseCart(force, duration);
         StatusMessage = string.Create(CultureInfo.InvariantCulture, $"Momentary cart force: {force:F2} N, {duration:F3} s");
     }
-    private double ValidCartForce() => double.IsFinite(CartForce) ? Math.Clamp(Math.Abs(CartForce), 0, 30) : 5;
+    private double ValidCartForce() => double.IsFinite(CartForce) ? Math.Clamp(Math.Abs(CartForce), 0, ForceLimit) : 5;
     private double ValidCartPulseDuration() => double.IsFinite(CartPulseDuration) ? Math.Clamp(CartPulseDuration, 0.001, 5) : 0.1;
     [RelayCommand] private void PushLeft() => ApplyPush(-1);
     [RelayCommand] private void PushRight() => ApplyPush(1);
