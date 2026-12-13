@@ -344,7 +344,7 @@ If the browser says \emph{this site can't be reached}, Terminal~2 is not running
 \callno{2} & Controller & LQR, Cascade PID, Swing-Up Supervisor or None (Open-Loop).\\
 \callno{3} & Solver & Numerical method: Forward Euler, Heun, Runge--Kutta 4 (recommended), Backward Euler.\\
 \callno{4} & dt [s] & Step of the solver: 0.0001 to 0.01 s, default 0.001 s. The controller also acts every step.\\
-\callno{5} & T\_final [s] & Length of the run (1 to 600 s). The plots always show the whole run, so a short
+\callno{5} & T\_final [s] & Length of the run in seconds, no upper limit; leave it empty to run until you press \reset. The plots show the whole run, so a short
 \field{T\_final} gives more readable plots.\\
 \callno{6} & \play\ / \pause\ / \btn{Resume}, \reset & Start, hold and continue a run; \reset\ ends it and puts the
 pendulum back to the initial state.\\
@@ -861,7 +861,7 @@ Start it, wait for \texttt{Now listening on}, press \btn{Retry Connection to Ser
 Browser: \emph{this site can't be reached} & The page (Terminal 2) is not running. & Start Terminal 2.\\
 Selectors and sliders are grey & A run exists (\textsf{RUNNING} or \textsf{PAUSED}). & Press \reset.\\
 \btn{Push} and \btn{Cart} buttons do nothing & The run is not \textsf{RUNNING}. & Press \play\ or \btn{Resume} first.\\
-Red \emph{Server Alert}, e.g. \emph{A run may last at most 600 s} & A setting is outside its allowed range. & Read the
+Red \emph{Server Alert}, e.g. \emph{The step size dt must be between 0.0001 s and 0.01 s} & A setting is outside its allowed range. & Read the
 message, correct the value, press \btn{Dismiss}.\\
 The run stops with \textsf{ERROR} and a message about numerical limits & The solver diverged: large $dt$, or an
 extreme plant or force. & \reset, choose RK4 and $dt=0.001$.\\
@@ -931,7 +931,7 @@ Supervisor & $\beta$ fallback factor ($V>\beta c_{\mathrm{sat}}$) & 10 & 10 -- 5
 \textbf{Setting} & \textbf{Values} & \textbf{Default}\\ \midrule
 Solver & Forward Euler, Heun, Runge--Kutta 4, Backward Euler & Runge--Kutta 4\\
 $dt$ & 0.0001, 0.0005, 0.001, 0.002, 0.005, 0.01 s & 0.001 s\\
-\field{T\_final} & 1 -- 600 s & 120 s\\
+\field{T\_final} & any length; empty = until \reset & 120 s\\
 Frames sent to the page & every 0.01 s (100 per second) & --\\
 Initial state & $x\in[-1.8,1.8]$ m, $\theta_1,\theta_2\in[-\pi,\pi]$ rad, velocities 0 & Perturbed $(0, 0.05, -0.03)$\\
 Reference $x_{\mathrm{ref}}$ & $-1.8$ -- $1.8$ m, also during a run & 0\\

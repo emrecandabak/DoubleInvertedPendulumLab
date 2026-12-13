@@ -87,7 +87,7 @@ public partial class TelemetryScopeControl : UserControl
     /// </summary>
     public static void UseDecimalPointTicks(Plot plot)
     {
-        static string Label(double value) => value.ToString("G5", CultureInfo.InvariantCulture);
+        static string Label(double value) => value.ToString("G7", CultureInfo.InvariantCulture);
         plot.Axes.Bottom.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic { LabelFormatter = Label };
         plot.Axes.Left.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic { LabelFormatter = Label };
     }

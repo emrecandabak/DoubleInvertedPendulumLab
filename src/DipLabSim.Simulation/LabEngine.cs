@@ -216,7 +216,7 @@ internal sealed class SimulationRun
             ?? AboveLimit(n.DTheta2, 10000.0, "dtheta2/dt (upper-link rate)", "rad/s");
         return problem is null
             ? null
-            : string.Create(CultureInfo.InvariantCulture, $"Numerical fault at t = {time:0.000#} s: {problem}. Reduce the step or the force, then reset.");
+            : string.Create(CultureInfo.InvariantCulture, $"Numerical fault at t = {time:0.000######} s: {problem}. Reduce the step or the force, then reset.");
     }
 
     private static string? NotFinite(double value, string name) =>

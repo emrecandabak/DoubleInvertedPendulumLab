@@ -67,7 +67,7 @@ Aksiyon türleri:
 |---|---|---|
 | IT.10 Örnekleme ve tutma | F.26, F.19, I.6 | **Ö**: Ts 1-50 ms (varsayılan 5 ms), ZOH; Ts adımın tam katı değilse başlatma reddedilir |
 | IT.17 Gözetmen | F.32 | **Ö**: AT.8 ile aynı iş |
-| AT.16 Sinyal dışa aktarma | F.36, I.4, I.11 | **Ö**: CSV dışa aktarma; 1 ms darbe grafikte görünür (min/max seyreltme) |
+| AT.16 Sinyal dışa aktarma | F.36, I.4, I.11 | **Ö**: CSV dışa aktarma; 1 ms darbe grafikte görünür (min/max seyreltme). Kaynak: küme 1'de iki motora eklenen `RunLog` (şimdilik onu yalnızca testler okuyor) |
 | AT.17 Senaryolar | F.37, F.9, F.17 | **Ö**: JSON senaryo oynatma |
 | DM.5 Kutupların gösterimi | F.10 | **Ö**: kutuplar arayüzde gösterilir (IT.2 zaten hesaplıyor) |
 
@@ -109,7 +109,8 @@ Testler rapordan çıkarılır; harness'te FAIL yerine DESCOPED yazar.
 - **I.8:** masaüstü HUD'u, durum mesajları, ScottPlot eksen etiketleri, kazanç özetleri, sunucu hata mesajları ve web'deki sayı kutuları artık kültürden bağımsız olarak nokta kullanıyor. `tr-TR` altında testleri var.
 - **IT.18:** iki motorda da hata mesajı zamanı ve değişkeni adlandırıyor.
 - **IT.22:** canlı koşuda süre sınırı yok (0 / boş = durdurana kadar). Her iki motorda sınırlı ve eşit aralıklı `RunLog` var. Toplu hesap çağrısı en fazla 200 000 kare döndürüyor.
-- **Tempo testi:** P.5'e göre ölçülüyor; Resume'dan itibaren ≥ 10 s'lik pencerelerde sapma %1'i geçmemeli.
+- **Tempo testi:** P.5'e göre ölçülüyor; Resume'dan itibaren ≥ 10 s'lik pencerelerde sapma %1'i geçmemeli. Bu makinede ölçülen en büyük sapma %0,28 (başlangıç gecikmesi 0,107 s; eski 0,1 s sınırı burada da kalırdı).
+- Kanıt: `i8_desktop_tr-TR.png`, Türkçe sistemde masaüstü penceresi.
 
 
 1. ✅ Hızlı hatalar: I.8, IT.18, IT.22, tempo testi (K)
