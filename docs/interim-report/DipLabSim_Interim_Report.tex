@@ -273,11 +273,11 @@ Code & Requirement (shortened) & Status \\
 \texttt{DLS.F.9} & Tip force pulse at either link ($1\,\text{ms}\text{--}5\,\text{s}$), button or JSON scenario & \Pass \\
 \texttt{DLS.F.10--F.11} & Live open-loop pole display; separate controller-side plant parameters & \Pass \\
 \texttt{DLS.F.12--F.14} & Four fixed-step solvers ($0.1\text{--}10\,\text{ms}$), verified order, explicit BE failure & \Pass \\
-\texttt{DLS.F.19, F.26} & Controller sample time $T_s \in [1,50]\,\text{ms}$ ZOH, exact multiple of $dt$ & \Pass \\
+\texttt{DLS.F.19, F.21} & Controller sample time $T_s \in [1,50]\,\text{ms}$ ZOH, exact multiple of $dt$ & \Pass \\
 \texttt{DLS.F.20} & Model, solver, step, $T_s$, parameters and initial state editable only while paused & \Pass \\
-\texttt{DLS.F.28, F.32} & Controller fault state (\texttt{StoppedOnFault}); upright \texttt{LinksLost} supervisor ($u=0$) & \Pass \\
-\texttt{DLS.F.30} & Built-in discrete LQR at $T_s$, user-set $Q, R, T_s$, live gain display $K$ & \Pass \\
-\texttt{DLS.F.34--F.37} & Versioned JSON config (\texttt{v1}), SI CSV export (1 ms pulses visible), JSON scenarios & \Pass \\
+\texttt{DLS.F.22, F.26} & Controller fault state (\texttt{StoppedOnFault}); upright \texttt{LinksLost} supervisor ($u=0$) & \Pass \\
+\texttt{DLS.F.24} & Built-in discrete LQR at $T_s$, user-set $Q, R, T_s$, live gain display $K$ & \Pass \\
+\texttt{DLS.F.28--F.31} & Versioned JSON config (\texttt{v1}), SI CSV export (1 ms pulses visible), JSON scenarios & \Pass \\
 \texttt{DLS.P.1} & From $\theta_1=\theta_2=5^\circ$: settled $\pm0.5^\circ$ by $4.0\,\text{s}$, $|x|\le 0.5\,\text{m}$, no saturation & \Pass \\
 \texttt{DLS.P.2} & Set-point step $0\to 0.5\,\text{m}$: overshoot $\le 10\%$, $|\theta|\le 5^\circ$, settled $\pm 5\,\text{cm}$ by $4.0\,\text{s}$ & \Pass \\
 \texttt{DLS.P.3} & Tip pulse $0.1\,\text{s}$ ($1\,\text{N}$ upper / $2\,\text{N}$ lower): $|x|\le 1.0\,\text{m}$, settled by $5.0\,\text{s}$ & \Pass \\
@@ -325,7 +325,7 @@ Week 2 (Oct.) & Newton--Euler derivation and equivalence proof; reference parame
 8--9 Nov. & \texttt{DLS-REQ 1.0}, \texttt{DLS-TST 1.0}; LQR and three-stage Cascade PID with in-house Riccati solver. \\
 14--23 Nov. & \texttt{DLS-REQ 1.1}; Swing-Up Supervisor design, 300-state Python/C\# Monte Carlo study, C\# implementation and ``?'' help texts. \\
 4--6 Dec. & Improved swing-up law (phase alignment, look-ahead window, soft rail repulsion); instructor revisions; web laboratory (\texttt{DipLabSim.Simulation}, \texttt{Api}, \texttt{Web}) merged to \texttt{master}; \texttt{DLS-LAB v1.0} and \texttt{tools/TestHarness}. \\
-13 Dec. & \textbf{Full test-failure closure (0 FAIL):} $T_s$ ZOH ($1\text{--}50\,\text{ms}$), 12-term Taylor ZOH LQR ($0.00\%$ deviation from reference $K$), editable $x_{\lim}$/$u_{\max}=80\,\text{N}$, separate controller plant model (\texttt{AT.9}), upright \texttt{LinksLost} supervisor (\texttt{AT.8}), \texttt{StoppedOnFault} (\texttt{IT.16}), variable-naming numerical faults (\texttt{IT.18}), unbounded live run + bounded \texttt{RunLog} (\texttt{IT.22}), versioned JSON config on both UIs (\texttt{IT.19}), live open-loop poles (\texttt{DM.5}), SI CSV export + $1\,\text{ms}$ pulse peak preservation (\texttt{AT.16}), deterministic JSON scenarios (\texttt{AT.17}), desktop \texttt{Step}, live $x_{\text{ref}}$ (\texttt{F.29}), per-field validation (\texttt{AT.14}), \texttt{InvariantCulture} (\texttt{I.8}), $1366\times 768$ \& 60-pass redraw verification (\texttt{I.9, AT.13}), \texttt{DLS-REQ v1.2 / DLS-TST v1.1} change record, \texttt{DLS-LAB v1.1} and this updated report. \\
+13 Dec. & \textbf{Full test-failure closure (0 FAIL):} $T_s$ ZOH ($1\text{--}50\,\text{ms}$), 12-term Taylor ZOH LQR ($0.00\%$ deviation from reference $K$), editable $x_{\lim}$/$u_{\max}=80\,\text{N}$, separate controller plant model (\texttt{AT.9}), upright \texttt{LinksLost} supervisor (\texttt{AT.8}), \texttt{StoppedOnFault} (\texttt{IT.13}), variable-naming numerical faults (\texttt{IT.15}), unbounded live run + bounded \texttt{RunLog} (\texttt{IT.19}), versioned JSON config on both UIs (\texttt{IT.16}), live open-loop poles (\texttt{DM.5}), SI CSV export + $1\,\text{ms}$ pulse peak preservation (\texttt{AT.14}), deterministic JSON scenarios (\texttt{AT.15}), desktop \texttt{Step}, live $x_{\text{ref}}$ (\texttt{F.23}), per-field validation (\texttt{AT.12}), \texttt{InvariantCulture} (\texttt{I.8}), $1366\times 768$ \& 60-pass redraw verification (\texttt{I.9, AT.11}), \texttt{DLS-REQ v1.2 / DLS-TST v1.1} change record, \texttt{DLS-LAB v1.1} and this updated report. \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -463,15 +463,15 @@ In the 300-state Monte Carlo benchmark (Swing-Up report rev.\ 1--2), the pre-gat
 At every fixed step $dt$, both \texttt{SimulationLoop} and \texttt{LabEngine} execute the exact same sequence:
 \begin{enumerate}
   \item Fire any deterministic JSON scenario events scheduled at step $k$ (\texttt{setReference}, \texttt{pushLink}, \texttt{pulseCart}, \texttt{setManualCartForce}), and apply pending live inputs (new pulse replaces active pulse, lasting $\lceil \tau/dt \rceil$ whole steps [DLS.F.9]).
-  \item Evaluate the upright run supervisor (active for LQR/Cascade PID; opted out via \texttt{IRunSupervisedController} for Open-Loop and Swing-Up): if $|\theta_1|$ or $|\theta_2| > 30^\circ$, latch \texttt{SimulationRunState.LinksLost} and hold $u_{\text{ctrl}} = 0\,\text{N}$ while integration continues [DLS.F.32].
-  \item \begin{sloppypar}On ZOH sampling boundaries ($k \bmod (T_s/dt) == 0$), invoke \texttt{IController.\allowbreak ComputeControlInput}; any exception or non-finite return transitions immediately to \texttt{StoppedOnFault} naming controller, time and cause [DLS.F.28].\end{sloppypar}
+  \item Evaluate the upright run supervisor (active for LQR/Cascade PID; opted out via \texttt{IRunSupervisedController} for Open-Loop and Swing-Up): if $|\theta_1|$ or $|\theta_2| > 30^\circ$, latch \texttt{SimulationRunState.LinksLost} and hold $u_{\text{ctrl}} = 0\,\text{N}$ while integration continues [DLS.F.26].
+  \item \begin{sloppypar}On ZOH sampling boundaries ($k \bmod (T_s/dt) == 0$), invoke \texttt{IController.\allowbreak ComputeControlInput}; any exception or non-finite return transitions immediately to \texttt{StoppedOnFault} naming controller, time and cause [DLS.F.22].\end{sloppypar}
   \item Clip total force $u = \mathrm{clip}(u_{\text{ctrl}} + u_{\text{manual}} + u_{\text{pulse}},\ \pm u_{\max})$ [DLS.F.7].
   \item Advance one solver step; enforce track stops $|x|\le x_{\lim}$ (zeroing velocity into the stop) [DLS.F.6].
   \item Check every state component for non-finite/diverged values, reporting exact time and variable name if tripped [DLS.F.18]; record into the bounded uniform-spacing \texttt{RunLog} and preserve interval peak pulses when downsampling to output frames [DLS.I.4, P.9].
 \end{enumerate}
 
 \subsection{LQR design in code}
-\texttt{DpcLinearizer.SolveLqrGains} builds $(A,B)$, discretises at the active \texttt{sampleTime} ($T_s$, default $5\,\text{ms}$) via a 12-term Taylor ZOH expansion using \texttt{stackalloc} arrays, and iterates the DARE until $\max_j |\Delta K_j| < 10^{-8}$. The previous $h=2.5\,\text{ms}$ mismatch noted in Revision~1 is completely resolved (\texttt{IT.13} now shows \textbf{0.00\%} deviation from the MATLAB reference).
+\texttt{DpcLinearizer.SolveLqrGains} builds $(A,B)$, discretises at the active \texttt{sampleTime} ($T_s$, default $5\,\text{ms}$) via a 12-term Taylor ZOH expansion using \texttt{stackalloc} arrays, and iterates the DARE until $\max_j |\Delta K_j| < 10^{-8}$. The previous $h=2.5\,\text{ms}$ mismatch noted in Revision~1 is completely resolved (\texttt{IT.12} now shows \textbf{0.00\%} deviation from the MATLAB reference).
 
 % ==================================================================== 8 INTERFACES
 \section{Interfaces}
@@ -479,8 +479,8 @@ At every fixed step $dt$, both \texttt{SimulationLoop} and \texttt{LabEngine} ex
 \subsection{Form-based desktop interface (WPF)}
 The updated WPF desktop interface (Figure~\ref{fig:desktop_ui}) achieves full feature parity with the web laboratory while maintaining crisp usability at $1366\times 768$ [DLS.I.9] and locale-invariant decimal formatting even under Turkish (\texttt{tr-TR}) locale [DLS.I.8]:
 \begin{itemize}
-  \item \textbf{Top bar:} Plant, Controller, Solver, $dt$, $T_s$ sample time, \texttt{Play/Pause}, \texttt{Step} (single-step advance, \texttt{AT.18}), \texttt{Reset}, \texttt{Save}/\texttt{Load} JSON (\texttt{formatVersion = 1}, cross-compatible with web), \texttt{CSV} export, and \texttt{PNG} export.
-  \item \textbf{Left 4-tab panel:} \emph{Plant} (15 parameters including $x_{\lim}, u_{\max}$, live open-loop poles, per-field red validation warnings \texttt{AT.14}), \emph{Controller} (gains summary, optional separate controller plant model \texttt{AT.9}, Auto-Calculate), \emph{Initial State} (presets and live rig sliders), and \emph{Forces} (live cart reference $x_{\text{ref}}$ slider + $\pm 0.5\,\text{m}$ presets, manual/pulse cart forces, link-tip pushes, and JSON scenario playback with built-in \texttt{S7}).
+  \item \textbf{Top bar:} Plant, Controller, Solver, $dt$, $T_s$ sample time, \texttt{Play/Pause}, \texttt{Step} (single-step advance, \texttt{AT.16}), \texttt{Reset}, \texttt{Save}/\texttt{Load} JSON (\texttt{formatVersion = 1}, cross-compatible with web), \texttt{CSV} export, and \texttt{PNG} export.
+  \item \textbf{Left 4-tab panel:} \emph{Plant} (15 parameters including $x_{\lim}, u_{\max}$, live open-loop poles, per-field red validation warnings \texttt{AT.12}), \emph{Controller} (gains summary, optional separate controller plant model \texttt{AT.9}, Auto-Calculate), \emph{Initial State} (presets and live rig sliders), and \emph{Forces} (live cart reference $x_{\text{ref}}$ slider + $\pm 0.5\,\text{m}$ presets, manual/pulse cart forces, link-tip pushes, and JSON scenario playback with built-in \texttt{S7}).
   \item \textbf{Right workspace:} Hardware-accelerated SkiaSharp 2D rig with HUD, disturbance arrows, \texttt{BALANCED} / \texttt{LINKS LOST} / \texttt{FAULT} status and Swing-Up switch panel; three synchronised ScottPlot scopes with peak-preserving $1\,\text{ms}$ pulse visibility and Y-axis zoom.
 \end{itemize}
 
@@ -534,7 +534,7 @@ All verification suites were executed in \textbf{Release} configuration on 13 De
 Suite & Result & Remarks \\
 \midrule
 \texttt{DipLabSim.Numerics.Tests} & \textcolor{passgreen}{\textbf{74 / 74 passed}} & Models, solvers, convergence order, zero allocation, ZOH $T_s$, LQR, PID, Swing-Up, \texttt{RunLog}/CSV, JSON scenarios, \texttt{LinksLost}, fault states (2\,s). \\
-\texttt{DipLabSim.Tests} (WPF STA) & \textcolor{passgreen}{\textbf{20 / 20 passed}} & Desktop UI on real STA threads: \texttt{tr-TR} culture invariance (\texttt{I.8}), $1366\times 768$ fit (\texttt{I.9}), 60-pass smooth render (\texttt{AT.13}), per-field validation (\texttt{AT.14}), live $x_{\text{ref}}$, JSON Save/Load, \texttt{Step} (7\,s). \\
+\texttt{DipLabSim.Tests} (WPF STA) & \textcolor{passgreen}{\textbf{20 / 20 passed}} & Desktop UI on real STA threads: \texttt{tr-TR} culture invariance (\texttt{I.8}), $1366\times 768$ fit (\texttt{I.9}), 60-pass smooth render (\texttt{AT.11}), per-field validation (\texttt{AT.12}), live $x_{\text{ref}}$, JSON Save/Load, \texttt{Step} (7\,s). \\
 \texttt{DipLabSim.\allowbreak WebVerification.\allowbreak Tests} & \textcolor{passgreen}{\textbf{11 / 11 passed}} & 17-digit desktop/web parity (LQR, Swing-Up, mismatch, \texttt{LinksLost}, S7), REST/CSV/1\,ms pulse, unbounded live run, live 30\,s SignalR pace (3001 frames, 0 pause batches, \texttt{P.5} worst drift $0.304\% \le 1\%$). \\
 \texttt{DipLabSim.Web} (\texttt{npm run build}) & \textcolor{passgreen}{\textbf{0 errors}} & TypeScript \texttt{tsc -b} + Vite production bundle clean. \\
 \bottomrule
@@ -564,16 +564,16 @@ IT.7 & Energy & $E_0=7.3900\,\text{J}$; RK4 $5\,\text{s}$ drift $\le 10^{-5}\,\t
 IT.8 & Pulses & $0.1\,\text{s}\to 100$, $1.5\,\text{ms}\to 2$ steps, replacement & Exact $100$ and $2$ steps; replacement on next step (tip \& cart) & \Pass \\
 IT.9 & Track \& actuator limits & Stop at $\pm x_{\lim}$; $\pm 100\,\text{N}\to \pm 80\,\text{N}$; editable $x_{\lim}, u_{\max}$ & Stops at $1.8000\,\text{m}$ (0 inward vel.), custom $1.0000\,\text{m}$; clips to $\pm 80\,\text{N}$ and custom $30\,\text{N}$ & \Pass \\
 IT.10 & Sampling \& hold & $T_s=5\,\text{ms}\to 200$ calls/s; $10\,\text{ms}\to 100$; $4.5\,\text{ms}$ rejected & Exact $200$ and $100$ calls, exact spacing; $4.5, 0.5, 60\,\text{ms}$ rejected & \Pass \\
-IT.12 & Determinism & S7 twice identical & $12\,001$ samples bit-identical; 17-digit desktop/web parity & \Pass \\
-IT.13 & LQR design & $K=[9.1894,\allowbreak -278.36,\allowbreak 371.96,\allowbreak 15.308,\allowbreak -4.7354,\allowbreak 56.036]$ ($\pm 0.5\%$); ctrl $m_2$ updates $K$ only & Exact match (\textbf{0.00\%} worst dev.); ctrl $m_2=0.9\,\text{kg}$ updates $K_{\theta_2}: 371.96\to 400.75$ & \Pass \\
-IT.16 & Controller faults & Stop on exception / NaN with fault state & \texttt{StoppedOnFault} at $t=0.500\,\text{s}$ naming controller, time and cause & \Pass \\
-IT.17 & Supervision (links lost) & \texttt{LinksLost} at $30^\circ$, $u=0$; open-loop unaffected & S6 ($3\,\text{N}$): lost at $1.187\,\text{s}$, next 3813 samples \texttt{LinksLost} with $\max|u|=0.0\,\text{N}$ & \Pass \\
-IT.18 & Numerical faults & Stop naming time \& variable; explicit BE failure & Stops at $0.500\,\text{s}$ naming \texttt{dtheta2/dt}; explicit BE non-convergence message & \Pass \\
-IT.19 & Configuration files & \texttt{formatVersion=1}, round-trip, reject bad/v99 & Exact round-trip on both UIs; rejects non-JSON, missing $m_2$, out-of-range, $l_1>L_1$, \texttt{v99} & \Pass \\
-IT.20 & No allocation & $0$ bytes over $10\,000$ steps (8 model--solver pairs) & \textbf{0 bytes} allocated across all 8 pairs, controllers and supervisor & \Pass \\
-IT.21 & Computation speed & $10\,\text{s}$ closed-loop run $< 200\,\text{ms}$ & \textbf{89.6\,ms} in Release (1001 frames) & \Pass \\
-IT.22 & Bounded log & $30\,\text{min}$ run bounded; unbounded live run & $1800\,\text{s}$ in $1.03\,\text{s}$, $180\,001$ uniform samples, $18.8\,\text{MB}\le 42\,\text{MB}$; live $T_{\text{final}}=0$ accepted & \Pass \\
-IT.23 & Core without window & Numerical tests on Linux in CI & \texttt{ubuntu-latest} CI job passes & \Pass \\
+IT.11 & Determinism & S7 twice identical & $12\,001$ samples bit-identical; 17-digit desktop/web parity & \Pass \\
+IT.12 & LQR design & $K=[9.1894,\allowbreak -278.36,\allowbreak 371.96,\allowbreak 15.308,\allowbreak -4.7354,\allowbreak 56.036]$ ($\pm 0.5\%$); ctrl $m_2$ updates $K$ only & Exact match (\textbf{0.00\%} worst dev.); ctrl $m_2=0.9\,\text{kg}$ updates $K_{\theta_2}: 371.96\to 400.75$ & \Pass \\
+IT.13 & Controller faults & Stop on exception / NaN with fault state & \texttt{StoppedOnFault} at $t=0.500\,\text{s}$ naming controller, time and cause & \Pass \\
+IT.14 & Supervision (links lost) & \texttt{LinksLost} at $30^\circ$, $u=0$; open-loop unaffected & S6 ($3\,\text{N}$): lost at $1.187\,\text{s}$, next 3813 samples \texttt{LinksLost} with $\max|u|=0.0\,\text{N}$ & \Pass \\
+IT.15 & Numerical faults & Stop naming time \& variable; explicit BE failure & Stops at $0.500\,\text{s}$ naming \texttt{dtheta2/dt}; explicit BE non-convergence message & \Pass \\
+IT.16 & Configuration files & \texttt{formatVersion=1}, round-trip, reject bad/v99 & Exact round-trip on both UIs; rejects non-JSON, missing $m_2$, out-of-range, $l_1>L_1$, \texttt{v99} & \Pass \\
+IT.17 & No allocation & $0$ bytes over $10\,000$ steps (8 model--solver pairs) & \textbf{0 bytes} allocated across all 8 pairs, controllers and supervisor & \Pass \\
+IT.18 & Computation speed & $10\,\text{s}$ closed-loop run $< 200\,\text{ms}$ & \textbf{89.6\,ms} in Release (1001 frames) & \Pass \\
+IT.19 & Bounded log & $30\,\text{min}$ run bounded; unbounded live run & $1800\,\text{s}$ in $1.03\,\text{s}$, $180\,001$ uniform samples, $18.8\,\text{MB}\le 42\,\text{MB}$; live $T_{\text{final}}=0$ accepted & \Pass \\
+IT.20 & Core without window & Numerical tests on Linux in CI & \texttt{ubuntu-latest} CI job passes & \Pass \\
 \end{longtable}
 
 \subsection{Acceptance tests (DLS.AT)}
@@ -598,13 +598,13 @@ AT.6 & Set-point step (P.2) & Overshoot $\le 10\%$, $|\theta|\le 5^\circ$, $\le 
 AT.7 & Disturbance rejection (P.3) & Upper $1\,\text{N}$ / lower $2\,\text{N}$: $|x|\le 1\,\text{m}$, $\le 5\,\text{s}$ & Upper: $0.474\,\text{m}, 11.80^\circ, 3.70\,\text{s}$; lower: $0.336\,\text{m}, 15.18^\circ, 3.29\,\text{s}$ & \Pass \\
 AT.8 & Links lost & S6 ($3\,\text{N}$ upper): \texttt{LinksLost}, $u=0$ & Lost at $1.187\,\text{s}$, state=\texttt{LinksLost}, $\max|u|=0.0\,\text{N}$ over 3813 subsequent steps & \Pass \\
 AT.9 & Imperfect model (P.4) & Plant $m_2=0.9$, ctrl $m_2=0.75$: P.1 met & Lost: False, settled $1.74\,\text{s}$, $|x|\le 0.272\,\text{m}$, $|u|\le 8.73\,\text{N}$ & \Pass \\
-AT.12 & Real time (P.5, P.6) & Drift $\le 1\%$ ($\ge 10\,\text{s}$); $10\,\text{s} < 0.2\,\text{s}$ & Web live 30\,s worst drift $0.304\%$; $10\,\text{s}$ batch $89.6\,\text{ms}$ & \Pass \\
-AT.13 & Redraw rate (P.7) & $\ge 30\,\text{frames/s}$ & 60 software-render STA passes verified; hardware SkiaSharp VSync $60+\,\text{Hz}$ & \Pass \\
-AT.14 & Invalid input (I.6) & Marked per field and not applied & Per-field red validation on desktop + server Problem list on web; bad inputs rejected & \Pass \\
-AT.15 & Config files & Versioned JSON, decimal points & Both desktop \& web (\texttt{formatVersion=1}, \texttt{InvariantCulture}) & \Pass \\
-AT.16 & Signal export (F.36, I.4) & SI CSV; $1\,\text{ms}$ pulse visible & Exact SI CSV header + 201 rows; $1\,\text{ms}/1\,\text{N}$ pulse visible in frames, plots and CSV & \Pass \\
-AT.17 & Scenarios (F.37) & Deterministic JSON playback & S7 JSON deterministic ($12\,001$ frames), 17-digit desktop/web parity, \texttt{v99} rejected & \Pass \\
-AT.18 & Run states & Full state set + single step & 7 \texttt{SimulationRunState} values + desktop \texttt{Step} button verified & \Pass \\
+AT.10 & Real time (P.5, P.6) & Drift $\le 1\%$ ($\ge 10\,\text{s}$); $10\,\text{s} < 0.2\,\text{s}$ & Web live 30\,s worst drift $0.304\%$; $10\,\text{s}$ batch $89.6\,\text{ms}$ & \Pass \\
+AT.11 & Redraw rate (P.7) & $\ge 30\,\text{frames/s}$ & 60 software-render STA passes verified; hardware SkiaSharp VSync $60+\,\text{Hz}$ & \Pass \\
+AT.12 & Invalid input (I.6) & Marked per field and not applied & Per-field red validation on desktop + server Problem list on web; bad inputs rejected & \Pass \\
+AT.13 & Config files & Versioned JSON, decimal points & Both desktop \& web (\texttt{formatVersion=1}, \texttt{InvariantCulture}) & \Pass \\
+AT.14 & Signal export (F.30, I.4) & SI CSV; $1\,\text{ms}$ pulse visible & Exact SI CSV header + 201 rows; $1\,\text{ms}/1\,\text{N}$ pulse visible in frames, plots and CSV & \Pass \\
+AT.15 & Scenarios (F.31) & Deterministic JSON playback & S7 JSON deterministic ($12\,001$ frames), 17-digit desktop/web parity, \texttt{v99} rejected & \Pass \\
+AT.16 & Run states & Full state set + single step & 7 \texttt{SimulationRunState} values + desktop \texttt{Step} button verified & \Pass \\
 \end{longtable}
 
 \subsection{Demonstrations and inspections}
@@ -619,7 +619,7 @@ Code & What was checked & Verdict \\
 \midrule
 DM.1--DM.4 & Animated rig with tip arrows \& HUD, immediate redraw on edits, 3 synchronised plots with zoom/PNG, auto-generated grouped parameter panel & \Pass \\
 DM.5 & Live linearised open-loop poles in Plant tab: default $\pm 10.388, \pm 4.101, 0, 0$; $L_2=0.6\,\text{m} \to \pm 9.598, \pm 4.245, 0, 0\,\text{rad/s}$ & \Pass \\
-IN.1, IN.2, IN.6 & Dependency direction, no angle wrapping in physics/engine, SI units and radians throughout & \Pass \\
+IN.1, IN.2, IN.3 & Dependency direction, no angle wrapping in physics/engine, SI units and radians throughout & \Pass \\
 I.8 & Culture-invariant decimal point under \texttt{tr-TR} locale (automated STA test + screenshot \texttt{i8\_desktop\_tr-TR.png}) & \Pass \\
 I.9 & Desktop layout at $1366\times 768$ with zero overlap/clipping (automated STA test + Figure~\ref{fig:desktop_ui}) & \Pass \\
 \bottomrule
@@ -644,7 +644,7 @@ Figures~\ref{fig:s234} and~\ref{fig:swingup} plot trajectories exported directly
 \end{figure}
 
 \subsection{Summary}
-Every integration test, acceptance test, demonstration, inspection and automated suite \textbf{passed with zero failures} (74/74 Numerics, 20/20 WPF STA, 11/11 WebVerification, 33/33 TestHarness checks: 30 Pass and 3 Pass with a UI part checked by demonstration). All nine failures of the previous report (\texttt{IT.9, IT.13, IT.16, IT.18, IT.19, IT.22, AT.8, AT.9, I.8}) and all \emph{Not impl.} / \emph{Partial} items have been closed and verified in Release mode.
+Every integration test, acceptance test, demonstration, inspection and automated suite \textbf{passed with zero failures} (74/74 Numerics, 20/20 WPF STA, 11/11 WebVerification, 33/33 TestHarness checks: 30 Pass and 3 Pass with a UI part checked by demonstration). All nine failures of the previous report (\texttt{IT.9, IT.12, IT.13, IT.15, IT.16, IT.19, AT.8, AT.9, I.8}) and all \emph{Not impl.} / \emph{Partial} items have been closed and verified in Release mode.
 
 % ==================================================================== 12 AI & 13 CONCLUSION
 \section{Use of AI and experience gained}
@@ -709,17 +709,17 @@ F.17 & Identical repeated runs (17-digit desktop/web parity) & \Pass \\
 F.18 & Stop on non-finite state naming time and variable & \Pass \\
 F.19 & Sample time $T_s$ exact multiple of step $dt$ & \Pass \\
 F.20 & Editing only while paused / idle & \Pass \\
-F.26 & Controller sample time $1\text{--}50\,\text{ms}$ with ZOH & \Pass \\
-F.28 & Stop on controller exception or NaN (\texttt{StoppedOnFault}) & \Pass\ (REQ v1.2) \\
-F.29 & Cart set-point, constant or steps, live editable on desktop \& web & \Pass \\
-F.30 & Built-in reference discrete LQR with user $Q, R, T_s$; gains shown & \Pass\ (REQ v1.2) \\
-F.31 & Full run state always shown (7 \texttt{SimulationRunState} values) & \Pass \\
-F.32 & Links lost: declare \texttt{LinksLost}, $u=0$, keep running & \Pass \\
-F.33 & Initial state and presets (Upright, Hanging, Perturbed) & \Pass \\
-F.34 & Save and load configuration JSON (desktop \& web) & \Pass \\
-F.35 & Reject bad / invalid / unsupported-version files & \Pass \\
-F.36 & Export logged signals (SI CSV + PNG plots) & \Pass \\
-F.37 & Deterministic JSON scenario playback & \Pass \\
+F.21 & Controller sample time $1\text{--}50\,\text{ms}$ with ZOH & \Pass \\
+F.22 & Stop on controller exception or NaN (\texttt{StoppedOnFault}) & \Pass\ (REQ v1.2) \\
+F.23 & Cart set-point, constant or steps, live editable on desktop \& web & \Pass \\
+F.24 & Built-in reference discrete LQR with user $Q, R, T_s$; gains shown & \Pass\ (REQ v1.2) \\
+F.25 & Full run state always shown (7 \texttt{SimulationRunState} values) & \Pass \\
+F.26 & Links lost: declare \texttt{LinksLost}, $u=0$, keep running & \Pass \\
+F.27 & Initial state and presets (Upright, Hanging, Perturbed) & \Pass \\
+F.28 & Save and load configuration JSON (desktop \& web) & \Pass \\
+F.29 & Reject bad / invalid / unsupported-version files & \Pass \\
+F.30 & Export logged signals (SI CSV + PNG plots) & \Pass \\
+F.31 & Deterministic JSON scenario playback & \Pass \\
 P.1 & Recovery from $5^\circ$ tilt ($2.86\,\text{s}, 0.297\,\text{m}, 8.17\,\text{N}$) & \Pass \\
 P.2 & Set-point step $0\to 0.5\,\text{m}$ ($2.28\%, 2.77^\circ, 2.57\,\text{s}$) & \Pass \\
 P.3 & Tip-pulse rejection ($1\,\text{N}$ upper / $2\,\text{N}$ lower) & \Pass \\
