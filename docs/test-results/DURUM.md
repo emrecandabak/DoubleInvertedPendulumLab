@@ -101,7 +101,7 @@ Testler rapordan çıkarılır; harness'te FAIL yerine DESCOPED yazar.
 | P.9 ✅ | Ölçülmedi | IT.22 ile kapandı |
 | I.9 1366×768 ✅ | Ölçülmedi | 1366×768 pencere düzeni test edildi; kanıt: `docs/test-results/i9_desktop_1366x768.png` |
 | C.5 Referans bilgisayar ✅ | Ölçülmedi | AMD64 Family 25 Model 68 (16 mantıksal işlemci, x64), Windows 11 (`10.0.26300.0`), .NET SDK `10.0.402` / Runtime `10.0.13` |
-| Q.3 Sürüm etiketi | Etiket yok | Teslim anında `master`'a merge sonrası `git tag` atılacak |
+| Q.3 Sürüm etiketi ✅ | Tamamlandı | `master`'a fast-forward merge yapıldı ve `v1.2.0` açıklamalı sürüm etiketi oluşturuldu |
 
 ## Küme 2 kararı: umax = 80 N (13 Aralık 2026)
 
@@ -144,7 +144,7 @@ Sonuçlar:
    - `docs/DLS-REQ_v1.2_and_DLS-TST_v1.1_Changelog.md`: `u_max = 80 N`, `F.16`, `P.9`, Bölüm 3b kapsam dışı kararları (REQ §1.4 uyarınca kodlar korunarak), metin temizlikleri ve TST Tablo 26 (60 aktif + 8 kapsam dışı = 68) değişiklik kaydı yazıldı.
    - `docs/test-results/results.json` ve `docs/test-results/run_final.txt` Release koşusuyla (0 FAIL) yenilendi.
    - `docs/lab-guide/DLS-LAB_lab_guide.tex` (v1.1) ve `README.md` 5 ms ZOH değerleri ve yeni özelliklerle güncellendi.
-   - `docs/interim-report/DipLabSim_Interim_Report.tex` ve `docs/interim-report/DipLabSim_Interim_Report_v2.pdf` 0-FAIL son durumla güncellendi.
+   - `docs/interim-report/DipLabSim_Interim_Report.tex` ve `docs/interim-report/DipLabSim_Interim_Report.pdf` klasik LaTeX şablonunda 0-FAIL son durumla güncellendi.
 
 Dış kontrolcü maddeleri (Bölüm 3b) bu sıranın dışındadır.
 Ölü DLL tarayıcı kodu ve "External Python (gRPC)" seçeneği silindi; harness'te bu maddeler DESCOPED olarak işaretlendi.
