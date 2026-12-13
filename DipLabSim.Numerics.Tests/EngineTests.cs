@@ -105,4 +105,118 @@ public class EngineTests
         loop.Pause();
         Assert.True(loop.PausedState.Time > paused.Time);
     }
+
+    // DLS.IT.18 / F.18: a non-finite state stops the run at that step, names the time and the
+    // variable, and a new run can be started after a reset.
+    [Fact]
+    public void NonFiniteStateStopsWithTimeAndVariableAndRunCanRestart()
+    {
+        using var loop = new SimulationLoop(new NanFromHalfSecondPlant(), new Rk4Solver());
+        loop.SetState(PendulumState.Zero);
+        var ex = Assert.Throws<ArithmeticException>(() => { for (int i = 0; i < 1000; i++) loop.StepOnce(); });
+        Assert.Contains("t = 0.500 s", ex.Message);
+        Assert.Contains("dtheta2/dt", ex.Message);
+        Assert.Contains("not a number", ex.Message);
+        Assert.Equal(0.499, loop.PausedState.Time, 9); // the faulty step is not kept
+
+        loop.Configure(new NonlinearEulerLagrangePlant(), new Rk4Solver(), 0.001);
+        loop.SetState(PendulumState.Zero with { Theta1 = 0.01 });
+        for (int i = 0; i < 10; i++) loop.StepOnce();
+        Assert.Equal(0.010, loop.PausedState.Time, 9);
+    }
+
+    [Fact]
+    public void NumericalFaultDuringLiveRunIsReportedAsFault()
+    {
+        using var loop = new SimulationLoop(new NanFromHalfSecondPlant(), new Rk4Solver());
+        loop.SetState(PendulumState.Zero);
+        loop.Start();
+        Assert.True(SpinWait.SpinUntil(() => loop.Fault is not null, 5000));
+        Assert.Contains("t = 0.500 s", loop.Fault);
+        Assert.Contains("dtheta2/dt", loop.Fault);
+        Assert.False(loop.IsRunning);
+    }
+
+    [Fact]
+    public void NumericalFaultMessageUsesDecimalPointInAnyCulture()
+    {
+        var saved = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+            using var loop = new SimulationLoop(new NanFromHalfSecondPlant(), new Rk4Solver());
+            loop.SetState(PendulumState.Zero);
+            var ex = Assert.Throws<ArithmeticException>(() => { for (int i = 0; i < 1000; i++) loop.StepOnce(); });
+            Assert.Contains("t = 0.500 s", ex.Message);
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = saved; }
+    }
+
+    // DLS.IT.22 / P.9: a 30 min run completes; the run log stays bounded and evenly spaced.
+    [Fact]
+    public void ThirtyMinuteRunCompletesWithBoundedEvenlySpacedLog()
+    {
+        using var loop = new SimulationLoop(new NonlinearEulerLagrangePlant(), new Rk4Solver(), new LqrController());
+        loop.SetState(PendulumState.Zero with { Theta1 = 0.05, Theta2 = 0.05 });
+        GC.Collect();
+        long before = GC.GetTotalMemory(true);
+        for (int i = 0; i < 1_800_000; i++) loop.StepOnce(); // 1800 s at 1 ms
+        long retained = GC.GetTotalMemory(true) - before;
+
+        Assert.Equal(1800.0, loop.PausedState.Time, 6);
+        var log = loop.Log;
+        Assert.True(log.Count <= log.Capacity && log.Capacity <= 1_000_000);
+        Assert.Equal(1_800_001, log.Offered);
+        Assert.Equal(4, log.Stride); // 1 800 001 samples into 500 000: thinned twice
+        double spacing = log[1].Time - log[0].Time;
+        Assert.Equal(0.004, spacing, 9);
+        for (int k = 1; k < log.Count; k++) Assert.Equal(spacing, log[k].Time - log[k - 1].Time, 9);
+        Assert.Equal(0.0, log[0].Time);
+        Assert.True(1800.0 - log[log.Count - 1].Time < spacing + 1e-9);
+        Assert.True(retained < log.Capacity * 72L + 8 * 1024 * 1024, $"retained {retained} bytes");
+    }
+
+    [Theory]
+    [InlineData(10, 7)]
+    [InlineData(10, 10)]
+    [InlineData(10, 11)]
+    [InlineData(10, 1000)]
+    [InlineData(64, 12_345)]
+    public void RunLogKeepsEvenlySpacedSamplesWithinCapacity(int capacity, int offered)
+    {
+        var log = new RunLog(capacity);
+        for (int i = 0; i < offered; i++) log.Add(new RunLogSample(i, 0, 0, 0, 0, 0, 0, 0, 0));
+        Assert.InRange(log.Count, 1, capacity);
+        Assert.Equal(offered, log.Offered);
+        for (int k = 0; k < log.Count; k++) Assert.Equal(k * log.Stride, log[k].Time);
+        // The last kept sample is within one stride of the last offered sample.
+        Assert.True(offered - 1 - log[log.Count - 1].Time < log.Stride);
+        log.Clear();
+        Assert.Equal(0, log.Count);
+        Assert.Equal(1, log.Stride);
+    }
+
+    [Fact]
+    public void ResetStartsANewLog()
+    {
+        using var loop = new SimulationLoop(new NonlinearEulerLagrangePlant(), new Rk4Solver());
+        loop.SetState(PendulumState.Zero);
+        for (int i = 0; i < 100; i++) loop.StepOnce();
+        Assert.Equal(101, loop.Log.Count);
+        loop.SetState(PendulumState.Zero with { Theta1 = 0.1 });
+        Assert.Equal(1, loop.Log.Count);
+        Assert.Equal(0.1, loop.Log[0].Theta1);
+    }
+
+    private sealed class NanFromHalfSecondPlant : DoublePendulumPlant
+    {
+        private readonly NonlinearEulerLagrangePlant _inner = new();
+        public override string Name => "NaN test double";
+        public override string Description => "Upper-link acceleration becomes NaN from 0.5 s.";
+        public override void ComputeDerivatives(in PendulumState s, double u, double force, out PendulumStateDerivative d)
+        {
+            _inner.ComputeDerivatives(s, u, force, out d);
+            if (s.Time >= 0.5 - 1e-9) d = d with { DdTheta2 = double.NaN };
+        }
+    }
 }

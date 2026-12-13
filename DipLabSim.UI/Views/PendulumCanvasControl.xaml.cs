@@ -373,7 +373,7 @@ public partial class PendulumCanvasControl : UserControl
 
             if (isMajor)
             {
-                string label = m.ToString("0.0") + "m";
+                string label = HudText.TrackMark(m);
                 float labelWidth = _fontTicks.MeasureText(label);
                 canvas.DrawText(label, tx - labelWidth * 0.5f, trackY + 34f, _fontTicks, _tickTextPaint);
             }
@@ -520,28 +520,26 @@ public partial class PendulumCanvasControl : UserControl
         float rowSpacing = 20f;
 
         // Row 1: Time & Cart X
-        DrawHudRow(canvas, "Time (t):", $"{state.Time:F2} s", hudX + 14f, rowY);
+        DrawHudRow(canvas, "Time (t):", HudText.Time(state.Time), hudX + 14f, rowY);
         rowY += rowSpacing;
 
-        DrawHudRow(canvas, "Cart Pos (x):", $"{state.X:+0.000;-0.000; 0.000} m", hudX + 14f, rowY);
+        DrawHudRow(canvas, "Cart Pos (x):", HudText.CartPosition(state.X), hudX + 14f, rowY);
         rowY += rowSpacing;
 
         // Row 2: Theta 1
-        double deg1 = state.Theta1 * 180.0 / Math.PI;
-        DrawHudRow(canvas, "Angle Link 1 (θ₁):", $"{state.Theta1:+0.00;-0.00; 0.00} rad ({deg1:+0.0;-0.0; 0.0}°)", hudX + 14f, rowY);
+        DrawHudRow(canvas, "Angle Link 1 (θ₁):", HudText.Angle(state.Theta1), hudX + 14f, rowY);
         rowY += rowSpacing;
 
         // Row 3: Theta 2
-        double deg2 = state.Theta2 * 180.0 / Math.PI;
-        DrawHudRow(canvas, "Angle Link 2 (θ₂):", $"{state.Theta2:+0.00;-0.00; 0.00} rad ({deg2:+0.0;-0.0; 0.0}°)", hudX + 14f, rowY);
+        DrawHudRow(canvas, "Angle Link 2 (θ₂):", HudText.Angle(state.Theta2), hudX + 14f, rowY);
         rowY += rowSpacing;
 
         // Row 4: Control Input
-        DrawHudRow(canvas, "Control Input (u):", $"{controlForceU:+0.00;-0.00; 0.00} N", hudX + 14f, rowY);
+        DrawHudRow(canvas, "Control Input (u):", HudText.Force(controlForceU), hudX + 14f, rowY);
         rowY += rowSpacing;
 
         // Row 5: Active Rod Geometry
-        DrawHudRow(canvas, "Geometry (L₁, L₂):", $"{l1:F2} m , {l2:F2} m", hudX + 14f, rowY);
+        DrawHudRow(canvas, "Geometry (L₁, L₂):", HudText.Geometry(l1, l2), hudX + 14f, rowY);
     }
 
     private void DrawHudRow(SKCanvas canvas, string label, string value, float x, float y)
@@ -593,9 +591,7 @@ public partial class PendulumCanvasControl : UserControl
         // Row 2: Lyapunov distance V / c_sat vs Pre-gate alpha
         double ratio = SupervisorLyapunovRatio;
         double alpha = Math.Max(1.0, SupervisorPreGateAlpha);
-        string ratioText = double.IsFinite(ratio)
-            ? (ratio < 100.0 ? $"{ratio:F2}  (gate < {alpha:F1})" : $"{ratio:F0}  (gate < {alpha:F1})")
-            : $"∞  (gate < {alpha:F1})";
+        string ratioText = HudText.LyapunovRatio(ratio, alpha);
         canvas.DrawText("V / c_sat:", boxX + 14f, boxY + 76f, _fontHudRegular, _hudLabelPaint);
         canvas.DrawText(ratioText, boxX + 94f, boxY + 76f, _fontHudRegular, _hudValuePaint);
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Diagnostics;
 using System.Threading.Channels;
 using DipLabSim.Core;
@@ -30,6 +31,7 @@ public sealed class SimulationLoop : IDisposable
     private PendulumState _reference = PendulumState.Zero;
     private double _dt = 0.001;
     private string? _fault;
+    private readonly RunLog _log = new();
     private bool _disposed;
 
     public SimulationLoop(IPlant plant, IOdeSolver solver, IController? controller = null)
@@ -46,6 +48,8 @@ public sealed class SimulationLoop : IDisposable
     public PendulumState PausedState { get { EnsurePaused(); return _state; } }
     public string? Fault => Volatile.Read(ref _fault);
     public double TimeStep => _dt;
+    /// <summary>The bounded, evenly spaced log of the current run (DLS.P.9). Read it only while paused.</summary>
+    public RunLog Log { get { EnsurePaused(); return _log; } }
     public double SpeedMultiplier
     {
         get => Volatile.Read(ref _speed);
@@ -79,6 +83,7 @@ public sealed class SimulationLoop : IDisposable
         InitializeController();
         ClearInputs();
         Volatile.Write(ref _fault, null);
+        _log.Clear();
         Publish(0, 0);
     }
 
@@ -132,6 +137,7 @@ public sealed class SimulationLoop : IDisposable
         _controller?.Reset();
         ClearInputs();
         Volatile.Write(ref _fault, null);
+        _log.Clear();
         Publish(0, 0);
     }
 
@@ -212,9 +218,9 @@ public sealed class SimulationLoop : IDisposable
         double controllerForce = _controller?.ComputeControlInput(in _state, in _reference, _dt) ?? 0;
         double u = Math.Clamp(controllerForce + ManualForce + cartPulse, -100, 100);
         var next = _solver.Step(_plant, _state, u, force, _dt);
-        if (!IsFinite(next) || Math.Abs(next.X) > 100 || Math.Abs(next.Dx) > 1000
-            || Math.Abs(next.DTheta1) > 10000 || Math.Abs(next.DTheta2) > 10000)
-            throw new ArithmeticException("Simulation exceeded numerical/display limits. Reduce step or force, then reset.");
+        string? numericalFault = DescribeNumericalFault(in next, _state.Time + _dt);
+        if (numericalFault is not null)
+            throw new ArithmeticException(numericalFault);
         if (next.X >= CartBoundary)
             next = next with { X = CartBoundary, Dx = next.Dx > 0 ? 0 : next.Dx };
         else if (next.X <= -CartBoundary)
@@ -223,8 +229,12 @@ public sealed class SimulationLoop : IDisposable
         Publish(u, force);
     }
 
-    private void Publish(double u, double disturbance) => _frames.Writer.TryWrite(
-        new SimulationFrame(_state, _reference, u, disturbance) { DisturbanceTarget = _pulseTarget });
+    private void Publish(double u, double disturbance)
+    {
+        _log.Add(new RunLogSample(_state.Time, _state.X, _state.Theta1, _state.Theta2,
+            _state.Dx, _state.DTheta1, _state.DTheta2, u, disturbance));
+        _frames.Writer.TryWrite(new SimulationFrame(_state, _reference, u, disturbance) { DisturbanceTarget = _pulseTarget });
+    }
 
     private void ClearInputs()
     {
@@ -238,5 +248,36 @@ public sealed class SimulationLoop : IDisposable
     private static bool IsFinite(in PendulumState s) => double.IsFinite(s.Time) && double.IsFinite(s.X)
         && double.IsFinite(s.Theta1) && double.IsFinite(s.Theta2) && double.IsFinite(s.Dx)
         && double.IsFinite(s.DTheta1) && double.IsFinite(s.DTheta2);
+    /// <summary>
+    /// Null while the state is usable. Otherwise the message of DLS.F.18: the time of the
+    /// faulty step and the variable that went wrong. Text is built only on the fault path,
+    /// so a normal step allocates nothing. Kept identical in DipLabSim.Engine and DipLabSim.Simulation.
+    /// </summary>
+    internal static string? DescribeNumericalFault(in PendulumState n, double time)
+    {
+        string? problem =
+            NotFinite(n.X, "x (cart position)")
+            ?? NotFinite(n.Theta1, "theta1 (lower-link angle)")
+            ?? NotFinite(n.Theta2, "theta2 (upper-link angle)")
+            ?? NotFinite(n.Dx, "dx/dt (cart velocity)")
+            ?? NotFinite(n.DTheta1, "dtheta1/dt (lower-link rate)")
+            ?? NotFinite(n.DTheta2, "dtheta2/dt (upper-link rate)")
+            ?? AboveLimit(n.X, 100.0, "x (cart position)", "m")
+            ?? AboveLimit(n.Dx, 1000.0, "dx/dt (cart velocity)", "m/s")
+            ?? AboveLimit(n.DTheta1, 10000.0, "dtheta1/dt (lower-link rate)", "rad/s")
+            ?? AboveLimit(n.DTheta2, 10000.0, "dtheta2/dt (upper-link rate)", "rad/s");
+        return problem is null
+            ? null
+            : string.Create(CultureInfo.InvariantCulture, $"Numerical fault at t = {time:0.000#} s: {problem}. Reduce the step or the force, then reset.");
+    }
+
+    private static string? NotFinite(double value, string name) =>
+        double.IsFinite(value) ? null : name + (double.IsNaN(value) ? " is not a number (NaN)" : " is infinite");
+
+    private static string? AboveLimit(double value, double limit, string name, string unit) =>
+        Math.Abs(value) <= limit
+            ? null
+            : string.Create(CultureInfo.InvariantCulture, $"{name} = {value:G6} {unit} is beyond the numerical limit of {limit:G} {unit}");
+
     public void Dispose() { if (_disposed) return; Pause(); _disposed = true; _frames.Writer.TryComplete(); }
 }

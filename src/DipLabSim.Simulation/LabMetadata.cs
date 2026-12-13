@@ -108,7 +108,7 @@ public sealed record LabMetadata(
                 "Physics step size dt [s]. Smaller: more accurate but more server computation per frame. "
                 + "Must divide OutputInterval evenly.",
             FinalTime:
-                "Total simulated duration T_final [s] (default 120 s, maximum 600 s). The live run paces at 1.0x real-time wall clock.",
+                "Total simulated duration T_final [s] (default 120 s, no upper limit). Leave it empty or 0 to run until you press Stop. The live run paces at 1.0x real-time wall clock.",
             OutputInterval:
                 "Time [s] between consecutive frames streamed from the server (default 0.01 s = 100 Hz, sent in ~66 ms SignalR batches).",
             PlayReset:

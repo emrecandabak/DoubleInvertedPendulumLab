@@ -53,13 +53,13 @@ Aksiyon türleri:
 | IT.9 Ray / aktüatör sınırı | F.6, F.7 | Kuvvet ±100 N'da kırpılıyor; umax ve xlim parametre değil (Tablo 2'de parametre olarak geçiyorlar) | **H**: umax (varsayılan 30 N) ve xlim plant/rig parametresi olur. Swing-up ön ayarı umax'ı kendi yükseltir |
 | IT.13 LQR tasarımı | F.30, F.11 | K %4,3 sapıyor: tasarım h = 2,5 ms'de yapılıyor, oysa 5 ms ZOH olmalı | **Ö** (IT.10'a bağlı): tasarım Ts ile yapılır. Tolerans gevşetilmez |
 | IT.16 Kontrolcü hatası (yerleşik/test-double kontrolcü) | F.28, F.31 | Koşu duruyor ama "fault" durumu yok; NaN mesajı kontrolcüyü adlandırmıyor | **H/Ö**: koşu durumu "stopped on a fault" olur; mesajda kontrolcü adı ve neden yer alır |
-| IT.18 Sayısal hata | F.18, F.14 | Mesaj bozulan değişkeni söylemiyor | **H**: mesaj zamanı ve değişkenin adını verir |
+| IT.18 Sayısal hata ✅ | F.18, F.14 | Mesaj bozulan değişkeni söylemiyor | **H**: mesaj zamanı ve değişkenin adını verir |
 | IT.19 Konfigürasyon dosyası | F.34, F.35, I.10 | Format sürümü yok; `version 99` kabul ediliyor; masaüstünde kaydet/yükle yok | **H + Ö**: `formatVersion` eklenir ve kontrol edilir; masaüstüne kaydet/yükle eklenir |
-| IT.22 Sınırlı log | P.9 | 30 dk'lık koşu reddediliyor (en fazla 600 s) | **H**: canlı koşuda süre sınırı kalkar (kullanıcı durdurana kadar sürer). Yalnızca tüm yörüngeyi döndüren toplu hesap çağrısında cevap boyutu için tavan kalır. Test: 30 dk'lık koşuda bellek 5. ve 30. dakikada ölçülür, artış olmamalı |
+| IT.22 Sınırlı log ✅ | P.9 | 30 dk'lık koşu reddediliyor (en fazla 600 s) | **H**: canlı koşuda süre sınırı kalkar (kullanıcı durdurana kadar sürer). Yalnızca tüm yörüngeyi döndüren toplu hesap çağrısında cevap boyutu için tavan kalır. Test: 30 dk'lık koşuda bellek 5. ve 30. dakikada ölçülür, artış olmamalı |
 | AT.8 Links lost | F.31, F.32 | "links lost" durumu yok; kuvvet sıfırlanmıyor | **Ö**: koşu gözetmeni eklenir (IT.17'yi de kapatır) |
 | AT.9 Hatalı model | P.4, F.11 | Kontrolcü tarafında ayrı parametre seti yok | **Ö**: kontrolcü tarafı parametreler eklenir. m2 = 0,9 kg ile zaten 1,64 s'de oturuyor |
-| I.8 (AT.15/AT.16'nın parçası) | I.8 | HUD sayıları sistemin kültürüyle yazılıyor ("30,49 s") | **H**: InvariantCulture kullanılır |
-| WebVerification canlı 30 s tempo testi | P.5 | Bulutta fail, burada pass. Mutlak 0,1 s sınırı P.5'in "%1, ≥ 10 s" ifadesinden daha katı | **K**: test, P.5'e uygun olarak geçen sürenin %1'i şeklinde sürüklenme ölçer |
+| I.8 (AT.15/AT.16'nın parçası) ✅ | I.8 | HUD sayıları sistemin kültürüyle yazılıyor ("30,49 s") | **H**: InvariantCulture kullanılır |
+| WebVerification canlı 30 s tempo testi ✅ | P.5 | Bulutta fail, burada pass. Mutlak 0,1 s sınırı P.5'in "%1, ≥ 10 s" ifadesinden daha katı | **K**: test, P.5'e uygun olarak geçen sürenin %1'i şeklinde sürüklenme ölçer |
 
 ## 3. Not impl.
 
@@ -105,7 +105,14 @@ Testler rapordan çıkarılır; harness'te FAIL yerine DESCOPED yazar.
 
 ## Çalışma sırası (bağımlılık kümeleri)
 
-1. Hızlı hatalar: I.8, IT.18, IT.22, tempo testi (K)
+✅ = tamamlandı. Küme 1 bitti:
+- **I.8:** masaüstü HUD'u, durum mesajları, ScottPlot eksen etiketleri, kazanç özetleri, sunucu hata mesajları ve web'deki sayı kutuları artık kültürden bağımsız olarak nokta kullanıyor. `tr-TR` altında testleri var.
+- **IT.18:** iki motorda da hata mesajı zamanı ve değişkeni adlandırıyor.
+- **IT.22:** canlı koşuda süre sınırı yok (0 / boş = durdurana kadar). Her iki motorda sınırlı ve eşit aralıklı `RunLog` var. Toplu hesap çağrısı en fazla 200 000 kare döndürüyor.
+- **Tempo testi:** P.5'e göre ölçülüyor; Resume'dan itibaren ≥ 10 s'lik pencerelerde sapma %1'i geçmemeli.
+
+
+1. ✅ Hızlı hatalar: I.8, IT.18, IT.22, tempo testi (K)
 2. umax / xlim parametreleri: IT.9
 3. Konfigürasyon dosyası sürümü ve masaüstünde kaydet/yükle: IT.19, AT.15
 4. Örnekleme süresi ve ZOH, F.19 kontrolü, kontrolcü tarafı parametreler: IT.10, IT.13, AT.9

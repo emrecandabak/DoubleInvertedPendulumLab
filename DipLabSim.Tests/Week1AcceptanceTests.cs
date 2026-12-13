@@ -171,4 +171,50 @@ public class UiAcceptanceTests
         foreach (var plant in vm.AvailablePlants)
             Assert.Contains(plant.Name, vm.PlantOverview);
     });
+
+    // DLS.I.8: numbers use a decimal point whatever the language setting of the system.
+    [Fact]
+    public void NumbersUseDecimalPointUnderTurkishCulture() => Sta(() =>
+    {
+        Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+        Assert.Equal("30,49", 30.49.ToString("F2")); // the culture really writes commas
+
+        Assert.Equal("30.49 s", DipLabSim.UI.Views.HudText.Time(30.49));
+        Assert.Equal("+0.250 m", DipLabSim.UI.Views.HudText.CartPosition(0.25));
+        Assert.Equal("+0.50 rad (+28.6°)", DipLabSim.UI.Views.HudText.Angle(0.5));
+        Assert.Equal("-8.60 N", DipLabSim.UI.Views.HudText.Force(-8.6));
+        Assert.Equal("0.50 m , 0.75 m", DipLabSim.UI.Views.HudText.Geometry(0.5, 0.75));
+        Assert.Equal("-1.5m", DipLabSim.UI.Views.HudText.TrackMark(-1.5));
+        Assert.Equal("1.25  (gate < 3.0)", DipLabSim.UI.Views.HudText.LyapunovRatio(1.25, 3.0));
+
+        using var vm = new MainViewModel();
+        vm.TogglePlayPauseCommand.Execute(null);
+        vm.PulseCartLeftCommand.Execute(null);
+        Assert.Matches(@"-?\d+\.\d{2} N, \d+\.\d{3} s$", vm.StatusMessage);
+        vm.PushLeftCommand.Execute(null);
+        Assert.Matches(@"-?\d+\.\d{2} N, \d+\.\d{3} s$", vm.StatusMessage);
+        vm.TogglePlayPauseCommand.Execute(null);
+    });
+
+    // DLS.I.8: plot tick labels too. The default ScottPlot ticks follow the system culture.
+    [Fact]
+    public void PlotTickLabelsUseDecimalPointUnderTurkishCulture() => Sta(() =>
+    {
+        Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+        string[] Labels(bool fixedTicks)
+        {
+            var plot = new ScottPlot.Plot();
+            if (fixedTicks) DipLabSim.UI.Views.TelemetryScopeControl.UseDecimalPointTicks(plot);
+            plot.Add.Scatter(new[] { 0.0, 0.25, 0.5 }, new[] { -0.3, 0.1, 0.45 });
+            plot.Axes.SetLimits(0, 0.5, -0.3, 0.45);
+            plot.GetImage(400, 300);
+            return plot.Axes.Bottom.TickGenerator.Ticks.Concat(plot.Axes.Left.TickGenerator.Ticks)
+                .Select(t => t.Label).Where(l => !string.IsNullOrEmpty(l)).ToArray();
+        }
+        Assert.Contains(Labels(false), l => l.Contains(',')); // without the fix: commas
+        var fixedLabels = Labels(true);
+        Assert.NotEmpty(fixedLabels);
+        Assert.All(fixedLabels, l => Assert.DoesNotContain(",", l));
+        Assert.Contains(fixedLabels, l => l.Contains('.'));
+    });
 }

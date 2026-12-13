@@ -1,3 +1,4 @@
+using System.Globalization;
 namespace DipLabSim.Simulation;
 
 public enum PlantModelKind
@@ -36,7 +37,10 @@ public sealed class LabParameters
     /// <summary>Fixed integration step (s).</summary>
     public double StepSize { get; set; } = 0.001;
 
-    /// <summary>Time at which the run stops (s). Default 120 s, up to 600 s.</summary>
+    /// <summary>
+    /// Time at which the run stops (s), default 120 s, no upper limit. 0 means a live run that
+    /// goes on until the user stops it (DLS.P.9); a whole run computed at once needs a final time.
+    /// </summary>
     public double FinalTime { get; set; } = 120.0;
 
     /// <summary>Time between two frames sent to the page (s).</summary>
@@ -83,15 +87,15 @@ public sealed class LabParameters
     {
         var problems = new List<string>();
 
-        if (!double.IsFinite(StepSize) || !double.IsFinite(FinalTime) || !(StepSize > 0 && StepSize < FinalTime))
-            problems.Add("The step must be positive and smaller than the final time.");
+        if (!double.IsFinite(StepSize) || !(StepSize > 0))
+            problems.Add("The step must be positive.");
         else if (StepSize < 1e-4 || StepSize > 0.01)
             problems.Add("The step size dt must be between 0.0001 s and 0.01 s.");
 
-        if (!double.IsFinite(FinalTime) || FinalTime <= 0)
-            problems.Add("The final time must be a positive finite number.");
-        else if (FinalTime > 600.0)
-            problems.Add("A run may last at most 600 s.");
+        if (!double.IsFinite(FinalTime) || FinalTime < 0)
+            problems.Add("The final time must be 0 (run until stopped) or a positive finite number.");
+        else if (FinalTime > 0 && double.IsFinite(StepSize) && StepSize > 0 && FinalTime <= StepSize)
+            problems.Add("The final time must be longer than one step.");
 
         if (!double.IsFinite(OutputInterval) || OutputInterval <= 0 || OutputInterval > 1.0)
             problems.Add("The output interval must be between dt and 1.0 s.");
@@ -157,7 +161,7 @@ public sealed class LabParameters
             }
             else if (val < d.MinValue - 1e-12 || val > d.MaxValue + 1e-12)
             {
-                problems.Add($"{groupLabel} parameter '{d.Key}' ({d.DisplayName}) must be in [{d.MinValue}, {d.MaxValue}] {d.Unit}".TrimEnd() + ".");
+                problems.Add(string.Create(CultureInfo.InvariantCulture, $"{groupLabel} parameter '{d.Key}' ({d.DisplayName}) must be in [{d.MinValue}, {d.MaxValue}] {d.Unit}").TrimEnd() + ".");
             }
         }
 

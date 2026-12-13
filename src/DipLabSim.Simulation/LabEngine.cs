@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.Concurrent;
 
 namespace DipLabSim.Simulation;
@@ -93,11 +94,9 @@ internal sealed class SimulationRun
         double u = Math.Clamp(controllerForce + activeManual, -100.0, 100.0);
 
         var next = _solver.Step(_plant, _state, u, force, _dt);
-        if (!IsFinite(next) || Math.Abs(next.X) > 100.0 || Math.Abs(next.Dx) > 1000.0
-            || Math.Abs(next.DTheta1) > 10000.0 || Math.Abs(next.DTheta2) > 10000.0)
-        {
-            throw new ArithmeticException("Simulation exceeded numerical/display limits. Reduce step or force, then reset.");
-        }
+        string? numericalFault = DescribeNumericalFault(in next, _state.Time + _dt);
+        if (numericalFault is not null)
+            throw new ArithmeticException(numericalFault);
 
         if (next.X >= CartBoundary)
             next = next with { X = CartBoundary, Dx = next.Dx > 0 ? 0.0 : next.Dx };
@@ -197,10 +196,37 @@ internal sealed class SimulationRun
             GainsSummary: gainsSummary);
     }
 
-    private static bool IsFinite(in PendulumState s) =>
-        double.IsFinite(s.Time) && double.IsFinite(s.X)
-        && double.IsFinite(s.Theta1) && double.IsFinite(s.Theta2)
-        && double.IsFinite(s.Dx) && double.IsFinite(s.DTheta1) && double.IsFinite(s.DTheta2);
+    /// <summary>
+    /// Null while the state is usable. Otherwise the message of DLS.F.18: the time of the
+    /// faulty step and the variable that went wrong. Text is built only on the fault path,
+    /// so a normal step allocates nothing. Kept identical in DipLabSim.Engine and DipLabSim.Simulation.
+    /// </summary>
+    internal static string? DescribeNumericalFault(in PendulumState n, double time)
+    {
+        string? problem =
+            NotFinite(n.X, "x (cart position)")
+            ?? NotFinite(n.Theta1, "theta1 (lower-link angle)")
+            ?? NotFinite(n.Theta2, "theta2 (upper-link angle)")
+            ?? NotFinite(n.Dx, "dx/dt (cart velocity)")
+            ?? NotFinite(n.DTheta1, "dtheta1/dt (lower-link rate)")
+            ?? NotFinite(n.DTheta2, "dtheta2/dt (upper-link rate)")
+            ?? AboveLimit(n.X, 100.0, "x (cart position)", "m")
+            ?? AboveLimit(n.Dx, 1000.0, "dx/dt (cart velocity)", "m/s")
+            ?? AboveLimit(n.DTheta1, 10000.0, "dtheta1/dt (lower-link rate)", "rad/s")
+            ?? AboveLimit(n.DTheta2, 10000.0, "dtheta2/dt (upper-link rate)", "rad/s");
+        return problem is null
+            ? null
+            : string.Create(CultureInfo.InvariantCulture, $"Numerical fault at t = {time:0.000#} s: {problem}. Reduce the step or the force, then reset.");
+    }
+
+    private static string? NotFinite(double value, string name) =>
+        double.IsFinite(value) ? null : name + (double.IsNaN(value) ? " is not a number (NaN)" : " is infinite");
+
+    private static string? AboveLimit(double value, double limit, string name, string unit) =>
+        Math.Abs(value) <= limit
+            ? null
+            : string.Create(CultureInfo.InvariantCulture, $"{name} = {value:G6} {unit} is beyond the numerical limit of {limit:G} {unit}");
+
 }
 
 /// <summary>
@@ -225,6 +251,15 @@ public sealed class LabEngine
         _simulation = BuildRun(parameters);
     }
 
+    /// <summary>
+    /// Bounded, evenly spaced log of every frame handed out (DLS.P.9). Read it from the thread
+    /// that enumerates <see cref="Run"/>, or after the run.
+    /// </summary>
+    public RunLog Log { get; } = new();
+
+    /// <summary>True when the run has no final time and goes on until it is stopped.</summary>
+    public bool RunsUntilStopped => _parameters.FinalTime == 0;
+
     /// <summary>Live cart position reference input (m). Takes effect before the next frame.</summary>
     public void SetReference(double value) => _commands.Enqueue(() => ApplyReference(value));
 
@@ -245,7 +280,8 @@ public sealed class LabEngine
     {
         int stepsPerFrame = (int)Math.Round(_parameters.OutputInterval / _simulation.StepSize);
 
-        yield return Snapshot();
+        Log.Clear();
+        yield return Logged(Snapshot());
         while (!_simulation.Finished && !cancel.IsCancellationRequested)
         {
             while (_commands.TryDequeue(out var command)) command();
@@ -253,8 +289,14 @@ public sealed class LabEngine
             for (int k = 0; k < stepsPerFrame && !_simulation.Finished; k++)
                 _simulation.StepOnce();
 
-            yield return Snapshot();
+            yield return Logged(Snapshot());
         }
+    }
+
+    private Frame Logged(Frame f)
+    {
+        Log.Add(new RunLogSample(f.Time, f.X, f.Theta1, f.Theta2, f.Dx, f.DTheta1, f.DTheta2, f.Control, f.DisturbanceForce));
+        return f;
     }
 
     // ---- rig-specific construction, live inputs, and frame snapshot ----
@@ -352,8 +394,12 @@ public sealed class LabEngine
     {
         var (plant, solver, controller, isOpenLoop) = BuildComponents(parameters);
         int stepsPerFrame = (int)Math.Round(parameters.OutputInterval / parameters.StepSize);
-        long totalFrames = (long)Math.Round(parameters.FinalTime / parameters.OutputInterval);
-        long totalSteps = totalFrames * stepsPerFrame;
+        // FinalTime 0: a live run that goes on until it is stopped (no upper limit, DLS.P.9).
+        // A final time too far away to count in steps (beyond ~3e8 years at 1 ms) is the same as none.
+        double steps = Math.Round(parameters.FinalTime / parameters.OutputInterval) * stepsPerFrame;
+        long totalSteps = parameters.FinalTime == 0 || steps >= long.MaxValue / 2
+            ? long.MaxValue
+            : (long)steps;
         var initialState = new PendulumState(
             0.0,
             parameters.InitialX,

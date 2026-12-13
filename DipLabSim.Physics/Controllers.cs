@@ -1,3 +1,4 @@
+using System.Globalization;
 using DipLabSim.Core;
 
 namespace DipLabSim.Physics;
@@ -335,7 +336,7 @@ public sealed class LqrController : IController
     public ReadOnlySpan<double> Gains => new([_kx, _kTheta1, _kTheta2, _kDx, _kDTheta1, _kDTheta2]);
 
     public string GainsSummary =>
-        $"Solved K = [kx: {_kx:F2}, kθ₁: {_kTheta1:F1}, kθ₂: {_kTheta2:F1}, kdx: {_kDx:F2}, kdθ₁: {_kDTheta1:F1}, kdθ₂: {_kDTheta2:F1}]";
+        string.Create(CultureInfo.InvariantCulture, $"Solved K = [kx: {_kx:F2}, kθ₁: {_kTheta1:F1}, kθ₂: {_kTheta2:F1}, kdx: {_kDx:F2}, kdθ₁: {_kDTheta1:F1}, kdθ₂: {_kDTheta2:F1}]");
 
     public LqrController()
     {
@@ -566,7 +567,7 @@ public sealed class CascadePidController : IController
         + "so it behaves much like the LQR, but each loop can be tuned on its own. It only works near upright.";
 
     public string GainsSummary =>
-        $"Outer(Kp:{_kpX:F4}, Kd:{_kdX:F4}) → Mid(Kp:{_kp2:F3}, Kd:{_kd2:F4}) → Inner(Kp:{_kp1:F1}, Kd:{_kd1:F2})";
+        string.Create(CultureInfo.InvariantCulture, $"Outer(Kp:{_kpX:F4}, Kd:{_kdX:F4}) → Mid(Kp:{_kp2:F3}, Kd:{_kd2:F4}) → Inner(Kp:{_kp1:F1}, Kd:{_kd1:F2})");
 
     public CascadePidController()
     {

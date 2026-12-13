@@ -48,6 +48,12 @@ public sealed class SimulationController : Microsoft.AspNetCore.Mvc.ControllerBa
         return result;
     }
 
+    /// <summary>
+    /// Most frames one whole-run answer may hold. This bounds the size of the answer, not the length
+    /// of a run: 200 000 frames is 2000 s at the default 10 ms, and a live run has no limit at all.
+    /// </summary>
+    public const long MaxBatchFrames = 200_000;
+
     /// <summary>A whole run as fast as possible, every frame at once. For checks and static plots.</summary>
     [HttpPost("run")]
     public ActionResult<List<Frame>> Run(LabParameters? parameters)
@@ -56,6 +62,12 @@ public sealed class SimulationController : Microsoft.AspNetCore.Mvc.ControllerBa
             return BadRequest(new List<string> { "Parameters body is required." });
 
         var problems = parameters.Problems();
+        if (problems.Count == 0 && parameters.FinalTime == 0)
+            problems.Add("A whole run computed at once needs a final time; 0 (until stopped) is for live runs only.");
+        // Frames returned: one per output interval plus the frame at t = 0.
+        if (problems.Count == 0 && Math.Round(parameters.FinalTime / parameters.OutputInterval) + 1 > MaxBatchFrames)
+            problems.Add(FormattableString.Invariant(
+                $"A whole run computed at once may hold at most {MaxBatchFrames} frames; use a longer output interval or a live run."));
         if (problems.Count > 0)
             return BadRequest(problems);
 

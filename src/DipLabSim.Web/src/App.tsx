@@ -27,6 +27,9 @@ function formatSigned(v: number, digits: number): string {
   return `${sign}${Math.abs(v).toFixed(digits)}`;
 }
 
+/** T_final as shown in its field: empty for 0, which means "run until Stop". */
+const finalTimeText = (value: number): string => (value === 0 ? '' : String(value));
+
 export default function App() {
   const [serverDefaults, setServerDefaults] = useState<LabParameters | null>(null);
   const [metadata, setMetadata] = useState<LabMetadata | null>(null);
@@ -85,7 +88,7 @@ export default function App() {
       setServerDefaults(structuredClone(defs));
       setMetadata(meta);
       setParameters(defs);
-      setFinalTimeDraft(String(defs.finalTime));
+      setFinalTimeDraft(finalTimeText(defs.finalTime));
       const frame = await fetchPreview(defs);
       setPreviewFrame(frame);
       setStatusNote('Ready — 1.0x real-time server engine connected');
@@ -152,10 +155,11 @@ export default function App() {
     [applyEditedParameters],
   );
 
+  // An empty T_final (or 0) means a live run that goes on until Stop (DLS.P.9).
   const commitFinalTime = (raw: string) => {
     setFinalTimeDraft(raw);
-    const parsed = Number(raw);
-    if (raw.trim() !== '' && Number.isFinite(parsed)) {
+    const parsed = raw.trim() === '' ? 0 : Number(raw.replace(',', '.'));
+    if (Number.isFinite(parsed)) {
       applyEditedParameters((p) => ({ ...p, finalTime: parsed }));
     }
   };
@@ -375,7 +379,7 @@ export default function App() {
       await sim.stop();
       const frame = await fetchPreview(loaded);
       setParameters(loaded);
-      setFinalTimeDraft(String(loaded.finalTime));
+      setFinalTimeDraft(finalTimeText(loaded.finalTime));
       setPreviewFrame(frame);
       setUiError(null);
       setStatusNote(`Loaded and server-verified ${file.name}`);
@@ -547,14 +551,14 @@ export default function App() {
           <div className="flex items-center">
             <span className="text-xs text-[#94A3B8] mr-1.5">T_final [s]:</span>
             <input
-              type="number"
+              type="text"
+              inputMode="decimal"
               disabled={isConfigLocked}
-              min={1}
-              max={600}
-              step={10}
+              placeholder="∞"
+              title="Empty or 0: run until Stop"
               value={finalTimeDraft}
               onChange={(e) => commitFinalTime(e.target.value)}
-              onBlur={() => setFinalTimeDraft(String(parameters.finalTime))}
+              onBlur={() => setFinalTimeDraft(finalTimeText(parameters.finalTime))}
               className="w-[68px] px-2 py-1 text-right text-xs font-mono bg-[#202438] text-[#F1F5F9] border border-[#2A2F45] rounded focus:outline-none focus:border-[#00D2FF] disabled:opacity-50"
             />
             <HelpBadge text={metadata.help.finalTime} />

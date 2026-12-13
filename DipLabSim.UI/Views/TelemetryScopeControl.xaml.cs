@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using DipLabSim.Core;
@@ -80,8 +81,20 @@ public partial class TelemetryScopeControl : UserControl
         ControlPlot.Refresh();
     }
 
+    /// <summary>
+    /// Axis tick labels with a decimal point whatever the language setting of the system
+    /// (DLS.I.8). ScottPlot formats ticks with the current culture by default.
+    /// </summary>
+    public static void UseDecimalPointTicks(Plot plot)
+    {
+        static string Label(double value) => value.ToString("G5", CultureInfo.InvariantCulture);
+        plot.Axes.Bottom.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic { LabelFormatter = Label };
+        plot.Axes.Left.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic { LabelFormatter = Label };
+    }
+
     private void ConfigurePlotBase(Plot plot, string title)
     {
+        UseDecimalPointTicks(plot);
         plot.FigureBackground.Color = _bgDark;
         plot.DataBackground.Color = _dataBgDark;
 

@@ -7,6 +7,7 @@ import type {
 } from '../../types/lab';
 import type { RunStatus } from '../../hooks/useSimulation';
 import { HelpBadge } from './HelpBadge';
+import { DecimalInput } from './DecimalInput';
 import { ParameterRow } from './ParameterRow';
 
 type TabKey = 'plant' | 'controller' | 'initial' | 'forces';
@@ -489,16 +490,10 @@ export const SidebarPanel = memo(function SidebarPanel({
               {cartForceMag.toFixed(1)} N
             </span>
           </div>
-          <input
-            type="number"
-            min={0}
-            max={30}
-            step={0.5}
+          <DecimalInput
             value={cartForceMag}
-            onChange={(e) => {
-              const v = Number(e.target.value);
-              if (Number.isFinite(v)) setCartForceMag(Math.min(30, Math.max(0, Math.abs(v))));
-            }}
+            normalize={(v) => Math.min(30, Math.max(0, Math.abs(v)))}
+            onChange={(v) => setCartForceMag(v)}
             className="w-full px-2 py-1 font-mono text-xs bg-[#202438] border border-[#2A2F45] rounded focus:outline-none focus:border-[#00D2FF]"
           />
           <input
@@ -555,16 +550,9 @@ export const SidebarPanel = memo(function SidebarPanel({
             <span className="text-[11px] text-[#64748B]">Pulse duration [s] (0.001–5)</span>
             <HelpBadge text={metadata.help.pulseDuration} />
           </div>
-          <input
-            type="number"
-            min={0.001}
-            max={5}
-            step={0.05}
+          <DecimalInput
             value={cartPulseDuration}
-            onChange={(e) => {
-              const v = Number(e.target.value);
-              if (Number.isFinite(v)) setCartPulseDuration(v);
-            }}
+            onChange={(v) => setCartPulseDuration(v)}
             className="w-full px-2 py-1 mb-2 font-mono text-xs bg-[#202438] border border-[#2A2F45] rounded focus:outline-none focus:border-[#00D2FF]"
           />
           <div className="flex flex-wrap gap-1.5 mb-4">
@@ -609,16 +597,9 @@ export const SidebarPanel = memo(function SidebarPanel({
             <span className="text-[11px] text-[#F1F5F9]">Link force magnitude [N] (0–30)</span>
             <HelpBadge text={metadata.help.pushMagnitude} />
           </div>
-          <input
-            type="number"
-            min={0}
-            max={30}
-            step={0.2}
+          <DecimalInput
             value={pushMagnitude}
-            onChange={(e) => {
-              const v = Number(e.target.value);
-              if (Number.isFinite(v)) setPushMagnitude(v);
-            }}
+            onChange={(v) => setPushMagnitude(v)}
             className="w-full px-2 py-1 mb-2.5 font-mono text-xs bg-[#202438] border border-[#2A2F45] rounded focus:outline-none focus:border-[#00D2FF]"
           />
 
@@ -626,16 +607,9 @@ export const SidebarPanel = memo(function SidebarPanel({
             <span className="text-[11px] text-[#F1F5F9]">Link push duration [s] (0.001–5)</span>
             <HelpBadge text={metadata.help.pushDuration} />
           </div>
-          <input
-            type="number"
-            min={0.001}
-            max={5}
-            step={0.05}
+          <DecimalInput
             value={pushDuration}
-            onChange={(e) => {
-              const v = Number(e.target.value);
-              if (Number.isFinite(v)) setPushDuration(v);
-            }}
+            onChange={(v) => setPushDuration(v)}
             className="w-full px-2 py-1 mb-2.5 font-mono text-xs bg-[#202438] border border-[#2A2F45] rounded focus:outline-none focus:border-[#00D2FF]"
           />
 

@@ -353,8 +353,12 @@ Rec("IT.17", "Supervisor (links lost)", "FAIL", "Not implemented: no 'links lost
     var be = new BackwardEulerSolver(); string m2;
     try { be.Step(NewPlant(PlantModelKind.EulerLagrange), S(0, 3, -3, 0, 200, -200), 30, 30, 0.01); m2 = "converged (no fault provoked)"; }
     catch (Exception ex) { m2 = $"\"{ex.Message}\""; }
-    Rec("IT.18", "Numerical faults", "FAIL",
-        $"NaN plant from 0.5 s: {m1} -> time correct within one step, but the variable is not named and the generic message 'exceeded numerical/display limits' is used. Backward Euler: {m2}");
+    // A new run can be started after the fault: a fresh run of the same plant type steps normally.
+    var again = NewRun(NewPlant(PlantModelKind.EulerLagrange), new Rk4Solver(), new ConstCtrl(0), false, 0.001, 10, S(0, 0.1, 0));
+    bool restart; try { for (int i = 0; i < 10; i++) Step(again); restart = true; } catch { restart = false; }
+    bool timeOk = m1.Contains("t = 0.500 s"), varOk = m1.Contains("dtheta2/dt") && m1.Contains("not a number"), beOk = m2.Contains("did not converge");
+    Rec("IT.18", "Numerical faults", timeOk && varOk && beOk && restart ? "PASS" : "FAIL",
+        $"NaN plant from 0.5 s: {m1} (time 0.5 s named: {timeOk}, variable named: {varOk}); new run starts: {restart}. Backward Euler: {m2} (non-convergence reported: {beOk})");
 }
 
 // ================================================================= IT.19 configuration files
@@ -406,13 +410,39 @@ double s2Ms;
 
 // ================================================================= IT.22 bounded log
 {
-    var p = RefCfg(ControllerKind.Lqr, 5, 5, 1800.0);
+    // A 30 min run computed as fast as possible completes; the run log never holds more than
+    // 1 000 000 samples per signal and its samples are evenly spaced throughout (DLS-TST IT.22).
+    var p = RefCfg(ControllerKind.Lqr, 5, 5, 1800.0); p.OutputInterval = 0.01;
     var pr = p.Problems();
-    p.FinalTime = 600; p.OutputInterval = 0.01;
-    long m0 = GC.GetTotalMemory(true); var sw = Stopwatch.StartNew(); long n = 0; foreach (var _ in new LabEngine(p).Run()) n++; sw.Stop();
+    var live = RefCfg(ControllerKind.Lqr, 5, 5, 0.0); bool untilStopped = live.Problems().Count == 0;
+    var eng = new LabEngine(p);
+    var small = new RunLog(20_000); // same class, small limit: shows the thinning over the same run
+    GC.Collect(); long m0 = GC.GetTotalMemory(true);
+    var sw = Stopwatch.StartNew(); long n = 0; double tLast = 0;
+    foreach (var f in eng.Run())
+    {
+        n++; tLast = f.Time;
+        small.Add(new RunLogSample(f.Time, f.X, f.Theta1, f.Theta2, f.Dx, f.DTheta1, f.DTheta2, f.Control, f.DisturbanceForce));
+    }
+    sw.Stop();
     long m1 = GC.GetTotalMemory(true);
-    Rec("IT.22", "Bounded log", "FAIL",
-        $"a 30 min run is refused: \"{(pr.Count > 0 ? pr[0] : "accepted")}\". A 600 s run completes in {F(sw.Elapsed.TotalSeconds, "F2")} s with {n} frames and {F((m1 - m0) / 1024.0, "F0")} kB retained (the engine keeps no log; the web page keeps a bounded frame buffer)");
+    (bool even, double spacing, double first, double last) Spacing(RunLog log)
+    {
+        var a = log.ToArray(); double d = a[1].Time - a[0].Time; bool ok = true;
+        for (int k = 1; k < a.Length; k++) ok &= Math.Abs(a[k].Time - a[k - 1].Time - d) < 1e-9;
+        return (ok, d, a[0].Time, a[^1].Time);
+    }
+    var big = Spacing(eng.Log); var thin = Spacing(small);
+    bool completes = pr.Count == 0 && Math.Abs(tLast - 1800) < 1e-6;
+    bool bounded = eng.Log.Count <= 1_000_000 && small.Count <= 20_000 && eng.Log.Capacity <= 1_000_000;
+    bool spaced = big.even && thin.even && big.first == 0 && thin.first == 0
+                  && 1800 - big.last < big.spacing + 1e-9 && 1800 - thin.last < thin.spacing + 1e-9;
+    double retainedMb = (m1 - m0) / 1048576.0, limitMb = eng.Log.Capacity * 72.0 / 1048576.0 + 8;
+    Rec("IT.22", "Bounded log", completes && untilStopped && bounded && spaced && retainedMb < limitMb ? "PASS" : "FAIL",
+        $"30 min run accepted: {pr.Count == 0}, completed to t = {F(tLast, "F2")} s in {F(sw.Elapsed.TotalSeconds, "F2")} s ({n} frames); "
+        + $"run log {eng.Log.Count} samples (limit {eng.Log.Capacity} <= 1 000 000), spacing {F(big.spacing, "G4")} s, evenly spaced over 0-{F(big.last, "F2")} s: {big.even}; "
+        + $"same run into a 20 000-sample log: {small.Count} samples every {F(thin.spacing, "G4")} s over 0-{F(thin.last, "F2")} s, evenly spaced: {thin.even}; "
+        + $"memory retained {F(retainedMb, "F1")} MB (bound {F(limitMb, "F0")} MB); live run with no final time (0 = until stopped) accepted: {untilStopped}");
 }
 
 Rec("IT.23", "Core without a window", "PASS", "CI job 'web-and-numerical' runs dotnet test DipLabSim.Numerics.Tests on ubuntu-latest and reports per test (run 47655164671, success)");

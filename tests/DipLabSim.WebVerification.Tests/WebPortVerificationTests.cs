@@ -108,11 +108,11 @@ public class WebPortVerificationTests(ITestOutputHelper output)
         Assert.Equal(wpfEndB.DTheta2, webEndB.DTheta2);
 
         // Invalid parameter checks
-        var invalid = new LabParameters { FinalTime = 900, OutputInterval = 0.0035, StepSize = 0.001 };
+        var invalid = new LabParameters { FinalTime = -1, OutputInterval = 0.0035, StepSize = 0.001 };
         invalid.PlantParameters["l1"] = 2.0; // > L1
         var problems = invalid.Problems();
         Assert.NotEmpty(problems);
-        Assert.Contains(problems, p => p.Contains("600 s"));
+        Assert.Contains(problems, p => p.Contains("final time"));
         Assert.Contains(problems, p => p.Contains("whole number of steps"));
         Assert.Contains(problems, p => p.Contains("l1"));
     }
@@ -148,12 +148,33 @@ public class WebPortVerificationTests(ITestOutputHelper output)
         Assert.All(openFrames!, f => Assert.Null(f.Reference));
 
         // 3. Invalid parameter set -> HTTP 400 with messages
-        defaults.FinalTime = 750.0;
+        defaults.FinalTime = -5.0;
         var badResp = await http.PostAsJsonAsync("/api/simulation/run", defaults, WebJsonOptions);
         Assert.Equal(HttpStatusCode.BadRequest, badResp.StatusCode);
         var badMessages = await badResp.Content.ReadFromJsonAsync<List<string>>(WebJsonOptions);
         Assert.NotNull(badMessages);
-        Assert.Contains(badMessages!, m => m.Contains("600 s"));
+        Assert.Contains(badMessages!, m => m.Contains("final time"));
+
+        // 4. No upper limit on run length (DLS.P.9): 750 s is a valid configuration, and 0 means
+        //    "until stopped". A whole run at once still needs a final time and a bounded answer.
+        defaults.FinalTime = 750.0;
+        Assert.Empty(defaults.Problems());
+        defaults.FinalTime = 0.0;
+        Assert.Empty(defaults.Problems());
+        var untilStoppedBatch = await http.PostAsJsonAsync("/api/simulation/run", defaults, WebJsonOptions);
+        Assert.Equal(HttpStatusCode.BadRequest, untilStoppedBatch.StatusCode);
+        Assert.Contains((await untilStoppedBatch.Content.ReadFromJsonAsync<List<string>>(WebJsonOptions))!, m => m.Contains("live runs only"));
+        defaults.FinalTime = 2000.0; // 200 001 frames at 10 ms: one too many
+        var justOver = await http.PostAsJsonAsync("/api/simulation/run", defaults, WebJsonOptions);
+        Assert.Equal(HttpStatusCode.BadRequest, justOver.StatusCode);
+        defaults.FinalTime = 1999.99; // 199 999 intervals + the frame at t = 0: allowed
+        Assert.Empty(defaults.Problems());
+        // A final time too large to count in steps behaves like "until stopped", it does not end at once.
+        Assert.Equal(5, new LabEngine(new LabParameters { FinalTime = 1e300 }).Run().Take(5).Count());
+        defaults.FinalTime = 5000.0; // 500 001 frames at 10 ms
+        var hugeBatch = await http.PostAsJsonAsync("/api/simulation/run", defaults, WebJsonOptions);
+        Assert.Equal(HttpStatusCode.BadRequest, hugeBatch.StatusCode);
+        Assert.Contains((await hugeBatch.Content.ReadFromJsonAsync<List<string>>(WebJsonOptions))!, m => m.Contains("at most 200000 frames"));
     }
 
     [Fact]
@@ -214,6 +235,7 @@ public class WebPortVerificationTests(ITestOutputHelper output)
         Volatile.Write(ref currentlyPaused, false);
         double actualPauseSec = pauseDurationWatch.Elapsed.TotalSeconds;
         await conn.InvokeAsync("ResumeSimulation");
+        double resumeWallSec = runWatch.Elapsed.TotalSeconds;
 
         // At ~8 s simulated (~9 s wall), send live link push
         await Task.Delay(2900);
@@ -246,6 +268,14 @@ public class WebPortVerificationTests(ITestOutputHelper output)
         double prePauseMeanLag = prePause.Average(b => b.wallSec - b.batch[^1].Time);
 
         double postPauseMeanOffset = postPause.Average(b => b.wallSec - b.batch[^1].Time);
+
+        // DLS.P.5: simulated time within 1 % of the wall-clock time elapsed since the run was
+        // started or resumed, measured over at least 10 s. Anchored at the first batch of each
+        // segment, so a constant start-up latency (e.g. a busy shared machine) is not drift.
+        var resumed = snapshot.Where(b => b.wallSec > resumeWallSec).ToList();
+        var paceSamples = resumed.Select(b => (b.wallSec, b.batch[^1].Time)).ToList();
+        double worstDriftPercent = PaceDriftPercent(paceSamples, minWindowSec: 10.0);
+        double startLatency = prePause[0].wallSec - prePause[0].batch[^1].Time;
         double activeRunDuration = prePause[^1].wallSec - prePause[0].wallSec;
         double messageRateHz = (prePause.Count - 1) / activeRunDuration;
 
@@ -266,7 +296,8 @@ public class WebPortVerificationTests(ITestOutputHelper output)
         output.WriteLine($"Total frames received     : {totalFrames} (expected 3001) across {snapshot.Count} batches");
         output.WriteLine($"Batch size                : {snapshot[0].batch.Length} frames/batch (~66 ms at 10 ms output interval)");
         output.WriteLine($"Message rate (running)    : {messageRateHz:F2} batches/s (expected ~14-15 batches/s)");
-        output.WriteLine($"Pre-pause (wall - t_sim)  : min={prePauseMinLag:F4} s, max={prePauseMaxLag:F4} s, mean={prePauseMeanLag:F4} s (limit < 0.1 s)");
+        output.WriteLine($"Pre-pause (wall - t_sim)  : min={prePauseMinLag:F4} s, max={prePauseMaxLag:F4} s, mean={prePauseMeanLag:F4} s (start-up latency, limit < 1 s)");
+        output.WriteLine($"P.5 drift after resume    : worst {worstDriftPercent:F3} % over windows >= 10 s (limit 1 %)");
         output.WriteLine($"Batches during 1 s pause  : {batchesDuringPause} (expected 0)");
         output.WriteLine($"Post-pause mean offset    : {postPauseMeanOffset:F4} s (pause was ~{actualPauseSec + 0.08:F3} s)");
         output.WriteLine($"Whole run wall clock      : {totalWallSec:F3} s for 30.0 s simulated + ~{actualPauseSec + 0.08:F2} s paused");
@@ -275,8 +306,12 @@ public class WebPortVerificationTests(ITestOutputHelper output)
 
         Assert.Equal(3001, totalFrames);
         Assert.Equal(0, batchesDuringPause);
-        Assert.True(Math.Abs(prePauseMaxLag) < 0.1, $"Pre-pause lag {prePauseMaxLag:F4} s exceeded 0.1 s.");
-        Assert.InRange(totalWallSec - (30.0 + actualPauseSec + 0.08), -0.15, 0.15);
+        Assert.True(Math.Abs(prePauseMaxLag) < 1.0, $"Start-up lag {prePauseMaxLag:F4} s: the run stalled.");
+        Assert.True(Math.Abs(startLatency) < 1.0, $"Start-up latency {startLatency:F4} s: the run stalled.");
+        Assert.True(worstDriftPercent <= 1.0, $"P.5: simulated time drifted {worstDriftPercent:F3} % from the wall clock.");
+        double expectedWall = 30.0 + actualPauseSec + 0.08;
+        Assert.True(Math.Abs(totalWallSec - expectedWall) <= 0.01 * expectedWall + 0.2,
+            $"Whole run took {totalWallSec:F3} s for {expectedWall:F3} s (1 % plus start-up latency allowed).");
         Assert.True(pushAppearedPromptly, "PushLink did not appear within the next batch.");
         Assert.True(refAppearedPromptly, "SetReference did not appear within the next batch.");
 
@@ -373,5 +408,80 @@ public class WebPortVerificationTests(ITestOutputHelper output)
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+
+    // DLS.P.9: a live run with no final time (0) goes on until it is stopped.
+    [Fact]
+    public async Task LiveRunWithoutFinalTimeRunsUntilStopped()
+    {
+        await using var host = await StartTestServerAsync();
+        var lastTime = 0.0; int batchCount = 0;
+        var complete = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var errors = new ConcurrentQueue<string>();
+        await using var conn = new HubConnectionBuilder()
+            .WithUrl($"{host.BaseUrl}/hubs/simulation")
+            .AddJsonProtocol(o =>
+            {
+                o.PayloadSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+                o.PayloadSerializerOptions.NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals;
+            })
+            .Build();
+        conn.On<Frame[]>("FrameBatch", b => { Volatile.Write(ref lastTime, b[^1].Time); Interlocked.Increment(ref batchCount); });
+        conn.On("SimulationComplete", () => complete.TrySetResult());
+        conn.On<string>("SimulationError", m => errors.Enqueue(m));
+        await conn.StartAsync();
+
+        await conn.InvokeAsync("StartSimulation", new LabParameters { FinalTime = 0.0 });
+        await Task.Delay(2500);
+        Assert.Empty(errors);
+        Assert.False(complete.Task.IsCompleted);
+        Assert.True(Volatile.Read(ref lastTime) > 1.5, $"only reached t = {Volatile.Read(ref lastTime)} s");
+
+        await conn.InvokeAsync("StopSimulation");
+        await Task.Delay(150);
+        int afterStop = Volatile.Read(ref batchCount);
+        await Task.Delay(400);
+        Assert.Equal(afterStop, Volatile.Read(ref batchCount));
+        Assert.False(complete.Task.IsCompleted);
+    }
+
+    /// <summary>
+    /// DLS.P.5 drift: anchored at the first sample, the largest |Δwall − Δsim| / Δwall in percent
+    /// over all samples at least <paramref name="minWindowSec"/> after the anchor.
+    /// </summary>
+    internal static double PaceDriftPercent(IReadOnlyList<(double wallSec, double simSec)> samples, double minWindowSec)
+    {
+        if (samples.Count < 2) throw new ArgumentException("Need at least two samples.");
+        var (w0, s0) = samples[0];
+        double worst = double.NaN;
+        foreach (var (w, t) in samples)
+        {
+            double dw = w - w0;
+            if (dw < minWindowSec) continue;
+            double drift = Math.Abs(dw - (t - s0)) / dw * 100.0;
+            worst = double.IsNaN(worst) ? drift : Math.Max(worst, drift);
+        }
+        if (double.IsNaN(worst)) throw new ArgumentException($"No sample is {minWindowSec} s after the anchor.");
+        return worst;
+    }
+
+    // The P.5 check above, replayed on synthetic clocks: a constant start-up offset like the one
+    // measured on the shared cloud machine (0.096-0.149 s) passes, a server running 2 % slow fails.
+    [Theory]
+    [InlineData(0.096, 0.149, 0.0, true)]
+    [InlineData(0.0, 0.011, 0.0, true)]
+    [InlineData(0.10, 0.10, 0.02, false)]
+    [InlineData(0.0, 0.0, -0.015, false)]
+    public void PaceCheckIgnoresStartupOffsetButCatchesDrift(double minOffset, double maxOffset, double rateError, bool passes)
+    {
+        var rng = new Random(7);
+        var samples = new List<(double, double)>();
+        for (int k = 0; k <= 375; k++) // 25 s of 66 ms batches
+        {
+            double sim = k * 0.066;
+            double wall = sim * (1 + rateError) + minOffset + rng.NextDouble() * (maxOffset - minOffset);
+            samples.Add((wall, sim));
+        }
+        Assert.Equal(passes, PaceDriftPercent(samples, 10.0) <= 1.0);
     }
 }

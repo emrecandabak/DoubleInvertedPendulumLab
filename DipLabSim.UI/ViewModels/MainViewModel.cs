@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -299,7 +300,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         double force = sign * ValidCartForce();
         double duration = ValidCartPulseDuration();
         _simulation.PulseCart(force, duration);
-        StatusMessage = $"Momentary cart force: {force:F2} N, {duration:F3} s";
+        StatusMessage = string.Create(CultureInfo.InvariantCulture, $"Momentary cart force: {force:F2} N, {duration:F3} s");
     }
     private double ValidCartForce() => double.IsFinite(CartForce) ? Math.Clamp(Math.Abs(CartForce), 0, 30) : 5;
     private double ValidCartPulseDuration() => double.IsFinite(CartPulseDuration) ? Math.Clamp(CartPulseDuration, 0.001, 5) : 0.1;
@@ -311,7 +312,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (!IsRunning) { StatusMessage = "Press Play before applying a link disturbance."; return; }
         double duration = double.IsFinite(PushDuration) ? Math.Clamp(PushDuration, 0.001, 5) : 0.1;
         _simulation.Push(SelectedDisturbanceTarget, sign * ValidMagnitude(), duration);
-        StatusMessage = $"Push: {SelectedDisturbanceTarget}, {sign * ValidMagnitude():F2} N, {duration:F3} s";
+        StatusMessage = string.Create(CultureInfo.InvariantCulture, $"Push: {SelectedDisturbanceTarget}, {sign * ValidMagnitude():F2} N, {duration:F3} s");
     }
     private void Preset(double x, double t1, double t2)
     {

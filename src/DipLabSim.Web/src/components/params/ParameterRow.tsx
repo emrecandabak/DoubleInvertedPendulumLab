@@ -42,7 +42,7 @@ export function ParameterRow({
 
   const commitText = (raw: string) => {
     setDraft(raw);
-    const parsed = Number(raw);
+    const parsed = Number(raw.replace(',', '.'));
     if (raw.trim() !== '' && Number.isFinite(parsed)) {
       onChange(descriptor.key, parsed);
     }

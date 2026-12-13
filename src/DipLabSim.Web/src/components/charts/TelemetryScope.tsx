@@ -185,7 +185,13 @@ export const TelemetryScope = memo(function TelemetryScope({
     return buildSampledTraces(framesRef.current);
   }, [framesRef, revision]);
 
-  const xEnd = Math.max(1, Number.isFinite(finalTime) && finalTime > 0 ? finalTime : 120);
+  // Time axis: the whole run when it has a final time. Without one (run until Stop) the axis
+  // grows with the run. If the frame buffer has dropped its oldest frames, start where it starts.
+  const hasFinalTime = Number.isFinite(finalTime) && finalTime > 0;
+  const tFirst = sampled.t.length > 0 ? sampled.t[0] : 0;
+  const tLast = sampled.t.length > 0 ? sampled.t[sampled.t.length - 1] : 0;
+  const xStart = tFirst > 0 ? tFirst : 0;
+  const xEnd = Math.max(xStart + 1, hasFinalTime ? Math.max(finalTime, tLast) : Math.max(10, tLast));
 
   const data: Data[] = useMemo(
     () => [
@@ -286,7 +292,7 @@ export const TelemetryScope = memo(function TelemetryScope({
       width: boxSize.width - 8,
       height: boxSize.height - 8,
       datarevision: revision,
-      uirevision: `scope-${xEnd}`,
+      uirevision: hasFinalTime ? `scope-${finalTime}` : 'scope-live',
       paper_bgcolor: '#12131C',
       plot_bgcolor: '#0E0F17',
       margin: { l: 44, r: 16, t: 32, b: 30 },
@@ -334,7 +340,7 @@ export const TelemetryScope = memo(function TelemetryScope({
       ],
       xaxis: {
         domain: [0, d1End],
-        range: [0, xEnd],
+        range: [xStart, xEnd],
         gridcolor: '#1C2030',
         zerolinecolor: '#2A2F45',
         linecolor: '#2A2F45',
@@ -382,7 +388,7 @@ export const TelemetryScope = memo(function TelemetryScope({
       },
       shapes,
     }),
-    [boxSize.width, boxSize.height, d1End, d2Start, d2End, d3Start, xEnd, sampled.t.length, shapes, revision],
+    [boxSize.width, boxSize.height, d1End, d2Start, d2End, d3Start, xStart, xEnd, hasFinalTime, finalTime, sampled.t.length, shapes, revision],
   );
 
   // Compute pixel X positions for the two inter-chart resize handles

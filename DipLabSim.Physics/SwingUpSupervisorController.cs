@@ -1,3 +1,4 @@
+using System.Globalization;
 using DipLabSim.Core;
 
 namespace DipLabSim.Physics;
@@ -182,7 +183,7 @@ public sealed class SwingUpSupervisorController : IController
             {
                 double progress = FallbackViolationProgress;
                 return progress > 0.01
-                    ? $"Fallback Dwell ({progress * 100.0:F0}%)"
+                    ? string.Create(CultureInfo.InvariantCulture, $"Fallback Dwell ({progress * 100.0:F0}%)")
                     : "LQR Locked (Balancing)";
             }
 
@@ -190,7 +191,7 @@ public sealed class SwingUpSupervisorController : IController
             {
                 double tWin = PredictedWindowTime;
                 return double.IsFinite(tWin) && tWin > 0.005
-                    ? $"LQR Window in {tWin:F2} s"
+                    ? string.Create(CultureInfo.InvariantCulture, $"LQR Window in {tWin:F2} s")
                     : "LQR Window OPEN (Ready)";
             }
 
@@ -198,7 +199,7 @@ public sealed class SwingUpSupervisorController : IController
                 return "Pre-Gate Active (Testing LQR)";
 
             return _lookaheadHorizon > 0
-                ? $"Scanning (+{_lookaheadHorizon:F2} s)"
+                ? string.Create(CultureInfo.InvariantCulture, $"Scanning (+{_lookaheadHorizon:F2} s)")
                 : "Energy Pumping";
         }
     }
@@ -211,9 +212,9 @@ public sealed class SwingUpSupervisorController : IController
             string windowInfo = mode == SupervisorMode.Balance
                 ? "LQR Active"
                 : HasPredictedSwitchWindow && double.IsFinite(PredictedWindowTime)
-                    ? $"Win: {PredictedWindowTime:F2}s"
+                    ? string.Create(CultureInfo.InvariantCulture, $"Win: {PredictedWindowTime:F2}s")
                     : "Scanning";
-            return $"Mode: {mode} ({windowInfo}) | V/c_sat = {LyapunovRatio:F2} | c_sat = {SaturationLevel:F1} | K = [{_k[0]:F2}, {_k[1]:F1}, {_k[2]:F1}, {_k[3]:F2}, {_k[4]:F1}, {_k[5]:F1}]";
+            return string.Create(CultureInfo.InvariantCulture, $"Mode: {mode} ({windowInfo}) | V/c_sat = {LyapunovRatio:F2} | c_sat = {SaturationLevel:F1} | K = [{_k[0]:F2}, {_k[1]:F1}, {_k[2]:F1}, {_k[3]:F2}, {_k[4]:F1}, {_k[5]:F1}]");
         }
     }
 
