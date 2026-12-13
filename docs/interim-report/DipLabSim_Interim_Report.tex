@@ -3,10 +3,9 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage[english]{babel}
-\usepackage[a4paper,margin=2.4cm,headheight=14pt]{geometry}
+\usepackage[a4paper,margin=2.5cm,headheight=14pt]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs,longtable,array,tabularx}
-\usepackage[table]{xcolor}
 \usepackage{graphicx}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,calc}
@@ -16,20 +15,9 @@
 \usepackage{caption}
 \usepackage[hidelinks]{hyperref}
 
-\definecolor{passgreen}{RGB}{18,125,62}
-\definecolor{implteal}{RGB}{15,118,110}
-\definecolor{descopedgray}{RGB}{90,102,118}
-\definecolor{dlsblue}{RGB}{0,84,147}
-\definecolor{dlslight}{RGB}{235,243,250}
-\definecolor{codebg}{RGB}{248,249,251}
-
-\newcommand{\Pass}{\textcolor{passgreen}{\textbf{Pass}}}
-\newcommand{\Impl}{\textcolor{implteal}{\textbf{Impl.}}}
-\newcommand{\Descoped}{\textcolor{descopedgray}{\textbf{Descoped}}}
-
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0.5em}
-\setlist{itemsep=0.15em,topsep=0.3em}
+\setlist{itemsep=0.18em,topsep=0.3em}
 \captionsetup{font=small,labelfont=bf}
 \renewcommand{\arraystretch}{1.14}
 
@@ -47,11 +35,9 @@
 \lstset{
   language=CSharp,
   basicstyle=\ttfamily\footnotesize,
-  backgroundcolor=\color{codebg},
-  keywordstyle=\color{dlsblue}\bfseries,
-  commentstyle=\color{gray}\itshape,
+  keywordstyle=\bfseries,
+  commentstyle=\itshape,
   frame=single,
-  rulecolor=\color{gray!40},
   columns=fullflexible,
   keepspaces=true,
   breaklines=true,
@@ -61,12 +47,16 @@
   belowskip=0.5em
 }
 
+\newcommand{\Pass}{\textbf{Pass}}
+\newcommand{\Impl}{\textbf{Impl.}}
+\newcommand{\Descoped}{\textit{Descoped}}
+
 \begin{document}
 
 % ==================================================================== TITLE PAGE
 \begin{titlepage}
 \centering
-\vspace*{1.5cm}
+\vspace*{1.6cm}
 {\large ISTANBUL TECHNICAL UNIVERSITY\\
 Faculty of Electrical and Electronics Engineering\\
 Department of Control and Automation Engineering\par}
@@ -76,66 +66,64 @@ Department of Control and Automation Engineering\par}
 {\Huge\bfseries DipLabSim\par}
 \vspace{0.5cm}
 {\Large Double Inverted Pendulum Laboratory Simulator\par}
-\vspace{1.4cm}
-{\Large Interim Project Report (Updated Verification Edition)\par}
+\vspace{1.3cm}
+{\Large Interim Project Report\par}
 \vspace{0.4cm}
 {\normalsize Modelling, control, software architecture, desktop and web interfaces,\\
-laboratory guide and complete verification test results\par}
-\vspace{2.2cm}
+laboratory guide and test results\par}
+\vspace{2.4cm}
 \begin{tabular}{@{}ll@{}}
 \textbf{Prepared by} & Team DipLab \\
  & Erdem Durak, Denizhan Turan, Emre Candabako\u{g}lu, \\
  & Afra Nur Korkmaz, Enes \"Ozg\"un, Emre Halil \\[0.6em]
 \textbf{Instructor} & Dr.\ Emre Dincel \\[0.6em]
-\textbf{Date} & 13 December 2026 (Revision 2) \\
+\textbf{Date} & December 2026 \\
 \end{tabular}
 \vfill
 \end{titlepage}
 
 \setcounter{page}{1}
 
-% ==================================================================== ABSTRACT
+% ==================================================================== ABSTRACT & TOC
 \section*{Abstract}
-DipLabSim is a laboratory simulator for the double inverted pendulum on a cart (DIPC). Two independently derived nonlinear models (Euler--Lagrange and Newton--Euler) are integrated by four fixed-step solvers and driven by three built-in closed-loop controllers: a discrete LQR designed with 12-term Taylor zero-order-hold (ZOH) discretisation at the user-configurable sample time $T_s$ (default $5\,\text{ms}$, $200\,\text{Hz}$), a three-stage cascade PID, and a hybrid \emph{Swing-Up Supervisor} that brings the links from hanging to upright. The supervisor is the team's main contribution: instead of fixed angle thresholds, it decides when to hand over to the LQR using a Lyapunov pre-gate built from the LQR's own Riccati matrix, a predictive nonlinear capture test, a look-ahead rollout and a hysteretic fallback.
-
-The same C\# physics, solver and controller logic runs in two front ends: a WPF desktop application and a client--server web laboratory (ASP.NET Core with SignalR, and a React 19 / TypeScript page), which match each other to all 17 IEEE-754 significant digits across LQR, swing-up, model mismatch, \texttt{LinksLost} supervision and deterministic JSON scenario playback. The requirements (68 permanent codes in DLS-REQ v1.2) and tests (DLS-TST v1.1) follow the V model. In the final Release verification campaign on 13 December 2026, \textbf{all automated test suites passed with zero failures} (\texttt{DipLabSim.Numerics.Tests}: 74/74; \texttt{DipLabSim.Tests} WPF STA: 20/20; \texttt{DipLabSim.WebVerification.Tests}: 11/11; \texttt{tools/TestHarness}: 0 FAIL across all 30 active test cases, with 8 external plug-in/gRPC requirements formally descoped by team decision while retaining their permanent requirement IDs).
+DipLabSim is a laboratory simulator for the double inverted pendulum on a cart (DIPC). Two independently derived nonlinear models (Euler--Lagrange and Newton--Euler) are integrated by four fixed-step solvers and driven by three built-in closed-loop controllers: a discrete LQR designed with 12-term Taylor zero-order-hold (ZOH) discretisation at the user-configurable sample time $T_s$ (default $5\,\text{ms}$, $200\,\text{Hz}$), a three-stage cascade PID, and a hybrid \emph{Swing-Up Supervisor} that brings the links from hanging to upright. The supervisor is the team's main contribution: instead of the usual fixed angle thresholds, it decides when to hand over to the LQR with a Lyapunov pre-gate built from the LQR's own Riccati matrix, a predictive nonlinear capture test, a look-ahead rollout and a hysteretic fallback. The same C\# physics code runs in two front ends: a WPF desktop application and a client--server web laboratory (ASP.NET Core with SignalR, and a React page), which match each other to all 17 significant digits. The requirements (68 permanent codes in DLS-REQ) and the tests (DLS-TST) follow the V model. In the verification campaign run on the product's own code (\texttt{master}, tag \texttt{v1.2.0}), all automated suites (\texttt{DipLabSim.Numerics.Tests} 74/74, \texttt{DipLabSim.Tests} 20/20, \texttt{DipLabSim.WebVerification.Tests} 11/11) and all 30 active checks in \texttt{tools/TestHarness} passed with zero failures; external controller plug-ins and gRPC (8 requirements) are formally marked \emph{Descoped} by team decision while retaining their permanent requirement codes.
 
 \tableofcontents
 \newpage
 
-% ==================================================================== 1 PROBLEM
+% ==================================================================== 1
 \section{Problem definition: the double inverted pendulum on a cart}
 
 \subsection{The experimental setup}
-The setup (Figure~\ref{fig:setup}) is a cart of mass $M$ on a horizontal track, driven by a horizontal force $u$ bounded by $\pm u_{\max}$ (default $80\,\text{N}$, editable in $[1, 100]\,\text{N}$). A lower link (mass $m_1$, length $L_1$) is hinged on the cart and an upper link (mass $m_2$, length $L_2$) is hinged at the tip of the lower link. Neither joint has a motor: the only actuator is the cart force. A horizontal disturbance force $F$ can act at the tip of either link. The track is limited to $|x| \le x_{\lim}$ (default $1.8\,\text{m}$, editable in $[0.5, 5.0]\,\text{m}$); the links may turn through full revolutions, and contact with the track or ground is not modelled [REQ, \S2].
+The setup (Figure~\ref{fig:setup}) is a cart of mass $M$ on a horizontal track, driven by a horizontal force $u$ bounded by $\pm u_{\max}$ (default $80\,\text{N}$, editable in $1\text{--}100\,\text{N}$). A lower link (mass $m_1$, length $L_1$) is hinged on the cart and an upper link (mass $m_2$, length $L_2$) is hinged at the tip of the lower link. Neither joint has a motor: the only actuator is the cart force. A horizontal disturbance force $F$ can act at the tip of either link. The track is limited to $|x| \le x_{\lim}$ (default $1.8\,\text{m}$, editable in $0.5\text{--}5.0\,\text{m}$); the links may turn through full revolutions, and contact with the track or the ground is not modelled [REQ, \S2].
 
 \begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[scale=0.95,>=Latex,line cap=round,line join=round]
-  \draw[gray!70,thick] (-3.2,0) -- (3.6,0);
-  \draw[gray!70,thick] (-3.2,-0.12) -- (-3.2,0.22) (3.6,-0.12) -- (3.6,0.22);
-  \node[below,font=\small,gray] at (-3.2,-0.14) {$-x_{\lim}$};
-  \node[below,font=\small,gray] at (3.6,-0.14) {$+x_{\lim}$};
-  \draw[gray!45,dashed] (0,0.6) -- (0,3.8);
-  \draw[fill=dlslight,draw=dlsblue,very thick,rounded corners=2pt] (-0.7,0.18) rectangle (0.7,0.72);
-  \draw[fill=white,draw=dlsblue,thick] (-0.42,0.12) circle (0.11) (0.42,0.12) circle (0.11);
+  \draw[thick] (-3.2,0) -- (3.6,0);
+  \draw[thick] (-3.2,-0.12) -- (-3.2,0.22) (3.6,-0.12) -- (3.6,0.22);
+  \node[below,font=\small] at (-3.2,-0.14) {$-x_{\lim}$};
+  \node[below,font=\small] at (3.6,-0.14) {$+x_{\lim}$};
+  \draw[dashed] (0,0.6) -- (0,3.8);
+  \draw[very thick,rounded corners=2pt,fill=white] (-0.7,0.18) rectangle (0.7,0.72);
+  \draw[thick,fill=white] (-0.42,0.12) circle (0.11) (0.42,0.12) circle (0.11);
   \node[font=\small] at (0,0.45) {$M$};
   \coordinate (O) at (0,0.72);
   \coordinate (J) at (0.85,2.45);
   \coordinate (T) at (0.25,4.15);
-  \draw[line width=4pt,color=dlsblue] (O)--(J);
-  \draw[line width=4pt,color=orange!85!black] (J)--(T);
+  \draw[line width=3.5pt] (O)--(J);
+  \draw[line width=3.5pt,black!65] (J)--(T);
   \fill[white,draw=black,thick] (O) circle (0.075) (J) circle (0.075);
-  \fill[orange!85!black] (T) circle (0.075);
-  \draw[densely dashed,gray!50] (J) -- ++(0,1.75);
+  \fill[black!65] (T) circle (0.075);
+  \draw[densely dashed] (J) -- ++(0,1.75);
   \draw[->,thick] (0,1.5) arc[start angle=90,end angle=63.8,radius=0.78];
   \node[font=\footnotesize] at (0.28,1.72) {$\theta_1$};
   \draw[->,thick] (0.85,3.25) arc[start angle=90,end angle=109.4,radius=0.8];
   \node[font=\footnotesize] at (0.64,3.45) {$\theta_2$};
   \node[right,font=\small] at (0.62,1.65) {$m_1, J_1, L_1$};
   \node[left,font=\small] at (0.45,3.35) {$m_2, J_2, L_2$};
-  \draw[->,very thick,passgreen] (-1.6,0.45) -- (-0.8,0.45) node[midway,above] {$u$};
-  \draw[->,very thick,red!75!black] (-0.65,4.15) -- (0.15,4.15) node[midway,above] {$F$};
+  \draw[->,very thick] (-1.6,0.45) -- (-0.8,0.45) node[midway,above] {$u$};
+  \draw[->,very thick] (-0.65,4.15) -- (0.15,4.15) node[midway,above] {$F$};
   \draw[->,thick] (1.4,-0.32) -- (2.3,-0.32) node[right,font=\small] {$+x$};
 \end{tikzpicture}
 \caption{The simulated system. Both angles are absolute, measured from the upward vertical and positive towards $+x$; $l_1, l_2$ are the distances from each joint to the centre of mass (COM) of its link.}
@@ -143,16 +131,16 @@ The setup (Figure~\ref{fig:setup}) is a cart of mass $M$ on a horizontal track, 
 \end{figure}
 
 \subsection{Coordinates, state and parameters}
-The generalised coordinates and the state vector are
+The generalised coordinates and the state are
 \begin{equation}
   \boldsymbol{q} = [x,\ \theta_1,\ \theta_2]^T, \qquad
   \boldsymbol{z} = [x,\ \theta_1,\ \theta_2,\ \dot{x},\ \dot{\theta}_1,\ \dot{\theta}_2]^T.
 \end{equation}
-Both angles are absolute (the upper angle is \emph{not} relative to the lower link); upright is $\theta_1 = \theta_2 = 0$ and hanging is $(\pi, \pi)$. The angles are never wrapped during computation, so a full revolution shows up as a $2\pi$ increment rather than a discontinuity [REQ, DLS.F.3]. Table~\ref{tab:params} gives the reference parameter set (DLS-REQ v1.2, Table 2), where both track half-length $x_{\lim}$ and actuator force limit $u_{\max}$ are editable plant/rig parameters alongside the controller sample time $T_s$.
+Both angles are absolute (the upper angle is \emph{not} relative to the lower link); upright is $\theta_1 = \theta_2 = 0$ and hanging is $(\pi, \pi)$. The angles are never wrapped during the computation, so a full revolution shows up as a jump of $2\pi$ in the state and not as a discontinuity [REQ, DLS.F.3]. Table~\ref{tab:params} gives the reference parameter set used by the reports and by both interfaces.
 
 \begin{table}[htbp]
 \centering
-\caption{Reference parameter set [REQ v1.2, Table 2]. Every entry is editable in both desktop and web interfaces within its valid range.}
+\caption{Reference parameter set [REQ v1.2, Table 2]. All values are editable in both interfaces within the given range.}
 \label{tab:params}
 \small
 \begin{tabular}{@{}llrlr@{}}
@@ -175,29 +163,29 @@ $T_s$ & controller sample time (ZOH, multiple of $dt$) & $0.005$ & s & $0.001\te
 \end{table}
 
 \subsection{Why the problem is hard}
-The system has three degrees of freedom and one input, so it is \emph{underactuated}. Linearised at upright, the reference plant has the poles $\pm 10.388,\ \pm 4.101,\ 0,\ 0\,\text{rad/s}$ (displayed live in both UIs and verified in Section~\ref{sec:tests}). The pole at $+10.388\,\text{rad/s}$ means that a small deviation doubles every $\ln 2 / 10.388 = 66.7\,\text{ms}$; the two poles at zero belong to the cart, which has no restoring force. The upright equilibrium therefore requires fast feedback, the hanging equilibrium is stable but useless for balancing, and the path between them (\emph{swing-up}) lies far outside the range of any linear model.
+The system has three degrees of freedom and one input, so it is \emph{underactuated}. Linearised at upright, the reference plant has the poles $\pm 10.388,\ \pm 4.1009,\ 0,\ 0\,\text{rad/s}$ (displayed live in both interfaces and verified in Section~\ref{sec:tests}). The pole at $+10.388\,\text{rad/s}$ means that a small deviation doubles every $\ln 2/10.388 = 66.7\,\text{ms}$; the two poles at zero belong to the cart, which has no restoring force. The upright equilibrium therefore needs fast feedback, the hanging equilibrium is stable but useless for balancing, and the path between them (\emph{swing-up}) is far outside the range of any linear model.
 
 \subsection{What the project delivers}
-The aim set at the start of the term was a virtual laboratory in which a student can (i)~see why the system cannot stay upright without feedback, (ii)~compare two independent nonlinear models and four integration methods, (iii)~design, compare and stress-test controllers (including model mismatch, disturbances, and swing-up), and (iv)~export, save and replay deterministic experiments. DipLabSim delivers this as:
+The aim set at the start of the term was a virtual laboratory in which a student can (i)~see why the system cannot stay upright without feedback, (ii)~compare two independent models and four integration methods, (iii)~design, tune and compare controllers (including model mismatch, disturbances and swing-up), and (iv)~use the same tool in a lecture and export reproducible experiments. DipLabSim delivers this as:
 \begin{itemize}
-  \item a Windows WPF desktop application (\texttt{DipLabSim.UI}), and
-  \item a cross-platform client--server web laboratory (\texttt{DipLabSim.Api} + \texttt{DipLabSim.Web}) running the identical C\# physics on the server and streaming frames to the browser over SignalR,
+  \item a WPF desktop application (\texttt{DipLabSim.UI}) for Windows, and
+  \item a web laboratory (\texttt{DipLabSim.Api} server and \texttt{DipLabSim.Web} page) that runs the same physics on the server and streams it to the browser,
 \end{itemize}
-together with V-model documentation (\texttt{DLS-REQ v1.2}, \texttt{DLS-CON}, \texttt{DLS-TST v1.1}, design reports, student lab guide \texttt{DLS-LAB v1.1}, and this report).
+with documentation following the V model (requirements, test definition, design reports, laboratory guide, this report).
 
-% ==================================================================== 2 LITERATURE
+% ==================================================================== 2
 \section{Literature summary}
 
 \subsection{Modelling}
-The DIPC model is usually derived with the Euler--Lagrange method, because working from kinetic and potential energy eliminates internal joint forces automatically [1,4]. The Newton--Euler method writes translational and rotational balances for each body and eliminates joint reactions explicitly: more algebra, but the exact same equations. Both yield the standard mechanical form $M(\boldsymbol{q})\ddot{\boldsymbol{q}} + C(\boldsymbol{q},\dot{\boldsymbol{q}})\dot{\boldsymbol{q}} + G(\boldsymbol{q}) = H u$, where $M(\boldsymbol{q})$ is symmetric positive definite [1]. DipLabSim implements \emph{both} derivations independently and verifies their agreement to $4.81\times 10^{-13}$ relative difference across 1000 random damped states and tip targets (Section~\ref{sec:tests}).
+The DIPC model is usually derived with the Euler--Lagrange method, because working from kinetic and potential energy removes the internal joint forces automatically [1,4]. The Newton--Euler method writes force and moment balances for each body and eliminates the joint reactions explicitly: more work, but the same equations. Both lead to the standard mechanical form $M(\boldsymbol{q})\ddot{\boldsymbol{q}} + C(\boldsymbol{q},\dot{\boldsymbol{q}})\dot{\boldsymbol{q}} + G(\boldsymbol{q}) = H u$, where the mass matrix is symmetric positive definite [1]. Linearising at upright gives the state-space model used for controller design; tools such as Simscape Multibody can verify the derivation. DipLabSim implements \emph{both} derivations independently and uses their agreement as a check of the code (Section~\ref{sec:tests}), which is uncommon in the reviewed work, where usually one model is coded.
 
 \subsection{Control}
-The literature divides the problem into upright stabilisation and swing-up from hanging:
+The literature splits the problem in two: stabilisation at upright and swing-up from hanging.
 \begin{itemize}
-  \item \textbf{Stabilisation.} Furuta et al.\ [4] balanced the system with linear state feedback. Bogdanov [1] compared LQR, SDRE and neural-network-assisted control. Fuzzy logic [3] and reinforcement learning [9,10] have also been studied.
-  \item \textbf{Swing-up.} Energy-based control pumps pendulum energy to the upright level; \AA str\"om and Furuta [13] gave the single-pendulum law, Spong [14] introduced collocated partial feedback linearisation (PFL), and Zhong and R\"ock [2] applied energy and passivity to the DIPC. Rub\'i et al.\ [5] studied self-erecting double pendulums; Graichen et al.\ [6] and Gl\"uck et al.\ [7] used boundary-value trajectory planning with experimental validation; Jaiwat and Ohtsuka [8] used nonlinear MPC at $5\,\text{ms}$ sampling.
-  \item \textbf{Switching.} Hybrid schemes commonly switch to LQR via fixed angle thresholds, ignoring velocities, cart travel and actuator saturation; the team's Swing-Up Supervisor directly addresses this gap (Section~\ref{sec:supervisor}).
-  \item \textbf{Sampling.} The sampling frequency should be at least $\sim 20\times$ the closed-loop bandwidth [12]; experimental setups use $1\text{--}5\,\text{ms}$ [7,8]. DipLabSim uses $dt = 1\,\text{ms}$ physics integration and a user-configurable $T_s = 5\,\text{ms}$ ($200\,\text{Hz}$) ZOH controller sample time.
+  \item \textbf{Stabilisation.} Furuta et al.\ [4] balanced the system with linear state feedback in one of the first computer-controlled experiments. Bogdanov [1] compared LQR, the state-dependent Riccati equation (SDRE) and neural-network-assisted control and found that methods accounting for nonlinearity work over a wider region than LQR. Fuzzy logic [3] and reinforcement learning [9,10] have also been used.
+  \item \textbf{Swing-up.} Energy-based control pumps the pendulum energy to the value it has at upright; \AA str\"om and Furuta [13] gave the classical single-pendulum law, Spong [14] introduced collocated partial feedback linearisation (PFL) for underactuated systems, and Zhong and R\"ock [2] applied energy and passivity ideas to the DIPC. Rub\'i et al.\ [5] studied a self-erecting double pendulum. Graichen et al.\ [6] planned the swing-up trajectory as a two-point boundary value problem and tracked it with feedback (verified on hardware), extended to the triple pendulum by Gl\"uck et al.\ [7]. Jaiwat and Ohtsuka [8] performed swing-up and balancing with a single nonlinear MPC at $5\,\text{ms}$ sampling.
+  \item \textbf{Switching.} Hybrid schemes (swing-up law plus LQR) are common, but the hand-over is usually triggered by fixed angle thresholds. This ignores velocities, the cart and the actuator limit, which is the gap the team's supervisor addresses (Section~\ref{sec:supervisor}).
+  \item \textbf{Sampling.} The sampling frequency should be at least about 20 times the closed-loop bandwidth [12]; experimental setups use $1\text{--}5\,\text{ms}$ [7,8]. Report~1 chose $T_s = 5\,\text{ms}$ ($200\,\text{Hz}$) for the controller; Report~2 and the software use a $1\,\text{ms}$ simulation step with user-configurable ZOH sampling (default $T_s = 5\,\text{ms}$).
 \end{itemize}
 
 \begin{table}[htbp]
@@ -224,15 +212,17 @@ Hesse et al., 2018 [9]; Ho et al., 2023 [10] & reinforcement learning & swing-up
 \end{tabular}
 \end{table}
 
-% ==================================================================== 3 REQUIREMENTS
+\textbf{Consequence for the project.} Linear methods are enough near upright, but swing-up and large angles need a nonlinear model and a nonlinear law. The project therefore built an accurate nonlinear plant first, then LQR and cascade PID for balancing, and finally an energy/PFL swing-up law combined with a new switching rule.
+
+% ==================================================================== 3
 \section{Requirements}
 
 \subsection{The requirements document}
-Requirements are maintained in \emph{DipLabSim Requirements Document}, DLS-REQ (baseline v1.1 of 14 November 2026; updated via the v1.2 change record of 13 December 2026 in \texttt{docs/DLS-REQ\_v1.2\_and\_DLS-TST\_v1.1\_Changelog.md}). Every requirement has a permanent code \texttt{DLS.c.n} (never deleted or renumbered per \S1.4), a verification method, and a matching test case in DLS-TST v1.1.
+The requirements are stated in \emph{DipLabSim Requirements Document}, DLS-REQ (version 1.1 of 14 November 2026, updated with the version 1.2 change record of 13 December 2026 in \texttt{docs/DLS-REQ\_v1.2\_and\_DLS-TST\_v1.1\_Changelog.md}) [REQ]. It is the first document on the left arm of the V model; every requirement is paired with a verification case in the test definition document DLS-TST [TST] and allocated to a component in the concept design DLS-CON. Each requirement has a permanent code \texttt{DLS.c.n} (never deleted or renumbered per \S1.4) and a verification method (test, demonstration, inspection or analysis).
 
 \begin{table}[htbp]
 \centering
-\caption{Requirement classes in DLS-REQ v1.2: 68 permanent codes (60 active, 8 formally descoped).}
+\caption{Requirement classes in DLS-REQ: 68 permanent requirements in total (60 active, 8 descoped).}
 \label{tab:reqclasses}
 \small
 \begin{tabular}{@{}llrrr@{}}
@@ -244,113 +234,116 @@ Code & Kind & Total & Active & Descoped \\
 \texttt{DLS.I.n} & interface: screen, files, exports & 13 & 11 & 2 \\
 \texttt{DLS.Q.n} & software quality & 4 & 4 & 0 \\
 \texttt{DLS.C.n} & design constraints & 5 & 5 & 0 \\
-\midrule
-\textbf{Total} & & \textbf{68} & \textbf{60} & \textbf{8} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Stakeholder needs}
-Every active requirement traces to stakeholder needs [REQ, \S3]: N1 explore the unstable system and push it by hand; N2 compare two independent models and four integration methods; N3 compare built-in controllers and tune parameters/model mismatch; N4 trust verified, deterministic results; N5 use in a lecture; N6 save, export, hand in and reproduce experiments via JSON configs, JSON scenarios and CSV logs; N7 run on a lab Windows PC or browser; N8 extend and maintain with automated tests.
+Every requirement traces to at least one need [REQ, \S3, \S9]: N1 explore the unstable system and push it by hand; N2 compare two independent models and several integration methods; N3 tune and compare controllers (including model mismatch and swing-up); N4 trust the results (correct and repeatable); N5 use it in a lecture; N6 save, export, hand in and reproduce experiments; N7 run it on a lab Windows PC or browser without development tools; N8 extend and maintain the code as a team, with automated tests.
 
 \subsection{Key requirements}
-Table~\ref{tab:keyreq} lists the core requirements and their verified status on 13 December 2026. Appendix~\ref{app:reqs} lists all 68 requirements.
+Table~\ref{tab:keyreq} lists the requirements that define the core of the product, with their verified status. The status of all 68 requirements is given in Appendix~\ref{app:reqs}.
 
 \begin{table}[htbp]
 \centering
-\caption{Key requirements from DLS-REQ v1.2 and verified status (13 December 2026).}
+\caption{Key requirements from DLS-REQ and their status in the current code.}
 \label{tab:keyreq}
 \small
-\begin{tabular}{@{}p{2.3cm}p{10.0cm}p{2.3cm}@{}}
+\begin{tabular}{@{}p{2.3cm}p{10.4cm}p{1.9cm}@{}}
 \toprule
 Code & Requirement (shortened) & Status \\
 \midrule
-\texttt{DLS.F.1} & Simulate Model 1 (Euler--Lagrange) with cart force $u$ and tip force $F$ & \Pass \\
+\texttt{DLS.F.1} & Simulate Model 1 (Euler--Lagrange) with cart force $u$ and tip force $F$ as inputs & \Pass \\
 \texttt{DLS.F.2} & Provide Model 2 (Newton--Euler), switchable while paused, parameters kept & \Pass \\
 \texttt{DLS.F.3} & Absolute angles, never wrapped during computation & \Pass \\
-\texttt{DLS.F.4} & Damping $b, c_1$ and $c_2$ (on relative velocity $\dot{\theta}_2 - \dot{\theta}_1$) & \Pass \\
-\texttt{DLS.F.6--F.7} & Editable track limit $x_{\lim}$ and actuator limit $u_{\max}=80\,\text{N}$ & \Pass \\
-\texttt{DLS.F.9} & Tip force pulse at either link ($1\,\text{ms}\text{--}5\,\text{s}$), button or JSON scenario & \Pass \\
-\texttt{DLS.F.10--F.11} & Live open-loop pole display; separate controller-side plant parameters & \Pass \\
-\texttt{DLS.F.12--F.14} & Four fixed-step solvers ($0.1\text{--}10\,\text{ms}$), verified order, explicit BE failure & \Pass \\
-\texttt{DLS.F.19, F.26} & Controller sample time $T_s \in [1,50]\,\text{ms}$ ZOH, exact multiple of $dt$ & \Pass \\
+\texttt{DLS.F.4} & Damping $b, c_1$ and $c_2$ (on the relative velocity $\dot{\theta}_2 - \dot{\theta}_1$) & \Pass \\
+\texttt{DLS.F.9} & Tip force pulse at either link, $1\,\text{ms}\text{--}5\,\text{s}$, rounded to whole steps, button or JSON scenario & \Pass \\
+\texttt{DLS.F.12} & Forward Euler, Heun, RK4, backward Euler; step $0.1\text{--}10\,\text{ms}$; default RK4 at $1\,\text{ms}$ & \Pass \\
+\texttt{DLS.F.13} & Halving the step divides the error by $2^p$ within $10\%$ & \Pass \\
+\texttt{DLS.F.14} & Backward Euler solved iteratively; stops with a message if it does not converge & \Pass \\
 \texttt{DLS.F.20} & Model, solver, step, $T_s$, parameters and initial state editable only while paused & \Pass \\
-\texttt{DLS.F.21--25, 27} & External \texttt{.dll} plug-ins, gRPC/Python, asynchronous Mode B & \Descoped \\
-\texttt{DLS.F.28, F.32} & Controller fault state (\texttt{StoppedOnFault}); upright \texttt{LinksLost} supervisor ($u=0$) & \Pass \\
-\texttt{DLS.F.30} & Built-in discrete LQR at $T_s$, user-set $Q, R, T_s$, live gain display $K$ & \Pass \\
-\texttt{DLS.F.34--F.37} & Versioned JSON config (\texttt{v1}), SI CSV export (1 ms pulses visible), JSON scenarios & \Pass \\
-\texttt{DLS.P.1} & From $\theta_1=\theta_2=5^\circ$: settled $\pm0.5^\circ$ by $4.0\,\text{s}$, $|x|\le 0.5\,\text{m}$, no saturation & \Pass \\
-\texttt{DLS.P.2} & Set-point step $0\to 0.5\,\text{m}$: overshoot $\le 10\%$, $|\theta|\le 5^\circ$, settled $\pm 5\,\text{cm}$ by $4.0\,\text{s}$ & \Pass \\
-\texttt{DLS.P.3} & Tip pulse $0.1\,\text{s}$ ($1\,\text{N}$ upper / $2\,\text{N}$ lower): $|x|\le 1.0\,\text{m}$, settled by $5.0\,\text{s}$ & \Pass \\
-\texttt{DLS.P.4} & \texttt{DLS.P.1} met with plant $m_2$ raised $+20\%$ ($0.9\,\text{kg}$), controller kept at $0.75\,\text{kg}$ & \Pass \\
-\texttt{DLS.P.8--P.9} & Zero heap allocation per step; unbounded live run with bounded uniform log & \Pass \\
-\texttt{DLS.I.5, I.8, I.9} & Generated parameter panel; locale-invariant decimal point; usable at $1366\times 768$ & \Pass \\
-\texttt{DLS.Q.1--Q.4} & Strict dependency direction, headless core, version control, CI on push & \Pass \\
+\texttt{DLS.F.21--25} & External controllers loaded at run time as \texttt{.dll} plug-ins or over gRPC & \Descoped \\
+\texttt{DLS.F.30} & Built-in reference discrete LQR at $T_s$, user-set $Q, R, T_s$, gains displayed & \Pass \\
+\texttt{DLS.F.33} & Initial state with presets upright, hanging, perturbed & \Pass \\
+\texttt{DLS.P.1} & From $\theta_1=\theta_2=5^\circ$: not lost, angles settled within $\pm 0.5^\circ$ by $4.0\,\text{s}$, $|x|\le 0.5\,\text{m}$, no saturation & \Pass \\
+\texttt{DLS.P.2} & Set-point step $0\to 0.5\,\text{m}$: overshoot $\le 10\%$, angles within $\pm 5^\circ$, settled within $\pm 5\,\text{cm}$ by $4.0\,\text{s}$ & \Pass \\
+\texttt{DLS.P.3} & Tip pulse $0.1\,\text{s}$ ($1\,\text{N}$ upper or $2\,\text{N}$ lower): not lost, $|x|\le 1.0\,\text{m}$, settled by $5.0\,\text{s}$ & \Pass \\
+\texttt{DLS.P.4} & \texttt{DLS.P.1} still met with $m_2$ of the plant raised by $20\%$ (controller unchanged) & \Pass \\
+\texttt{DLS.P.8} & No managed-heap allocation in an integration step & \Pass \\
+\texttt{DLS.I.5} & Parameter panel generated from parameter descriptions, grouped, slider + field in sync & \Pass \\
+\texttt{DLS.Q.1} & \texttt{Core} has no dependencies; physics and engine depend only on \texttt{Core} & \Pass \\
+\texttt{DLS.Q.4} & All automated tests run with one command and on every push & \Pass \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Changes to the requirements (DLS-REQ v1.2, 13 December 2026)}
-Four formal changes were recorded in \texttt{docs/DLS-REQ\_v1.2\_and\_DLS-TST\_v1.1\_Changelog.md}:
-\begin{enumerate}
-  \item \textbf{Single rig actuator limit $u_{\max}=80\,\text{N}$ (editable $1\text{--}100\,\text{N}$) and editable $x_{\lim}=1.8\,\text{m}$ ($0.5\text{--}5.0\,\text{m}$):} Unifies the actuator limit across all controllers and the Monte Carlo--validated Swing-Up Supervisor. Consequently, \texttt{AT.8} (\texttt{S6}) uses a $3\,\text{N}$ upper-tip push (since $2\,\text{N}$ is cleanly rejected at $80\,\text{N}$).
-  \item \textbf{Instructor review updates (\texttt{DLS.F.16}, plots):} Web laboratory runs strictly at $1\times$ real time (desktop retains the speed selector; batch execution stays on \texttt{POST /api/simulation/run}); plots include PNG export, dual-axis/Y-axis zoom, autoscale, and CSV signal export.
-  \item \textbf{Unbounded live duration with bounded memory (\texttt{DLS.P.9}):} Live runs execute indefinitely when \texttt{T\_final} is empty/0 while keeping memory bounded via fixed-capacity uniform-decimation \texttt{RunLog} ($\le 500\,000$ samples, verified at 30\,min).
-  \item \textbf{Descoping of external controllers (team decision, 13 Dec.\ 2026):} Runtime \texttt{.dll} plug-ins (\texttt{F.21--F.24, I.12}), Python gRPC (\texttt{F.25, I.13}) and asynchronous Mode B (\texttt{F.27}) are deferred to a future release while preserving all requirement IDs. Built-in controllers (LQR, Cascade PID, Swing-Up Supervisor, Open-Loop) run deterministically in lockstep (Mode A).
-\end{enumerate}
+\subsection{Changes to the requirements during the term}
+Four sets of changes were recorded in the DLS-REQ v1.2 / DLS-TST v1.1 change record (\texttt{docs/DLS-REQ\_v1.2\_and\_DLS-TST\_v1.1\_Changelog.md}):
+\begin{itemize}
+  \item \textbf{Instructor review changes:} The live speed selector ($0.25\times\text{--}2\times$, \texttt{DLS.F.16}) is not offered in the web laboratory, which always runs at $1\times$ real time (batch execution remains available via \texttt{POST /api/simulation/run}); the desktop application retains the selector. Every plot offers PNG export, zoom, pan and autoscale, alongside SI CSV signal export (\texttt{DLS.F.36, I.11}).
+  \item \textbf{Single rig actuator limit $u_{\max}=80\,\text{N}$ and editable $x_{\lim}$:} Both $x_{\lim}$ ($0.5\text{--}5.0\,\text{m}$) and $u_{\max}$ ($1\text{--}100\,\text{N}$, reference $80\,\text{N}$) are plant/rig parameters so the actuator limit does not change across controllers and matches the Monte Carlo--validated Swing-Up Supervisor. In \texttt{DLS-TST v1.1}, \texttt{AT.8} (\texttt{S6}) accordingly uses a $3\,\text{N}$ upper-tip push.
+  \item \textbf{Unbounded live duration with bounded memory (\texttt{DLS.P.9}):} Live runs accept an empty or zero \texttt{T\_final} (running until stopped) while \texttt{RunLog} keeps memory bounded ($\le 500\,000$ uniformly spaced samples, verified over a 30-minute run).
+  \item \textbf{Descoping of external controllers (team decision, 13 December 2026):} External \texttt{.dll} plug-ins (\texttt{F.21--F.24, I.12}), Python gRPC (\texttt{F.25, I.13}) and asynchronous Mode~B (\texttt{F.27}) are moved to a future release while preserving their permanent requirement codes (\S1.4). All controllers are shipped built-in and execute deterministically in lockstep (Mode~A).
+\end{itemize}
+The swing-up supervisor and the web laboratory go beyond DLS-REQ 1.1 and are documented in their own reports and in this report.
 
-% ==================================================================== 4 CONCEPT & PROGRESS
+% ==================================================================== 4
 \section{Concept design, interface and progress}
 
 \subsection{Development process}
-The project follows the V model: requirements (\texttt{DLS-REQ}) are verified by acceptance tests, concept design (\texttt{DLS-CON}) by integration tests, and detailed design by unit tests. Expected test values in \texttt{DLS-TST} were fixed before implementation from closed-form analysis or the team's independent symbolic MATLAB prototype.
+The project follows the V model shown in DLS-REQ and DLS-TST: requirements (DLS-REQ) are verified by acceptance tests, the concept design (DLS-CON) by integration tests, and the detailed design (DLS-DES) by unit tests. The test definition was written \emph{before} the code, so that a test cannot be bent to fit what the code happens to do [TST, \S0]. The expected values come from a requirement, a closed-form analysis, or the team's independent MATLAB prototype, which derives the equations symbolically and shares no code with the product.
 
 \subsection{Concept}
-DipLabSim uses a \emph{ports and adapters} architecture (Figure~\ref{fig:desktop_arch}): domain contracts live in \texttt{DipLabSim.Core} with zero external dependencies, physics/controllers live in \texttt{DipLabSim.Physics}, fixed-step loop and bounded logging live in \texttt{DipLabSim.Engine}, and \texttt{DipLabSim.UI} is the composition root. Parameter panels are generated automatically from \texttt{ParameterDescriptor} metadata.
+The concept is a \emph{ports and adapters} structure (Figure~\ref{fig:desktop_arch}). The contracts (state, derivative, plant, solver, controller, parameter description, scenario, frame) live in a project without dependencies. The physics (models, solvers, controllers) and the engine (fixed-step loop, ZOH sampling, bounded logging) depend only on these contracts. The user interface is the composition root: it creates the concrete objects and connects them. This lets team members work on physics, engine and interface in parallel [REQ, DLS.Q.1], lets the physics run in tests without a window [DLS.Q.2], and made the web port possible without changing the physics.
+
+The interface concept was fixed in Week~1 [AGENTS.md]: a top bar (model, controller, solver, step, sample time, transport and export buttons), a left panel with four tabs (plant parameters, controller, initial state, forces), a 2D animation of the rig and a set of three synchronised telemetry plots. The parameter panel is generated from the \texttt{ParameterDescriptor} list of the selected model or controller.
 
 \subsection{Week-by-week progress}
-Table~\ref{tab:progress} summarises the term from Week 1 through final verification on 13 December 2026.
-
 \begin{table}[htbp]
 \centering
-\caption{Progress over the term (from reports and repository commit history).}
+\caption{Progress over the term (dates from the reports and the repository history).}
 \label{tab:progress}
 \small
-\begin{tabular}{@{}p{2.6cm}p{12.2cm}@{}}
+\begin{tabular}{@{}p{2.7cm}p{12.1cm}@{}}
 \toprule
 Period & Work done and documents produced \\
 \midrule
-Week 1 (early Oct.) & Literature review; Euler--Lagrange model; choice of $T_s = 5\,\text{ms}$ and RK4. \emph{Report 1}. \\
-Week 2 (Oct.) & Newton--Euler derivation and equivalence proof; reference parameter set; linearisation and discrete LQR; browser and Avalonia prototypes. \emph{Report 2 (revised)}. \\
-17 Oct. & Repository created: WPF shell, generated parameter panel, SkiaSharp rig and ScottPlot scopes. \\
-24--25 Oct. & Open-loop simulator: both nonlinear plants, four solvers, background channel engine, cart/tip forces, $\pm 1.8\,\text{m}$ track; 40 unit tests passing. \\
-8--9 Nov. & \texttt{DLS-REQ 1.0} (68 requirements), \texttt{DLS-TST 1.0}; LQR and three-stage Cascade PID with in-house Riccati solver. \\
-14--23 Nov. & \texttt{DLS-REQ 1.1}; Swing-Up Supervisor design, 300-state Python/C\# Monte Carlo study, C\# implementation and ``?'' help texts. \\
-4--6 Dec. & Improved swing-up law (phase alignment, look-ahead window, soft rail repulsion); instructor revisions; web laboratory (\texttt{DipLabSim.Simulation}, \texttt{Api}, \texttt{Web}) merged to \texttt{master}; \texttt{DLS-LAB v1.0} and \texttt{tools/TestHarness}. \\
-13 Dec. & \textbf{Full test-failure closure (0 FAIL):} $T_s$ ZOH ($1\text{--}50\,\text{ms}$), 12-term Taylor ZOH LQR ($0.00\%$ deviation from reference $K$), editable $x_{\lim}$/$u_{\max}=80\,\text{N}$, separate controller plant model (\texttt{AT.9}), upright \texttt{LinksLost} supervisor (\texttt{AT.8}), \texttt{StoppedOnFault} (\texttt{IT.16}), variable-naming numerical faults (\texttt{IT.18}), unbounded live run + bounded \texttt{RunLog} (\texttt{IT.22}), versioned JSON config on both UIs (\texttt{IT.19}), live open-loop poles (\texttt{DM.5}), SI CSV export + $1\,\text{ms}$ pulse peak preservation (\texttt{AT.16}), deterministic JSON scenarios (\texttt{AT.17}), desktop \texttt{Step}, live $x_{\text{ref}}$ (\texttt{F.29}), per-field validation (\texttt{AT.14}), \texttt{InvariantCulture} (\texttt{I.8}), $1366\times 768$ \& 60-pass redraw verification (\texttt{I.9, AT.13}), \texttt{DLS-REQ v1.2 / DLS-TST v1.1} change record, \texttt{DLS-LAB v1.1} and this updated report. \\
+Week 1 (early Oct.) & Literature review; Euler--Lagrange model; choice of $T_s = 5\,\text{ms}$ for the controller and RK4 for simulation. \emph{Report 1}. \\
+Week 2 (Oct.) & Newton--Euler derivation and proof that both models are identical; common parameter set; linearisation and discrete LQR ($K \approx [12.89, -308.4, 437.4, 20.44, -2.53, 67.25]$ for that report's weights); a browser prototype (HTML) and a C\#/Avalonia prototype. \emph{Report 2 (revised)}. \\
+17 Oct. & Repository created: WPF interface shell with the generated parameter panel, SkiaSharp animation and ScottPlot scopes, driven by a mock trajectory (no physics yet). \\
+24--25 Oct. & Open-loop simulator: both models as separate executable plants, four solvers, background engine with a frame channel, cart force, cart pulse, tip pushes at either link, $\pm 1.8\,\text{m}$ track; 40 automated tests passing. \emph{Open-loop progress report}. \\
+8 Nov. & Requirements document DLS-REQ 1.0 (68 requirements) and test definition DLS-TST 1.0 (23 integration tests, 19 acceptance tests, 5 demonstrations, 5 inspections). \\
+9 Nov. & First closed-loop controllers: LQR and three-stage cascade PID, both designed from the linearised model by an in-house Riccati solver. \emph{Controller design report (14 Nov.)}. \\
+14 Nov. & DLS-REQ 1.1 (verification methods revised after review). Design of the Swing-Up Supervisor and a Python prototype with a 300-state Monte Carlo study. \emph{Swing-up report, revision 1}. \\
+23 Nov. & C\# implementation of the supervisor and the energy/PFL swing-up law, interface integration, four new tests; ``?'' help texts for every setting. \emph{Swing-up report, revision 2}. \\
+4 Dec. & Improved swing-up law (link phase alignment, smooth start-up kick, soft rail repulsion), look-ahead prediction of the next hand-over window, swing-up status display on the animation, camera fix at the rail. \\
+5 Dec. & Instructor's revisions of the desktop application on the branch \texttt{hoca-revizyonlari}; first Turkish laboratory guide. \\
+6 Dec. & Web laboratory (\texttt{DipLabSim.Simulation}, ASP.NET Core API with SignalR, React page) merged into \texttt{master}; student lab guide DLS-LAB and the DLS-TRP test program. \\
+13 Dec. & Full closure of all test failures and remaining items: $T_s$ ZOH ($1\text{--}50\,\text{ms}$), 12-term Taylor ZOH LQR ($0.00\%$ deviation), editable $x_{\lim}$ and $u_{\max}=80\,\text{N}$, separate controller plant model (\texttt{AT.9}), upright \texttt{LinksLost} supervisor (\texttt{AT.8}), \texttt{StoppedOnFault} (\texttt{IT.16}), variable-naming numerical faults (\texttt{IT.18}), unbounded live runs and bounded \texttt{RunLog} (\texttt{IT.22}), versioned JSON config on both UIs (\texttt{IT.19}), live open-loop poles (\texttt{DM.5}), SI CSV export with $1\,\text{ms}$ pulse peak preservation (\texttt{AT.16}), deterministic JSON scenarios (\texttt{AT.17}), desktop \texttt{Step} and live $x_{\text{ref}}$, per-field validation (\texttt{AT.14}), \texttt{InvariantCulture} (\texttt{I.8}), $1366\times 768$ and redraw tests (\texttt{I.9, AT.13}), DLS-REQ v1.2 / DLS-TST v1.1 change record, DLS-LAB v1.1, merge to \texttt{master} and release tag \texttt{v1.2.0}. \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-% ==================================================================== 5 ARCHITECTURE
+% ==================================================================== 5
 \section{Technologies and architecture}
 
 \subsection{Technology choices}
 \begin{table}[htbp]
 \centering
-\caption{Technologies used across desktop, web and verification.}
+\caption{Technologies used.}
 \label{tab:tech}
 \small
-\begin{tabular}{@{}p{3.1cm}p{11.7cm}@{}}
+\begin{tabular}{@{}p{3.0cm}p{11.8cm}@{}}
 \toprule
 Layer & Technology and reason \\
 \midrule
-Language, runtime & C\# on .NET 10 LTS [DLS.C.2]: compiled, zero-allocation 1\,kHz physics shared across desktop and server. \\
-Desktop interface & WPF with MVVM (\texttt{CommunityToolkit.Mvvm}) and SkiaSharp (\texttt{CompositionTarget.Rendering}, cached paints). \\
-Plots & ScottPlot 5 (desktop), Plotly.js with min/max peak-preserving decimation (web). \\
-Web server & ASP.NET Core Web API (REST + CSV export) and SignalR WebSocket hub. \\
-Web page & React 19, TypeScript, Vite, Tailwind CSS 4, \texttt{@microsoft/signalr}. \\
-Tests \& CI & xUnit (74 Numerics + 20 WPF STA + 11 WebVerification) + \texttt{tools/TestHarness}; GitHub Actions on push. \\
+Language, runtime & C\# on .NET 10 LTS [REQ, DLS.C.2]: compiled, fast enough for $1\,\text{kHz}$ physics with zero allocation, one language for physics, engine, desktop and server. \\
+Desktop interface & WPF with the MVVM pattern (\texttt{CommunityToolkit.Mvvm}): data binding lets the generated parameter panel and the view model stay independent of the drawing code. \\
+Animation & SkiaSharp, redrawn on every screen refresh (\texttt{CompositionTarget.Rendering}) with paints cached as fields, so drawing allocates no memory. \\
+Plots & ScottPlot 5 (desktop), Plotly.js with min/max bucket decimation (web). \\
+Web server & ASP.NET Core Web API (REST + CSV export) and SignalR (WebSocket streaming). \\
+Web page & React 19, TypeScript, Vite, Tailwind CSS 4, \texttt{@microsoft/signalr} client. \\
+Tests & xUnit (74 Numerics + 20 WPF STA + 11 WebVerification) and \texttt{tools/TestHarness}; GitHub Actions on every push (Linux: build + numerical tests; Windows: interface tests + self-contained \texttt{win-x64} package). \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -359,194 +352,365 @@ Tests \& CI & xUnit (74 Numerics + 20 WPF STA + 11 WebVerification) + \texttt{to
 \begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[font=\small,
-  box/.style={draw=dlsblue,fill=dlslight,rounded corners=3pt,align=center,minimum width=3.6cm,minimum height=1.1cm},
-  arr/.style={-{Stealth[length=2.3mm]},thick}]
+  box/.style={draw,rounded corners=2pt,align=center,minimum width=3.5cm,minimum height=1.15cm,fill=white},
+  arr/.style={-{Stealth[length=2.2mm]},thick}]
   \node[box] (ui) at (0,2.5) {\textbf{DipLabSim.UI}\\WPF, MVVM\\composition root};
   \node[box] (phy) at (-3.1,0.5) {\textbf{DipLabSim.Physics}\\2 models, 4 solvers,\\LQR, PID, supervisor};
-  \node[box] (eng) at (3.1,0.5) {\textbf{DipLabSim.Engine}\\fixed-step loop, ZOH $T_s$,\\RunLog, frame channel};
-  \node[box] (core) at (0,-1.5) {\textbf{DipLabSim.Core}\\contracts, scenarios,\\zero dependencies};
+  \node[box] (eng) at (3.1,0.5) {\textbf{DipLabSim.Engine}\\background fixed-step\\loop, ZOH $T_s$, RunLog};
+  \node[box] (core) at (0,-1.5) {\textbf{DipLabSim.Core}\\contracts, scenarios,\\no dependencies};
   \draw[arr] (ui) -- (phy);
   \draw[arr] (ui) -- (eng);
   \draw[arr] (ui) -- (core);
   \draw[arr] (phy) -- (core);
   \draw[arr] (eng) -- (core);
-  \draw[arr,dashed,dlsblue] (eng.north east) to[bend right=25] node[right,font=\footnotesize,align=left]{latest\\\texttt{SimulationFrame}} (ui.east);
+  \draw[arr,dashed] (eng.north east) to[bend right=25] node[right,font=\footnotesize,align=left]{latest\\\texttt{SimulationFrame}} (ui.east);
 \end{tikzpicture}
-\caption{Project references of the desktop application. Solid arrows are compile-time references; the dashed arrow is run-time frame streaming. Only \texttt{DipLabSim.UI} references the other projects [DLS.Q.1].}
+\caption{Project references of the desktop application. Arrows are compile-time references; the dashed arrow is the run-time data flow. Only the WPF project references the others [REQ, DLS.Q.1].}
 \label{fig:desktop_arch}
 \end{figure}
 
-\textbf{Threads, ZOH sampling and zero allocation.} \texttt{SimulationLoop} runs on a background thread at fixed step $dt$ ($1\,\text{ms}$ default). Controller outputs update every $T_s/dt$ steps (default $5\,\text{ms}$, ZOH) using either the simulated plant or an independent controller-side plant model. Total force $u_{\text{ctrl}}+u_{\text{manual}}+u_{\text{pulse}}$ is clipped to $\pm u_{\max}$ (default $\pm 80\,\text{N}$), and bounded uniform-spacing logging (\texttt{RunLog}) records SI telemetry with peak-preserving pulse visibility. \texttt{PendulumState} and \texttt{PendulumStateDerivative} are \texttt{readonly record struct}s passed by \texttt{in}/\texttt{out}, all solver/lineariser buffers use \texttt{stackalloc}, and automated tests verify \textbf{0 bytes} allocated per physics step and per controller tick [DLS.P.8].
+\textbf{Threads and data flow.} The engine integrates on a background thread at a fixed step ($1\,\text{ms}$ by default). At each step it fires any due JSON scenario events, evaluates the upright \texttt{LinksLost} supervisor, updates the controller on zero-order-hold ticks every $T_s$ ($5\,\text{ms}$ by default), adds manual and pulse cart forces, clips the total force to $\pm u_{\max}$ ($\pm 80\,\text{N}$ default), takes one solver step, enforces the track limit $\pm x_{\lim}$ and checks every state variable for non-finite values. Each new state is written to a bounded \texttt{Channel<SimulationFrame>} and recorded in a bounded uniform-spacing \texttt{RunLog} with interval peak preservation; the interface drains only the newest frame on every screen refresh. Configuration is changed only while paused [DLS.F.20].
+
+\textbf{Zero allocation.} \texttt{PendulumState} and its derivative are \texttt{readonly record struct}s passed by \texttt{in}/\texttt{out}; solvers and the lineariser use \texttt{stackalloc} buffers; the mass-matrix system is solved with scalar expressions. Automated tests assert that a solver step and a controller call allocate 0 bytes [DLS.P.8].
 
 \subsection{Client--server (web) architecture}
 \begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[font=\small,
-  box/.style={draw=dlsblue,fill=dlslight,rounded corners=3pt,align=center,minimum width=4.0cm,minimum height=1.5cm},
-  arr/.style={-{Stealth[length=2.3mm]},thick}]
-  \node[box] (web) at (0,0) {\textbf{Browser: DipLabSim.Web}\\React 19 + TypeScript\\SVG rig, Plotly scopes\\4-tab panel, CSV/JSON};
-  \node[box] (api) at (7.6,0) {\textbf{Server: DipLabSim.Api}\\ASP.NET Core REST + CSV\\SignalR hub (\texttt{RunSession})\\real-time wall-clock pacing};
-  \node[box,minimum height=1.1cm] (sim) at (7.6,-2.5) {\textbf{DipLabSim.Simulation}\\\texttt{LabEngine}: identical models,\\solvers, ZOH controllers, \texttt{RunLog}};
-  \draw[arr] (web.15) -- node[above,font=\scriptsize,align=center]{HTTP REST: defaults, metadata,\\preview, auto-calc, run, export-csv} (api.165);
-  \draw[arr,<->,dlsblue] (web.345) -- node[below,font=\scriptsize,align=center]{SignalR: commands, ExportCsv $\to$\\$\leftarrow$ \texttt{FrameBatch} ($\sim 14.3$/s)} (api.195);
+  box/.style={draw,rounded corners=2pt,align=center,minimum width=4.0cm,minimum height=1.55cm,fill=white},
+  arr/.style={-{Stealth[length=2.2mm]},thick}]
+  \node[box] (web) at (0,0) {\textbf{Browser}\\\textbf{DipLabSim.Web}\\React + TypeScript\\SVG rig, Plotly scopes\\4-tab side panel};
+  \node[box] (api) at (7.6,0) {\textbf{Server}\\\textbf{DipLabSim.Api}\\ASP.NET Core\\REST + CSV + SignalR\\one \texttt{RunSession}/client};
+  \node[box,minimum height=1.15cm] (sim) at (7.6,-2.6) {\textbf{DipLabSim.Simulation}\\\texttt{LabEngine}: same models,\\solvers, ZOH controllers, \texttt{RunLog}};
+  \draw[arr] (web.15) -- node[above,font=\scriptsize,align=center]{HTTP (REST): defaults, metadata,\\preview, auto-calculate, run, export-csv} (api.165);
+  \draw[arr,<->] (web.345) -- node[below,font=\scriptsize,align=center]{SignalR (WebSocket): commands, ExportCsv $\to$\\$\leftarrow$ \texttt{FrameBatch}, about 14.3/s} (api.195);
   \draw[arr] (api) -- (sim);
 \end{tikzpicture}
-\caption{Client--server web laboratory. The browser computes zero physics; all integration, control, validation and CSV generation run in C\# on the server.}
+\caption{Web laboratory. The browser only draws and sends commands; all physics, validation, scenario playback and CSV generation run in C\# on the server.}
 \label{fig:web_arch}
 \end{figure}
 
-The REST API exposes six endpoints under \texttt{/api/simulation/}: \texttt{defaults}, \texttt{metadata}, \texttt{preview} (including live open-loop poles), \texttt{auto-calculate}, \texttt{run} (batch up to $200\,000$ frames), and \texttt{export-csv}. Live runs stream via SignalR (\texttt{/hubs/simulation}) with \texttt{StartSimulation} (supporting optional JSON scenarios and unbounded duration when \texttt{finalTime = 0}), \texttt{Pause}/\texttt{Resume}/\texttt{Stop}, \texttt{SetReference}, \texttt{SetManualCartForce}, \texttt{PulseCart}, \texttt{PushLink}, and \texttt{ExportCsv}. Automated parity tests confirm \textbf{17-significant-digit agreement} between desktop \texttt{SimulationLoop} and web \texttt{LabEngine} across LQR, Swing-Up, model mismatch, \texttt{LinksLost} and scenario \texttt{S7}.
+The server exposes six REST endpoints under \texttt{/api/simulation/}: \texttt{defaults}, \texttt{metadata} (models, solvers, controllers, bounds, open-loop poles and help texts), \texttt{preview} (validated state at $t=0$ with live poles), \texttt{auto-calculate} (re-tuned controller), \texttt{run} (batch up to $200\,000$ frames) and \texttt{export-csv}. Live runs use the SignalR hub \texttt{/hubs/simulation}: the page calls \texttt{StartSimulation} (supporting optional JSON scenarios and unbounded duration when \texttt{finalTime = 0}), \texttt{Pause}/\texttt{Resume}/\texttt{Stop}, \texttt{SetReference}, \texttt{SetManualCartForce}, \texttt{PulseCart}, \texttt{PushLink} and \texttt{ExportCsv}; the server paces the run against the wall clock and sends \texttt{FrameBatch} messages of 7 frames ($10\,\text{ms}$ output interval, about 14.3 batches/s, preserving $1\,\text{ms}$ pulse peaks), plus \texttt{SimulationComplete} and \texttt{SimulationError}. Both desktop and web save and load the same versioned JSON configuration schema (\texttt{formatVersion = 1}).
 
-\subsection{Descoped: external plug-ins and gRPC (team decision, 13 Dec.\ 2026)}
-DLS-REQ v1.1 originally specified external \texttt{.dll} controller plug-ins and a Python gRPC adapter (\texttt{F.21--F.25, F.27, I.12, I.13}). By team decision on 13 December 2026, all controllers are shipped built-in (LQR, Cascade PID, Swing-Up Supervisor, Open-Loop) in deterministic lockstep mode, and external plug-in / gRPC loading is formally marked \textbf{Descoped (future release)} in DLS-REQ v1.2 while preserving all requirement IDs and the clean \texttt{IController} / \texttt{ISampledController} / \texttt{IRunSupervisedController} contracts in \texttt{DipLabSim.Core}. Dead DLL scanner code and unused gRPC UI placeholders were removed cleanly from the codebase.
+\textbf{One physics, two front ends.} \texttt{LabEngine} performs the exact same numerical steps in the same order as desktop \texttt{SimulationLoop}, without threads or clocks. Automated tests verify 17-significant-digit agreement across LQR, Swing-Up, model mismatch, \texttt{LinksLost} and scenario \texttt{S7} (Section~\ref{sec:tests}).
 
-% ==================================================================== 6 THEORY
+\subsection{Descoped features: plug-ins and gRPC}
+DLS-REQ v1.1 originally specified external \texttt{.dll} plug-ins loaded into a collectible \texttt{AssemblyLoadContext} and external Python controllers over gRPC (\texttt{DLS.F.21--F.25, F.27, I.12, I.13}). By team decision on 13 December 2026, external controller loading is moved out of scope for the delivered version and marked \emph{Descoped} in DLS-REQ v1.2 (retaining all permanent requirement IDs per \S1.4). All controllers are shipped built-in (LQR, Cascade PID, Swing-Up Supervisor and Open-Loop) in deterministic lockstep mode, while keeping the clean \texttt{IController}, \texttt{ISampledController} and \texttt{IRunSupervisedController} contracts in \texttt{DipLabSim.Core}. Unused DLL scanner files and gRPC UI entries were removed.
+
+% ==================================================================== 6
 \section{Modelling and control: theory}
 
 \subsection{Model 1: Euler--Lagrange}
-With COM positions $x_1 = x + l_1\sin\theta_1$, $y_1 = l_1\cos\theta_1$, $x_2 = x + L_1\sin\theta_1 + l_2\sin\theta_2$, $y_2 = L_1\cos\theta_1 + l_2\cos\theta_2$ and lumped constants
+With the COM positions $x_1 = x + l_1\sin\theta_1$, $y_1 = l_1\cos\theta_1$, $x_2 = x + L_1\sin\theta_1 + l_2\sin\theta_2$, $y_2 = L_1\cos\theta_1 + l_2\cos\theta_2$ and the constants
 \begin{equation}
-  d_1 = M+m_1+m_2,\quad d_2 = m_1 l_1 + m_2 L_1,\quad d_3 = m_2 l_2,\quad
-  d_4 = J_1+m_1 l_1^2+m_2 L_1^2,\quad d_5 = m_2 L_1 l_2,\quad d_6 = J_2+m_2 l_2^2,
+  \begin{aligned}
+    d_1 &= M + m_1 + m_2, & d_2 &= m_1 l_1 + m_2 L_1, & d_3 &= m_2 l_2, \\
+    d_4 &= J_1 + m_1 l_1^2 + m_2 L_1^2, & d_5 &= m_2 L_1 l_2, & d_6 &= J_2 + m_2 l_2^2,
+  \end{aligned}
 \end{equation}
-the Euler--Lagrange equations yield
+the kinetic and potential energy are
+\begin{align}
+  T &= \tfrac{1}{2} d_1 \dot{x}^2 + d_2 \cos\theta_1\,\dot{x}\dot{\theta}_1 + d_3 \cos\theta_2\,\dot{x}\dot{\theta}_2 + \tfrac{1}{2} d_4 \dot{\theta}_1^2 + d_5 \cos(\theta_1-\theta_2)\,\dot{\theta}_1\dot{\theta}_2 + \tfrac{1}{2} d_6 \dot{\theta}_2^2, \\
+  V &= g\,(d_2\cos\theta_1 + d_3\cos\theta_2).
+\end{align}
+The Lagrangian $\mathcal{L} = T - V$ and $\frac{d}{dt}\frac{\partial\mathcal{L}}{\partial\dot{q}_i} - \frac{\partial\mathcal{L}}{\partial q_i} = Q_i$ give
 \begin{equation}\label{eq:eom}
   M(\boldsymbol{q})\ddot{\boldsymbol{q}} + C(\boldsymbol{q},\dot{\boldsymbol{q}})\dot{\boldsymbol{q}} + G(\boldsymbol{q}) = \boldsymbol{Q}_u + \boldsymbol{Q}_d + \boldsymbol{Q}_F,
 \end{equation}
-with $\delta = \theta_1-\theta_2$, $\boldsymbol{Q}_u=[u,0,0]^T$, $\boldsymbol{Q}_d=[-b\dot{x},-c_1\dot{\theta}_1+c_2(\dot{\theta}_2-\dot{\theta}_1),-c_2(\dot{\theta}_2-\dot{\theta}_1)]^T$, and virtual-work tip force $\boldsymbol{Q}_F = [F, FL_1\cos\theta_1, 0]^T$ (lower tip) or $[F, FL_1\cos\theta_1, FL_2\cos\theta_2]^T$ (upper tip).
+\[
+  M = \begin{bmatrix} d_1 & d_2\cos\theta_1 & d_3\cos\theta_2 \\ d_2\cos\theta_1 & d_4 & d_5\cos\delta \\ d_3\cos\theta_2 & d_5\cos\delta & d_6 \end{bmatrix},\quad
+  C\dot{\boldsymbol{q}} = \begin{bmatrix} -d_2\sin\theta_1\,\dot{\theta}_1^2 - d_3\sin\theta_2\,\dot{\theta}_2^2 \\ d_5\sin\delta\,\dot{\theta}_2^2 \\ -d_5\sin\delta\,\dot{\theta}_1^2 \end{bmatrix},\quad
+  G = -g \begin{bmatrix} 0 \\ d_2\sin\theta_1 \\ d_3\sin\theta_2 \end{bmatrix},
+\]
+with $\delta = \theta_1 - \theta_2$, $\boldsymbol{Q}_u = [u,0,0]^T$, $\boldsymbol{Q}_d = [-b\dot{x},\ -c_1\dot{\theta}_1 + c_2(\dot{\theta}_2-\dot{\theta}_1),\ -c_2(\dot{\theta}_2-\dot{\theta}_1)]^T$, and the tip force obtained by virtual work:
+\begin{equation}
+  \boldsymbol{Q}_F = \begin{cases}
+    [F,\ F L_1 \cos\theta_1,\ 0]^T & \text{lower link tip (the joint)}, \\
+    [F,\ F L_1 \cos\theta_1,\ F L_2 \cos\theta_2]^T & \text{upper link tip}.
+  \end{cases}
+\end{equation}
+The first component explains why a push on a link also moves the cart: it is coupled mechanics, not a second actuator.
 
 \subsection{Model 2: Newton--Euler}
-Writing translational balances for the upper link, lower link and cart, together with rotational moment balances about both link COMs, yields three equations affine in $(\ddot{x},\ddot{\theta}_1,\ddot{\theta}_2)$ whose eliminated form matches \eqref{eq:eom} term by term. Coding both derivations independently detects any sign or algebra mistake immediately.
+Let $\boldsymbol{P} = (P_x, P_y)$ be the force of the cart on the lower link and $\boldsymbol{R} = (R_x, R_y)$ the force of the lower link on the upper link. The translational balances give the reactions from the COM accelerations:
+\begin{equation}
+  R_x = m_2\ddot{x}_2 - F_2,\quad R_y = m_2(\ddot{y}_2 + g),\quad P_x = m_1\ddot{x}_1 + R_x - F_1,\quad P_y = m_1(\ddot{y}_1 + g) + R_y,
+\end{equation}
+where $F_1$ or $F_2$ is the tip force at the selected tip. The cart balance $M\ddot{x} = u - P_x - b\dot{x}$ and the two moment balances about the link COMs,
+\begin{align}
+  J_1\ddot{\theta}_1 &= -l_1(P_x\cos\theta_1 - P_y\sin\theta_1) - (L_1-l_1)(R_x\cos\theta_1 - R_y\sin\theta_1 - F_1\cos\theta_1) - c_1\dot{\theta}_1 + c_2(\dot{\theta}_2-\dot{\theta}_1), \\
+  J_2\ddot{\theta}_2 &= -l_2(R_x\cos\theta_2 - R_y\sin\theta_2) + (L_2-l_2)F_2\cos\theta_2 - c_2(\dot{\theta}_2-\dot{\theta}_1),
+\end{align}
+are three equations affine in $(\ddot{x},\ddot{\theta}_1,\ddot{\theta}_2)$ that reduce term by term to~\eqref{eq:eom}. They are coded independently so that a coding error in one shows up as a disagreement.
 
-\subsection{Linearisation and open-loop poles}
-At $\boldsymbol{z}=0, u=0, F=0$, $\dot{\boldsymbol{z}} = A\boldsymbol{z} + B u$ with $M_0 = M(0)$ and $\mathcal{G}=\mathrm{diag}(0, g d_2, g d_3)$ (plus viscous damping terms when $b,c_1,c_2>0$). For the reference plant, the eigenvalues are $\pm 10.388,\ \pm 4.101,\ 0,\ 0\,\text{rad/s}$. Both engines compute the full 6 eigenvalues live via cyclic reduction (eliminating $x$) + Faddeev--LeVerrier characteristic polynomial + Durand--Kerner root finding, supporting both zero and non-zero damping.
+\subsection{Linearisation}
+At $\boldsymbol{z}=0, u=0, F=0$ and zero damping, $\dot{\boldsymbol{z}} = A\boldsymbol{z} + B u$ with
+\begin{equation}
+  A = \begin{bmatrix} 0_{3\times 3} & I_3 \\ M_0^{-1}\mathcal{G} & 0_{3\times 3} \end{bmatrix},\quad
+  B = \begin{bmatrix} 0_{3\times 1} \\ M_0^{-1}[1,0,0]^T \end{bmatrix},\quad
+  M_0 = \begin{bmatrix} d_1 & d_2 & d_3 \\ d_2 & d_4 & d_5 \\ d_3 & d_5 & d_6 \end{bmatrix},\quad
+  \mathcal{G} = \mathrm{diag}(0, g d_2, g d_3).
+\end{equation}
+For the reference set, $M_0^{-1}\mathcal{G}$ has the lower-right block $\begin{bmatrix}73.575 & -33.109 \\ -58.860 & 51.152\end{bmatrix}$ and the poles are $\pm 10.388,\ \pm 4.1009,\ 0,\ 0\,\text{rad/s}$ (with damping terms included in $A$ whenever $b,c_1,c_2>0$). Both interfaces compute and display all six open-loop poles live via cyclic reduction, Faddeev--LeVerrier and Durand--Kerner root finding.
 
 \subsection{Numerical integration}
-Four fixed-step solvers advance $\dot{\boldsymbol{z}} = f(t,\boldsymbol{z},u,F)$: Forward Euler (order 1), Heun (order 2), RK4 (order 4, default), and implicit Backward Euler (order 1, damped Newton solve to $\|r\|_\infty < 10^{-10}$ within 16 iterations, throwing an explicit error rather than falling back).
+All solvers advance $\dot{\boldsymbol{z}} = f(t,\boldsymbol{z},u,F)$ by a fixed step $h$, holding inputs constant within the step:
+\begin{itemize}
+  \item \textbf{Forward Euler (order 1):} $\boldsymbol{z}_{n+1} = \boldsymbol{z}_n + h f(t_n,\boldsymbol{z}_n)$. Adds artificial energy to an undamped swing.
+  \item \textbf{Heun (order 2):} $\tilde{\boldsymbol{z}} = \boldsymbol{z}_n + h k_1$, then $\boldsymbol{z}_{n+1} = \boldsymbol{z}_n + \frac{h}{2}[k_1 + f(t_n+h,\tilde{\boldsymbol{z}})]$.
+  \item \textbf{RK4 (order 4, default):} $\boldsymbol{z}_{n+1} = \boldsymbol{z}_n + \frac{h}{6}(k_1 + 2k_2 + 2k_3 + k_4)$.
+  \item \textbf{Backward Euler (order 1, implicit):} solves $r(\boldsymbol{y}) = \boldsymbol{y} - \boldsymbol{z}_n - h f(t_n+h,\boldsymbol{y}) = 0$ by damped Newton iteration; stops explicitly if it does not converge [DLS.F.14].
+\end{itemize}
 
-\subsection{Discrete LQR at sample time $T_s$}
-The continuous model $(A,B)$ is discretised at the active controller sample time $T_s$ (default $5\,\text{ms}$) via a 12-term Taylor ZOH expansion of the augmented block matrix $\exp\!\left(\begin{bmatrix}A & B \\ 0 & 0\end{bmatrix} T_s\right)$, yielding $(A_d, B_d)$ accurate to machine precision. Iterating the discrete algebraic Riccati equation (DARE) yields $P$ and $K = (R_d + B_d^T P B_d)^{-1} B_d^T P A_d$, with $u = \mathrm{sat}_{u_{\max}}(-K(\boldsymbol{z}-\boldsymbol{z}_{\text{ref}}))$ (angle errors wrapped to $[-\pi,\pi]$). At default weights $Q=\mathrm{diag}(12,60,120,8,6,12), R=1, T_s=5\,\text{ms}$, $K=[3.20,-254.1,296.6,7.22,-9.2,42.9]$; at the DLS-TST reference weights $Q=\mathrm{diag}(10,100,100,1,1,1), R=0.1, T_s=5\,\text{ms}$, $K=[9.1894,-278.36,371.96,15.308,-4.7354,56.036]$ (\textbf{0.00\% deviation} from the MATLAB prototype).
+\subsection{LQR}
+The controller discretises $(A,B)$ at the active sample time $T_s$ (default $5\,\text{ms}$) with exact ZOH (12-term Taylor series of the augmented exponential) and minimises $J = \sum_k (\boldsymbol{e}_k^T Q_d \boldsymbol{e}_k + R_d u_k^2)$ with $\boldsymbol{e} = \boldsymbol{z} - \boldsymbol{z}_{\text{ref}}$. The gain $K = (R_d + B_d^T P B_d)^{-1} B_d^T P A_d$ follows from the discrete algebraic Riccati equation
+\begin{equation}
+  P = A_d^T P A_d - A_d^T P B_d (R_d + B_d^T P B_d)^{-1} B_d^T P A_d + Q_d,
+\end{equation}
+and the law is $u = \mathrm{sat}_{u_{\max}}(-K\boldsymbol{e})$ with angle errors wrapped to $[-\pi,\pi]$. Default weights are $Q = \mathrm{diag}(12,60,120,8,6,12), R=1, u_{\max}=80\,\text{N}$, yielding $K = [3.20,\ -254.1,\ 296.6,\ 7.22,\ -9.2,\ 42.9]$ at $T_s=5\,\text{ms}$.
 
 \subsection{Three-stage cascade PID}
-Three nested loops map $x_{\text{ref}} \to \theta_2^\ast \to \theta_1^\ast \to u$, factored algebraically from a stabilising discrete LQR baseline ($Q=\mathrm{diag}(10,50,100,7,5,10), R=1, T_s=5\,\text{ms}$), giving default gains $K_{p,x}=0.0100, K_{d,x}=0.0232$, $K_{p,2}=1.157, K_{d,2}=0.1669$, $K_{p,1}=252.11, K_{d,1}=9.39$ with anti-windup integral clamps.
+The cascade nests three loops from slow to fast:
+\begin{align}
+  \theta_{2,\text{ref}} &= s_x(K_{p,x} e_x + K_{i,x} I_x + K_{d,x} \dot{e}_x) && \text{outer: cart $\to$ upper link,} \\
+  \theta_{1,\text{ref}} &= s_2(K_{p,2} e_{\theta_2} + K_{i,2} I_{\theta_2} + K_{d,2} \dot{e}_{\theta_2}) && \text{middle: upper $\to$ lower link,} \\
+  u &= s_1(K_{p,1} e_{\theta_1} + K_{i,1} I_{\theta_1} + K_{d,1} \dot{e}_{\theta_1}) && \text{inner: lower link $\to$ force.}
+\end{align}
+Default gains are factored algebraically from a discrete LQR design ($Q=\mathrm{diag}(10,50,100,7,5,10), R=1, T_s=5\,\text{ms}$), giving $K_{p,x}=0.0100, K_{d,x}=0.0232, K_{p,2}=1.157, K_{d,2}=0.1669, K_{p,1}=252.11, K_{d,1}=9.39$. Integral terms start at zero with anti-windup clamps.
 
 \subsection{The team's innovation: the Swing-Up Supervisor}\label{sec:supervisor}
-Instead of brittle angle thresholds, \texttt{SwingUpSupervisorController} combines three layers (Figure~\ref{fig:sup}):
-\begin{enumerate}
-  \item \textbf{Lyapunov pre-gate:} Using the LQR Riccati matrix $P$, $V(\boldsymbol{z})=\boldsymbol{e}^T P \boldsymbol{e}$ is compared against $c_{\text{sat}} = u_{\max}^2 / (K P^{-1} K^T)$ ($c_{\text{sat}}=219.45$ at default $T_s=5\,\text{ms}$, $u_{\max}=80\,\text{N}$). Pre-gate $V < \alpha c_{\text{sat}}$ ($\alpha=5$) triggers capture checks.
-  \item \textbf{Predictive capture test:} A private RK4 shadow rollout ($T_h=1.5\,\text{s}$, rail-clamped, saturated LQR) accepts hand-over only if $V(\boldsymbol{z}(T_h)) < \rho V(\boldsymbol{z}(0)) + 10^{-6}$ ($\rho=0.3$), both wrapped angles remain below $\pi/2$, and $|x| < x_{\lim} - 0.4\,\text{m}$. A fast look-ahead rollout ($T_{\text{look}}=0.4\,\text{s}$) predicts approaching windows.
-  \item \textbf{Hysteretic fallback:} In \emph{Balance}, falling back to \emph{SwingUp} requires $V > \beta c_{\text{sat}}$ ($\beta=10$) or $|\theta_i|>\pi/2$ for $t_{\text{dwell}}=50\,\text{ms}$.
-\end{enumerate}
+\textbf{Problem.} Fixed angle thresholds $|\theta_1|,|\theta_2|<\theta_{\text{th}}$ ignore velocities, cart travel and actuator limits, causing early switches and missed catches. The supervisor instead answers online whether the saturated LQR will stabilise the full 6-state vector (Figure~\ref{fig:sup}).
 
 \begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[font=\footnotesize,>=Stealth,
-  m/.style={draw,rounded corners=3pt,minimum width=3.1cm,minimum height=1.0cm,align=center,thick}]
-  \node[m,draw=orange!80!black,fill=orange!10] (s) at (0,0) {\textbf{SwingUp}\\energy shaping + PFL\\look-ahead rollout};
-  \node[m,draw=dlsblue,fill=dlslight] (c) at (5.2,0) {\textbf{Capture}\\$1.5\,\text{s}$ shadow rollout\\of saturated LQR};
-  \node[m,draw=passgreen,fill=green!8] (b) at (10.4,0) {\textbf{Balance}\\unchanged LQR\\(holds upright)};
+  m/.style={draw,rounded corners=2pt,minimum width=3.1cm,minimum height=1.0cm,align=center,thick,fill=white}]
+  \node[m] (s) at (0,0) {\textbf{SwingUp}\\energy shaping + PFL\\look-ahead rollout};
+  \node[m] (c) at (5.3,0) {\textbf{Capture}\\$1.5\,\text{s}$ shadow simulation\\of the saturated LQR};
+  \node[m] (b) at (10.6,0) {\textbf{Balance}\\unchanged LQR};
   \draw[->,thick] (s) -- node[above,align=center]{$V<\alpha c_{\text{sat}}$ or\\window predicted} (c);
   \draw[->,thick] (c) -- node[above]{test passes} (b);
   \draw[->,thick] (c.south) to[bend left=22] node[below]{test fails} (s.south);
-  \draw[->,thick] (b.north) to[bend right=15] node[above]{$V>\beta c_{\text{sat}}$ or $|\theta_i|>\pi/2$ for $t_{\text{dwell}}$} (s.north);
+  \draw[->,thick] (b.north) to[bend right=15] node[above]{$V>\beta c_{\text{sat}}$ or $|\theta_i|>\pi/2$ for $t_{\text{dwell}}$ (hysteresis)} (s.north);
 \end{tikzpicture}
-\caption{Modes of \texttt{SwingUpSupervisorController}. The LQR takes over only after the predictive capture test passes.}
+\caption{Modes of \texttt{SwingUpSupervisorController}. The LQR takes over only after the capture test passes.}
 \label{fig:sup}
 \end{figure}
 
-In the 300-state Monte Carlo benchmark (Swing-Up report rev.\ 1--2), the pre-gate + predictive test achieved \textbf{1.00 precision} (0 failed switches vs.\ 78/173 for fixed angle thresholds) and \textbf{0.86 recall}. At the updated $T_s=5\,\text{ms}$ ZOH sample time and $u_{\max}=80\,\text{N}$, a full swing-up from hanging $(\pi,\pi)$ hands over to LQR at $11.92\,\text{s}$ with $|x|\le 1.367\,\text{m}$ (well inside $\pm 1.8\,\text{m}$) and settles to $|\theta|<10^{-7}\,\text{rad}$ (Figure~\ref{fig:swingup}). At $T_s=1\,\text{ms}$ it hands over at $6.29\,\text{s}$ ($|x|\le 0.92\,\text{m}$).
+\textbf{Layer 1: Lyapunov pre-gate.} Using the Riccati matrix $P$, $V(\boldsymbol{z}) = \boldsymbol{e}^T P \boldsymbol{e}$ is compared with the largest unsaturated ellipsoid level
+\begin{equation}
+  c_{\text{sat}} = \frac{u_{\max}^2}{K P^{-1} K^T},
+\end{equation}
+which equals $219.45$ for the reference plant at $T_s=5\,\text{ms}, u_{\max}=80\,\text{N}$. The pre-gate $V < \alpha c_{\text{sat}}$ ($\alpha=5$) decides when to run the shadow rollout.
 
-% ==================================================================== 7 CODE
+\textbf{Layer 2: predictive capture test.} A private Euler--Lagrange RK4 rollout ($h=5\,\text{ms}, T_h=1.5\,\text{s}$, rail-clamped to $\pm x_{\lim}$, saturated LQR) accepts hand-over only if $V(\boldsymbol{z}(T_h)) < \rho V(\boldsymbol{z}(0)) + 10^{-6}$ ($\rho=0.3$), both wrapped angles stay below $\pi/2$, and $|x| < x_{\lim} - 0.4\,\text{m}$.
+
+\textbf{Layer 3: hysteresis, fallback and look-ahead.} In \emph{Balance}, fallback to \emph{SwingUp} occurs if $V > \beta c_{\text{sat}}$ ($\beta=10$) or an angle exceeds $\pi/2$ for $t_{\text{dwell}}=50\,\text{ms}$. A fast-forward rollout ($h=10\,\text{ms}, T_{\text{look}}=0.4\,\text{s}$) predicts approaching capture windows.
+
+\textbf{Swing-up law.} Pendulum energy in the cart frame and desired cart acceleration are
+\begin{align}
+  E_p &= \tfrac{1}{2}(d_4\dot{\theta}_1^2 + d_6\dot{\theta}_2^2) + d_5\cos(\theta_1-\theta_2)\dot{\theta}_1\dot{\theta}_2 + g(d_2\cos\theta_1 + d_3\cos\theta_2),\quad E_{\text{up}} = g(d_2+d_3), \\
+  a &= \mathrm{sat}_{a_{\max}}\!\big(k_E(E_p - E_{\text{up}})w + a_{\text{align}} + a_{\text{cart}} + a_{\text{kick}}\big),
+\end{align}
+with $w = d_2\cos\theta_1\,\dot{\theta}_1 + d_3\cos\theta_2\,\dot{\theta}_2$, phase alignment $a_{\text{align}}$, soft rail repulsion $a_{\text{cart}}$ scaled to $x_{\lim}$, and smooth start-up kick $a_{\text{kick}}$. Collocated PFL solves the $2\times 2$ link rows for $\ddot{\theta}_1,\ddot{\theta}_2$ and recovers $u$ clipped to $\pm u_{\max}$.
+
+\textbf{Evidence.} Table~\ref{tab:mc} repeats the 300-state Monte Carlo benchmark (Swing-up report rev.\ 1--2): the predictive rule never switched too early (1.00 precision) and found $85\text{--}86\%$ of catchable states, compared to $44\%$ failed switches for fixed angle thresholds. At the default $T_s=5\,\text{ms}$ ZOH sample time and $u_{\max}=80\,\text{N}$, a run from hanging $(\pi,\pi)$ hands over to the LQR at $11.92\,\text{s}$ with $|x|\le 1.367\,\text{m}$ and stays upright indefinitely (Figure~\ref{fig:swingup}); at $T_s=1\,\text{ms}$ it hands over at $6.29\,\text{s}$ ($|x|\le 0.92\,\text{m}$).
+
+\begin{table}[htbp]
+\centering
+\caption{Switching criteria on 300 Monte Carlo states (Swing-up report, revisions 1 and 2).}
+\label{tab:mc}
+\small
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+ & \multicolumn{4}{c}{Python prototype (142 catchable)} & \multicolumn{4}{c}{C\# (147 catchable)} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+Criterion & Sw. & Failed & Prec. & Rec. & Sw. & Failed & Prec. & Rec. \\
+\midrule
+Fixed angles, $|\theta_i| < 0.3\,\text{rad}$ & 182 & 80 & 0.56 & 0.72 & 173 & 78 & 0.55 & 0.65 \\
+Lyapunov gate only, $V < c_{\text{sat}}$ & 70 & 0 & 1.00 & 0.49 & 82 & 0 & 1.00 & 0.56 \\
+Pre-gate ($\alpha=5$) + predictive test & 121 & 0 & 1.00 & 0.85 & 127 & 0 & 1.00 & 0.86 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==================================================================== 7
 \section{From equations to code}
 
-\subsection{Models and solvers}
-\texttt{NonlinearEulerLagrangePlant} solves the $3\times 3$ symmetric system via its analytical adjugate with zero heap allocation; \texttt{NewtonEulerPlant} evaluates its affine balance residual at zero and the three unit acceleration vectors, solving the resulting $3\times 3$ system on \texttt{stackalloc} memory. Both engines share identical implementations.
+\subsection{Model 1: solving $M\ddot{\boldsymbol{q}} = \boldsymbol{r}$ without a matrix object}
+\texttt{NonlinearEulerLagrangePlant.ComputeDerivatives} builds the right-hand side and solves the symmetric $3\times 3$ system analytically with its adjugate on stack scalars:
+\begin{lstlisting}
+double a = D1, b = D2 * c1, c = D3 * c2, d = D4, e = D5 * Math.Cos(delta), f = D6;
+double tau1 = force * L1 * c1;
+double tau2 = DisturbanceTarget == DisturbanceTarget.UpperLinkTip ? force * L2 * c2 : 0;
+double r0 = u + force - B * s.Dx + D2 * Math.Sin(s.Theta1) * s.DTheta1 * s.DTheta1
+          + D3 * Math.Sin(s.Theta2) * s.DTheta2 * s.DTheta2;
+double r1 = tau1 - C1 * s.DTheta1 + relativeDamping
+          - D5 * sinDelta * s.DTheta2 * s.DTheta2 + D2 * Gravity * Math.Sin(s.Theta1);
+double r2 = tau2 - relativeDamping
+          + D5 * sinDelta * s.DTheta1 * s.DTheta1 + D3 * Gravity * Math.Sin(s.Theta2);
+double a11 = d * f - e * e, a12 = c * e - b * f, a13 = b * e - c * d;
+double a22 = a * f - c * c, a23 = b * c - a * e, a33 = a * d - b * b;
+double det = a * a11 + b * a12 + c * a13;
+derivative = new(s.Dx, s.DTheta1, s.DTheta2,
+    (a11 * r0 + a12 * r1 + a13 * r2) / det,
+    (a12 * r0 + a22 * r1 + a23 * r2) / det,
+    (a13 * r0 + a23 * r1 + a33 * r2) / det);
+\end{lstlisting}
 
-\subsection{One engine step (identical in desktop and web)}
-At every fixed step $dt$, both \texttt{SimulationLoop} and \texttt{LabEngine} execute the exact same sequence:
+\subsection{Model 2: balances solved as an affine system}
+\texttt{NewtonEulerPlant} evaluates its balance residual at zero and at the three unit acceleration vectors, building and solving the $3\times 3$ system on \texttt{stackalloc} memory:
+\begin{lstlisting}
+Residual(s, u, force, 0, 0, 0, baseline);
+for (int j = 0; j < 3; j++) {
+    Residual(s, u, force, j == 0 ? 1 : 0, j == 1 ? 1 : 0, j == 2 ? 1 : 0, column);
+    for (int i = 0; i < 3; i++) matrix[i * 3 + j] = column[i] - baseline[i];
+}
+for (int i = 0; i < 3; i++) rhs[i] = -baseline[i];
+SmallLinearSystem.Solve(matrix, rhs, 3);
+\end{lstlisting}
+
+\subsection{Solvers}
+Each solver implements \texttt{IOdeSolver.Step(plant, state, u, F, h)}. Backward Euler starts from a forward-Euler guess, forms a finite-difference Jacobian, halves the Newton step until the residual decreases, accepts $\|r\|_\infty < 10^{-10}$ within 16 iterations, and throws an explicit non-convergence error otherwise [DLS.F.14].
+
+\subsection{One engine step}
+The order of operations in \texttt{SimulationLoop} (desktop) and \texttt{LabEngine} (web) is identical:
 \begin{enumerate}
-  \item Fire any deterministic JSON scenario events scheduled at step $k$ (\texttt{setReference}, \texttt{pushLink}, \texttt{pulseCart}, \texttt{setManualCartForce}), and apply pending live inputs (new pulse replaces active pulse, lasting $\lceil \tau/dt \rceil$ whole steps [DLS.F.9]).
-  \item Evaluate the upright run supervisor (active for LQR/Cascade PID; opted out via \texttt{IRunSupervisedController} for Open-Loop and Swing-Up): if $|\theta_1|$ or $|\theta_2| > 30^\circ$, latch \texttt{SimulationRunState.LinksLost} and hold $u_{\text{ctrl}} = 0\,\text{N}$ while integration continues [DLS.F.32].
-  \item On ZOH sampling boundaries ($k \bmod (T_s/dt) == 0$), invoke \texttt{IController.ComputeControlInput}; any exception or non-finite return transitions immediately to \texttt{StoppedOnFault} naming controller, time and cause [DLS.F.28].
-  \item Clip total force $u = \mathrm{clip}(u_{\text{ctrl}} + u_{\text{manual}} + u_{\text{pulse}},\ \pm u_{\max})$ [DLS.F.7].
-  \item Advance one solver step; enforce track stops $|x|\le x_{\lim}$ (zeroing velocity into the stop) [DLS.F.6].
-  \item Check every state component for non-finite/diverged values, reporting exact time and variable name if tripped [DLS.F.18]; record into the bounded uniform-spacing \texttt{RunLog} and preserve interval peak pulses when downsampling to output frames [DLS.I.4, P.9].
+  \item fire due JSON scenario events and apply pending live inputs (a new pulse replaces an active one and lasts $\lceil \tau/h \rceil$ whole steps [DLS.F.9]);
+  \item evaluate upright supervision (for LQR/Cascade PID): if $|\theta_1|$ or $|\theta_2| > 30^\circ$, latch \texttt{SimulationRunState.LinksLost} and hold $u_{\text{ctrl}} = 0\,\text{N}$ while integration continues [DLS.F.32];
+  \item on ZOH sampling steps ($k \bmod (T_s/h) == 0$), invoke the controller; any exception or non-finite output transitions immediately to \texttt{StoppedOnFault} naming controller, time and cause [DLS.F.28];
+  \item clip total force $u = \mathrm{clip}(u_{\text{ctrl}} + u_{\text{manual}} + u_{\text{pulse}},\ \pm u_{\max})$ [DLS.F.7];
+  \item advance one solver step and enforce track stops $|x|\le x_{\lim}$ (zeroing inward velocity) [DLS.F.6];
+  \item check every state component for non-finite values (naming exact time and variable on fault [DLS.F.18]), log to bounded \texttt{RunLog} and preserve $1\,\text{ms}$ pulse peaks across output intervals [DLS.I.4, P.9].
 \end{enumerate}
 
 \subsection{LQR design in code}
-\texttt{DpcLinearizer.SolveLqrGains} builds $(A,B)$, discretises at the active \texttt{sampleTime} ($T_s$, default $5\,\text{ms}$) via a 12-term Taylor ZOH expansion using \texttt{stackalloc} arrays, and iterates the DARE until $\max_j |\Delta K_j| < 10^{-8}$. The previous $h=2.5\,\text{ms}$ mismatch noted in Revision~1 is completely resolved (\texttt{IT.13} now shows \textbf{0.00\%} deviation from the MATLAB reference).
+\texttt{DpcLinearizer.SolveLqrGains} forms $(A,B)$ (using either the simulated plant or an independent controller-side plant model), discretises at the active \texttt{sampleTime} ($T_s$, default $5\,\text{ms}$) via a 12-term Taylor ZOH expansion on \texttt{stackalloc} buffers, and iterates the DARE until $\max_j |\Delta K_j| < 10^{-8}$. The control law is a single dot product:
+\begin{lstlisting}
+double u = -(_kx * ex + _kTheta1 * WrapAngle(eTheta1) + _kTheta2 * WrapAngle(eTheta2)
+           + _kDx * edx + _kDTheta1 * edTheta1 + _kDTheta2 * edTheta2);
+return Math.Clamp(u, -_maxForce, _maxForce);
+\end{lstlisting}
+Because the design uses exact ZOH discretisation at $T_s=5\,\text{ms}$, the computed gain vector matches the MATLAB prototype in \texttt{DLS.IT.13} to \textbf{0.00\%} deviation.
 
-% ==================================================================== 8 INTERFACES
+\subsection{Supervisor in code}
+\texttt{SwingUpSupervisorController} implements \texttt{ISampledController} and \texttt{IRunSupervisedController} (opting out of the $30^\circ$ upright cutoff). All shadow-plant and rollout buffers are pre-allocated in \texttt{Initialize}, and automated tests assert 0 bytes allocated over 1000 ticks across all modes.
+
+% ==================================================================== 8
 \section{Interfaces}
 
 \subsection{Form-based desktop interface (WPF)}
-The updated WPF desktop interface (Figure~\ref{fig:desktop_ui}) achieves full feature parity with the web laboratory while maintaining crisp usability at $1366\times 768$ [DLS.I.9] and locale-invariant decimal formatting even under Turkish (\texttt{tr-TR}) locale [DLS.I.8]:
-\begin{itemize}
-  \item \textbf{Top bar:} Plant, Controller, Solver, $dt$, $T_s$ sample time, \texttt{Play/Pause}, \texttt{Step} (single-step advance, \texttt{AT.18}), \texttt{Reset}, \texttt{Save}/\texttt{Load} JSON (\texttt{formatVersion = 1}, cross-compatible with web), \texttt{CSV} export, and \texttt{PNG} export.
-  \item \textbf{Left 4-tab panel:} \emph{Plant} (15 parameters including $x_{\lim}, u_{\max}$, live open-loop poles, per-field red validation warnings \texttt{AT.14}), \emph{Controller} (gains summary, optional separate controller plant model \texttt{AT.9}, Auto-Calculate), \emph{Initial State} (presets and live rig sliders), and \emph{Forces} (live cart reference $x_{\text{ref}}$ slider + $\pm 0.5\,\text{m}$ presets, manual/pulse cart forces, link-tip pushes, and JSON scenario playback with built-in \texttt{S7}).
-  \item \textbf{Right workspace:} Hardware-accelerated SkiaSharp 2D rig with HUD, disturbance arrows, \texttt{BALANCED} / \texttt{LINKS LOST} / \texttt{FAULT} status and Swing-Up switch panel; three synchronised ScottPlot scopes with peak-preserving $1\,\text{ms}$ pulse visibility and Y-axis zoom.
-\end{itemize}
+The desktop interface (Figure~\ref{fig:desktop_ui}) has four regions and full parity with the web laboratory: (1)~the top bar with \emph{Plant}, \emph{Controller}, \emph{Solver}, $dt$, $T_s$, \emph{Play/Pause}, \emph{Step} (single step), \emph{Reset}, \emph{Speed}, JSON \emph{Save/Load} (\texttt{formatVersion = 1}), \emph{CSV} and \emph{PNG} export; (2)~a left panel with \emph{Plant} (15 parameters including $x_{\lim}, u_{\max}$, live open-loop poles, per-field validation errors), \emph{Controller} (live gains, separate controller plant toggle, Auto-Calculate), \emph{Initial State} and \emph{Forces} (live $x_{\text{ref}}$, manual/pulse cart forces, tip pushes, JSON scenarios); (3)~the SkiaSharp animated rig with culture-invariant telemetry HUD and status badge; and (4)~three synchronised ScottPlot scopes with peak-preserving pulse visibility.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\linewidth]{../test-results/i9_desktop_1366x768.png}
-\caption{Updated WPF desktop interface captured at $1366\times 768$ (\texttt{I.9} verification): top bar with $T_s$, \texttt{Step}, JSON \texttt{Save}/\texttt{Load} and \texttt{CSV} export; Plant tab displaying live open-loop poles ($\pm 10.388, \pm 4.101, 0, 0\,\text{rad/s}$); invariant decimal formatting (\texttt{I.8}); SkiaSharp rig and ScottPlot scopes.}
+\caption{WPF desktop interface captured at $1366\times 768$ (\texttt{I.9} verification): top bar with $T_s$, \texttt{Step}, JSON \texttt{Save/Load} and \texttt{CSV} export; Plant tab displaying live open-loop poles ($\pm 10.388, \pm 4.101, 0, 0\,\text{rad/s}$); invariant decimal formatting (\texttt{I.8}); SkiaSharp rig and three ScottPlot scopes.}
 \label{fig:desktop_ui}
 \end{figure}
 
 \subsection{Web interface}
-The React 19 / TypeScript web laboratory (Figures~\ref{fig:web_ui}--\ref{fig:web_swingup}) mirrors the exact desktop layout in any modern browser, adding Plotly dual-axis zoom/pan/PNG toolbars, min/max bucket decimation so $1\,\text{ms}$ pulses never disappear when zoomed out, live open-loop poles, separate controller plant toggle, \texttt{T\_final} (empty = unbounded live run), \texttt{CSV} export, and JSON scenario upload/S7 replay.
+The web interface reproduces the desktop layout in the browser (Figures~\ref{fig:web_idle}--\ref{fig:web_sw}), running strictly at $1\times$ real time with Plotly dual-axis zoom/pan/PNG toolbars, min/max decimation for $1\,\text{ms}$ pulse visibility, unbounded \texttt{T\_final} (when left empty), live open-loop poles, separate controller plant toggle, JSON config/scenario support and SI CSV export.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.95\linewidth]{../lab-guide/img/overview.png}
-\caption{Web laboratory interface before a run (LQR, perturbed start) showing the top transport bar, four-tab parameter sidebar, SVG rig with telemetry HUD, and three synchronised Plotly scopes.}
-\label{fig:web_ui}
+\includegraphics[width=0.95\linewidth]{fig/fig6_web_idle.png}
+\caption{Web laboratory before a run (LQR, perturbed start).}
+\label{fig:web_idle}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\begin{minipage}{0.49\linewidth}\includegraphics[width=\linewidth]{../lab-guide/img/e4_swingup.png}\end{minipage}\hfill
-\begin{minipage}{0.49\linewidth}\includegraphics[width=\linewidth]{../lab-guide/img/e4_balance.png}\end{minipage}
-\caption{Swing-up from hanging in the web laboratory. Left: \emph{SwingUp} mode scanning for the next capture window. Right: \emph{Balance} mode with LQR locked ($V/c_{\text{sat}} = 0.00$).}
-\label{fig:web_swingup}
+\includegraphics[width=0.95\linewidth]{fig/fig7_web_push.png}
+\caption{Web laboratory during an LQR run, after a $2\,\text{N}$, $0.1\,\text{s}$ push at the upper link tip; the Forces tab shows live reference, cart force, cart pulse and link disturbance controls.}
+\label{fig:web_push}
 \end{figure}
 
-% ==================================================================== 9 & 10 DOCS & LAB GUIDE
-\section{Design documentation and student laboratory guide}
-The project document set spans the full V model: \emph{Reports 1--2}, \texttt{DLS-REQ v1.1} + \texttt{v1.2} change record, \texttt{DLS-CON}, \texttt{DLS-TST v1.0} + \texttt{v1.1} change record, \emph{Open-Loop Progress Report}, \emph{Controller Design Report}, \emph{Swing-Up Switching Design Report (rev.\ 1--2)}, \texttt{DLS-LAB v1.1} (\texttt{docs/lab-guide/DLS-LAB\_lab\_guide.tex}, updated for $T_s=5\,\text{ms}$ ZOH and verified via \texttt{tools/LabGuideCheck}), \texttt{README.md}, and this report. Appendix~\ref{app:lab} provides a condensed English lab sheet synced to \texttt{DLS-LAB v1.1}.
+\begin{figure}[htbp]
+\centering
+\begin{minipage}{0.49\linewidth}\includegraphics[width=\linewidth]{fig/fig8a_swingup.png}\end{minipage}\hfill
+\begin{minipage}{0.49\linewidth}\includegraphics[width=\linewidth]{fig/fig8b_balance.png}\end{minipage}
+\caption{Swing-up from hanging in the web laboratory. Left: \emph{SwingUp} mode scanning for the next LQR window. Right: \emph{Balance}, LQR locked ($V/c_{\text{sat}} = 0.00$).}
+\label{fig:web_sw}
+\end{figure}
 
-% ==================================================================== 11 TESTS
+\subsection{Week-2 browser prototype}
+Before the C\# code existed, the team built a browser prototype of the Euler--Lagrange model with discrete LQR, used to fix the model, the parameters and the interface ideas (Figure~\ref{fig:proto}). It is the origin of both the desktop layout and the web laboratory.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.82\linewidth]{fig/fig9_week2_proto.png}
+\caption{Week-2 browser prototype (Turkish labels): controls, animation, angle, cart, force and energy-deviation plots.}
+\label{fig:proto}
+\end{figure}
+
+% ==================================================================== 9
+\section{Design documentation}
+
+\subsection{The document set}
+\begin{table}[htbp]
+\centering
+\caption{Project documents and their place in the V model.}
+\label{tab:docs}
+\small
+\begin{tabular}{@{}p{4.3cm}p{2.3cm}p{8.2cm}@{}}
+\toprule
+Document & Status & Content \\
+\midrule
+Report 1 & Week 1 & literature, Euler--Lagrange model, sampling time \\
+Report 2 (revised) & Week 2 & both models, equivalence, parameters, linearisation, LQR, prototypes \\
+DLS-REQ v1.1 + v1.2 record & 14 Nov. / 13 Dec. & 68 requirements, needs, traceability, v1.2 change record \\
+DLS-CON & separate & concept design: components and interfaces \texttt{DLS.IF.1--11} \\
+DLS-TST v1.0 + v1.1 record & 8 Nov. / 13 Dec. & integration and acceptance tests, demonstrations, inspections \\
+Open-loop progress report & 25 Oct. & physics, solvers, engine, first verification \\
+Controller design report & 14 Nov. & LQR, cascade PID, Riccati solver \\
+Swing-up design report rev.\ 1, 2 & 14 / 23 Nov. & supervisor design, prototype, C\# implementation, comparison \\
+DLS-LAB v1.1 & 13 Dec. & student lab guide for the web and desktop lab (English) \\
+\textbf{This report} & Dec. & final design summary (DLS-DES content) and test report (DLS-TRP) \\
+README files & repository & build and run instructions, web API contract, parity measurements \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Content of the final design}
+Sections 5--7 form the final design description. In summary: \textbf{Components} (\texttt{Core}, \texttt{Physics}, \texttt{Engine}, \texttt{UI}, \texttt{Simulation}, \texttt{Api}, \texttt{Web}); \textbf{Interfaces} (\texttt{IPlant}, \texttt{IOdeSolver}, \texttt{IController}, \texttt{ISampledController}, \texttt{IRunSupervisedController}, \texttt{IConfigurableComponent}, \texttt{SimulationFrame}, \texttt{SimulationScenario}); \textbf{Behaviour} (fixed-step loop, ZOH at $T_s$, newest-frame channel, bounded \texttt{RunLog} with peak preservation, rail stop $\pm x_{\lim}$, actuator limit $\pm u_{\max}$, upright \texttt{LinksLost} and \texttt{StoppedOnFault}); and \textbf{Design rules} (SI units, 0-byte hot-path allocation, dependency direction towards \texttt{Core}, culture-invariant formatting).
+
+% ==================================================================== 10
+\section{Laboratory guide for students}
+The student lab guide is DLS-LAB (\texttt{docs/lab-guide/DLS-LAB\_lab\_guide.tex}, version 1.1, with compiled PDF). It leads a student from installation and a numbered tour of the screen to four experiments: (1)~open-loop dynamics, models and solvers; (2)~LQR balancing, disturbances, reference step and weight $R$; (3)~cascade PID with integral action and Auto-Calculate; and (4)~swing-up from hanging with the supervisor. Every expected value is computed directly by \texttt{tools/LabGuideCheck} running \texttt{LabEngine} at $dt=1\,\text{ms}, T_s=5\,\text{ms}$ ZOH, $u_{\max}=80\,\text{N}$. Appendix~\ref{app:lab} condenses the guide.
+
+% ==================================================================== 11
 \section{Tests and results}\label{sec:tests}
 
-\subsection{Test approach and reference computer (C.5)}
-All verification suites were executed in \textbf{Release} configuration on 13 December 2026 on the reference computer [DLS.C.5]:
-\begin{itemize}
-  \item \textbf{Hardware \& OS:} AMD64 Family 25 Model 68 (16 logical processors, x64), Windows 11 (\texttt{Microsoft Windows NT 10.0.26300.0}), .NET SDK \texttt{10.0.402} / Runtime \texttt{10.0.13}.
-  \item \textbf{Drivers:} \texttt{DipLabSim.Numerics.Tests}, \texttt{DipLabSim.Tests} (real Windows STA threads), \texttt{DipLabSim.WebVerification.Tests} (in-process ASP.NET Core + SignalR), and \texttt{tools/TestHarness} (\texttt{docs/test-results/results.json}, \texttt{run\_final.txt}).
-\end{itemize}
+\subsection{Test approach}
+Three kinds of evidence were collected on the current code (\texttt{master}, tag \texttt{v1.2.0}, Release configuration, 13 December 2026) on the reference computer [DLS.C.5]: AMD64 Family 25 Model 68 (16 logical processors, x64), Windows 11 (\texttt{10.0.26300.0}), .NET SDK \texttt{10.0.402} / Runtime \texttt{10.0.13}:
+\begin{enumerate}
+  \item \textbf{Automated suites in the repository:} \texttt{DipLabSim.Numerics.Tests}, \texttt{DipLabSim.Tests} (WPF on real Windows STA threads), and \texttt{DipLabSim.WebVerification.Tests} (17-digit parity, REST/CSV, live 30\,s SignalR run).
+  \item \textbf{Test campaign against DLS-TST v1.1:} \texttt{tools/TestHarness} (\texttt{docs/test-results/results.json}, \texttt{run\_final.txt}) exercising all integration, acceptance and demonstration checks against the product's own engine with RK4 at $1\,\text{ms}$ and ZOH sampling at $T_s = 5\,\text{ms}$.
+  \item \textbf{Demonstrations and inspections:} UI layout ($1366\times 768$, \texttt{I.9}), Turkish locale formatting (\texttt{tr-TR}, \texttt{I.8}), pole display (\texttt{DM.5}), dependency rules (\texttt{IN.1}) and SI units (\texttt{IN.6}).
+\end{enumerate}
 
 \subsection{Automated suites}
 \begin{table}[htbp]
 \centering
-\caption{Automated test suites (13 December 2026, Windows 11, .NET 10.0.13, Release).}
+\caption{Automated test suites (Windows 11, .NET 10.0.13, Release).}
 \label{tab:suites}
 \small
-\begin{tabular}{@{}p{4.6cm}p{2.3cm}p{7.8cm}@{}}
+\begin{tabular}{@{}p{4.6cm}p{2.4cm}p{7.8cm}@{}}
 \toprule
 Suite & Result & Remarks \\
 \midrule
-\texttt{DipLabSim.Numerics.Tests} & \textcolor{passgreen}{\textbf{74 / 74 passed}} & Models, solvers, convergence order, zero allocation, ZOH $T_s$, LQR, PID, Swing-Up, \texttt{RunLog}/CSV, JSON scenarios, \texttt{LinksLost}, fault states (2\,s). \\
-\texttt{DipLabSim.Tests} (WPF STA) & \textcolor{passgreen}{\textbf{20 / 20 passed}} & Desktop UI on real STA threads: \texttt{tr-TR} culture invariance (\texttt{I.8}), $1366\times 768$ fit (\texttt{I.9}), 60-pass smooth render (\texttt{AT.13}), per-field validation (\texttt{AT.14}), live $x_{\text{ref}}$, JSON Save/Load, \texttt{Step} (7\,s). \\
-\texttt{DipLabSim.WebVerification.Tests} & \textcolor{passgreen}{\textbf{11 / 11 passed}} & 17-digit desktop/web parity (LQR, Swing-Up, mismatch, \texttt{LinksLost}, S7), REST/CSV/1\,ms pulse, unbounded live run, live 30\,s SignalR pace (3001 frames, 0 pause batches, \texttt{P.5} worst drift $0.304\% \le 1\%$). \\
-\texttt{DipLabSim.Web} (\texttt{npm run build}) & \textcolor{passgreen}{\textbf{0 errors}} & TypeScript \texttt{tsc -b} + Vite production bundle clean. \\
+\texttt{DipLabSim.Numerics.Tests} & \textbf{74 / 74 passed} & model agreement, energy--power balance, solver order, backward-Euler failure, zero allocation, ZOH $T_s$, LQR, PID, supervisor, \texttt{RunLog}/CSV, JSON scenarios, \texttt{LinksLost}, fault states (2\,s) \\
+\texttt{DipLabSim.Tests} (WPF STA) & \textbf{20 / 20 passed} & WPF ViewModels and \texttt{MainWindow} on real STA threads: \texttt{tr-TR} invariant formatting (\texttt{I.8}), $1366\times 768$ fit (\texttt{I.9}), 60-pass render (\texttt{AT.13}), per-field validation (\texttt{AT.14}), live $x_{\text{ref}}$, JSON Save/Load, \texttt{Step} (7\,s) \\
+\texttt{DipLabSim.WebVerification.Tests} & \textbf{11 / 11 passed} & 17-digit desktop/web parity (LQR, Swing-Up, mismatch, \texttt{LinksLost}, S7), REST/CSV/1\,ms pulse, unbounded live run, live 30\,s SignalR run (3001 frames, 0 pause batches, \texttt{P.5} worst drift $0.304\% \le 1\%$) \\
+\texttt{DipLabSim.Web} (\texttt{npm run build}) & \textbf{0 errors} & TypeScript \texttt{tsc -b} and Vite production build \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Integration tests (DLS.IT)}
-\begin{longtable}{@{}p{1.2cm}p{2.8cm}p{4.2cm}p{5.0cm}p{1.6cm}@{}}
-\caption{Integration tests of DLS-TST v1.1 measured on the product code (Release, 13 Dec.\ 2026).}\label{tab:it}\\
+\begin{longtable}{@{}p{1.2cm}p{2.7cm}p{4.3cm}p{5.0cm}p{1.6cm}@{}}
+\caption{Integration tests of DLS-TST v1.1: expected and measured on the product's code (Release).}\label{tab:it}\\
 \toprule
 Test & Name & Expected (DLS-TST v1.1) & Measured & Verdict \\
 \midrule
@@ -558,122 +722,132 @@ Test & Name & Expected (DLS-TST v1.1) & Measured & Verdict \\
 \bottomrule
 \endlastfoot
 IT.1 & Accelerations at upright & $u=10\,\text{N}$, $F=2\,\text{N}$ lower/upper (rel.\ $10^{-4}$) & Worst rel.\ dev.\ $3.71\times 10^{-5}$; Models 1 \& 2 identical & \Pass \\
-IT.2 & Linearisation & $\pm 10.388, \pm 4.1009, 0, 0$ ($\pm 10^{-3}$); displayed & Worst dev.\ $3.08\times 10^{-5}$; $L_2=0.6\,\text{m}\to 9.598, 4.245$; live in both UIs (DM.5) & \Pass \\
-IT.3 & Model agreement & 1000 random damped states, both tips ($\le 10^{-9}$) & Worst rel.\ diff.\ $4.81\times 10^{-13}$ & \Pass \\
-IT.4 & Equilibria & 4 solvers, $10\,\text{s}$: upright $0$, hanging $\le 10^{-9}$ & Deviation exactly $0$ across all 4 solvers & \Pass \\
-IT.5 & Open-loop departure (S1) & $0.5\,\text{s}$ state ($\pm 0.5\%$); $|\theta|>0.5$ at $0.5975\,\text{s}$; $\theta_1(1\,\text{s})=3.3541$ & $-0.02358, 0.24395, -0.17193$; $0.5980\,\text{s}$; $3.3541\,\text{rad}$ (unwrapped) & \Pass \\
-IT.6 & Solver order & Ratios $2, 2, 4, 16 \pm 10\%$ & FE $2.04$, BE $1.96$, Heun $3.97$, RK4 $15.62$; $10\,\mu\text{s}$ ref within $4.9\times 10^{-7}$ & \Pass \\
-IT.7 & Energy & $E_0=7.3900\,\text{J}$; RK4 $5\,\text{s}$ drift $\le 10^{-5}\,\text{J}$ & $E_0=7.3900\,\text{J}$; drift $1.51\times 10^{-6}\,\text{J}$; power balance err $6.57\times 10^{-9}$ & \Pass \\
-IT.8 & Pulses & $0.1\,\text{s}\to 100$, $1.5\,\text{ms}\to 2$ steps, replacement & Exact $100$ and $2$ steps; replacement on next step (tip \& cart) & \Pass \\
-IT.9 & Track \& actuator limits & Stop at $\pm x_{\lim}$; $\pm 100\,\text{N}\to \pm 80\,\text{N}$; editable $x_{\lim}, u_{\max}$ & Stops at $1.8000\,\text{m}$ (0 inward vel.), custom $1.0000\,\text{m}$; clips to $\pm 80\,\text{N}$ and custom $30\,\text{N}$ & \Pass \\
-IT.10 & Sampling \& hold & $T_s=5\,\text{ms}\to 200$ calls/s; $10\,\text{ms}\to 100$; $4.5\,\text{ms}$ rejected & Exact $200$ and $100$ calls, exact spacing; $4.5, 0.5, 60\,\text{ms}$ rejected & \Pass \\
-IT.11 & Modes A/B & External Mode B & Built-in lockstep (Mode A) only; no external controllers & \Descoped \\
-IT.12 & Determinism & S7 twice identical & $12\,001$ samples bit-identical; 17-digit desktop/web parity & \Pass \\
-IT.13 & LQR design & $K=[9.1894,-278.36,371.96,15.308,-4.7354,56.036]$ ($\pm 0.5\%$); ctrl $m_2$ updates $K$ only & Exact match (\textbf{0.00\%} worst dev.); ctrl $m_2=0.9\,\text{kg}$ updates $K_{\theta_2}: 371.96\to 400.75$ & \Pass \\
-IT.14--15 & Plug-in loader, gRPC & External controllers & Out of scope (13 Dec.\ 2026 team decision) & \Descoped \\
-IT.16 & Controller faults & Stop on exception / NaN with fault state & \texttt{StoppedOnFault} at $t=0.500\,\text{s}$ naming controller, time and cause & \Pass \\
-IT.17 & Supervision (links lost) & \texttt{LinksLost} at $30^\circ$, $u=0$; open-loop unaffected & S6 ($3\,\text{N}$): lost at $1.187\,\text{s}$, next 3813 samples \texttt{LinksLost} with $\max|u|=0.0\,\text{N}$ & \Pass \\
-IT.18 & Numerical faults & Stop naming time \& variable; explicit BE failure & Stops at $0.500\,\text{s}$ naming \texttt{dtheta2/dt}; explicit BE non-convergence message & \Pass \\
-IT.19 & Configuration files & \texttt{formatVersion=1}, round-trip, reject bad/v99 & Exact round-trip on both UIs; rejects non-JSON, missing $m_2$, out-of-range, $l_1>L_1$, \texttt{v99} & \Pass \\
-IT.20 & No allocation & $0$ bytes over $10\,000$ steps (8 model--solver pairs) & \textbf{0 bytes} allocated across all 8 pairs, controllers and supervisor & \Pass \\
-IT.21 & Computation speed & $10\,\text{s}$ closed-loop run $< 200\,\text{ms}$ & \textbf{89.6\,ms} in Release (1001 frames) & \Pass \\
-IT.22 & Bounded log & $30\,\text{min}$ run bounded; unbounded live run & $1800\,\text{s}$ in $1.03\,\text{s}$, $180\,001$ uniform samples, $18.8\,\text{MB}\le 42\,\text{MB}$; live $T_{\text{final}}=0$ accepted & \Pass \\
-IT.23 & Core without window & Numerical tests on Linux in CI & \texttt{ubuntu-latest} CI job passes & \Pass \\
+IT.2 & Linearisation & poles $\pm 10.388, \pm 4.1009, 0, 0$ ($\pm 10^{-3}$); displayed & Worst dev.\ $3.08\times 10^{-5}$; $L_2=0.6\,\text{m}\to 9.598, 4.245$; live in both UIs (DM.5) & \Pass \\
+IT.3 & Model agreement & 1000 random states with damping and both tips ($\le 10^{-9}$) & Max.\ relative difference $4.81\times 10^{-13}$ & \Pass \\
+IT.4 & Equilibria & upright $0$; hanging $\le 10^{-9}$ of $\pi$; 4 solvers, $10\,\text{s}$ & All four solvers: deviation exactly $0$ in both cases & \Pass \\
+IT.5 & Open-loop departure (S1) & $0.5\,\text{s}$ ($\pm 0.5\%$); $|\theta|>0.5$ at $0.5975\,\text{s}$; $\theta_1(1\,\text{s})=3.3541$ & $-0.02358, 0.24395, -0.17193$; $0.5980\,\text{s}$; $3.3541\,\text{rad}$ (unwrapped) & \Pass \\
+IT.6 & Order of solvers & ratios $2, 2, 4, 16 \pm 10\%$ & FE $2.04$, BE $1.96$, Heun $3.97$, RK4 $15.62$; $10\,\mu\text{s}$ ref within $4.9\times 10^{-7}$ & \Pass \\
+IT.7 & Energy & $E_0=7.3900\,\text{J}$; $|E-E_0|\le 10^{-5}\,\text{J}$ (RK4, $5\,\text{s}$) & $E_0=7.3900\,\text{J}$; drift $1.51\times 10^{-6}\,\text{J}$; power balance err $6.57\times 10^{-9}$ & \Pass \\
+IT.8 & Pulses & $0.1\,\text{s}\to 100$ steps, $1.5\,\text{ms}\to 2$ steps, replacement & Exact $100$ and $2$ steps; replacement ok (tip \& cart) & \Pass \\
+IT.9 & Track and actuator limit & stop at $\pm x_{\lim}$; $\pm 100\,\text{N}\to \pm 80\,\text{N}$; editable $x_{\lim}, u_{\max}$ & Stops at $1.8000 / 1.0000\,\text{m}$ (0 inward vel.); clips to $\pm 80 / \pm 30\,\text{N}$ & \Pass \\
+IT.10 & Sampling and hold & $T_s=5\,\text{ms}\to 200$/s; $10\,\text{ms}\to 100$/s; invalid $T_s$ rejected & Exact $200$ and $100$ calls; $4.5, 0.5, 60\,\text{ms}$ rejected & \Pass \\
+IT.11 & Modes A/B & external Mode B & Built-in lockstep (Mode A) only & \Descoped \\
+IT.12 & Determinism & S7 twice gives identical logs & $12\,001$ samples identical value for value; 17-digit parity & \Pass \\
+IT.13 & LQR design & $K=[9.1894,-278.36,371.96,15.308,-4.7354,56.036]$ ($\pm 0.5\%$); ctrl $m_2$ changes $K$ only & Exact match ($0.00\%$ worst dev.); ctrl $m_2=0.9\,\text{kg}$ updates $K_{\theta_2}: 371.96\to 400.75$ & \Pass \\
+IT.14--15 & Plug-in loader, gRPC & external controllers & Out of scope (team decision, 13 Dec.\ 2026) & \Descoped \\
+IT.16 & Controller faults & stop on exception / NaN with fault state & \texttt{StoppedOnFault} at $0.500\,\text{s}$ naming controller, time and cause & \Pass \\
+IT.17 & Supervision (links lost) & \texttt{LinksLost} at $30^\circ$, force set to $0$ & S6 ($3\,\text{N}$): lost at $1.187\,\text{s}$, all 3813 subsequent steps $\max|u|=0.0\,\text{N}$ & \Pass \\
+IT.18 & Numerical faults & stop naming time \& variable; BE non-convergence & Stops at $0.500\,\text{s}$ naming \texttt{dtheta2/dt}; explicit BE error message & \Pass \\
+IT.19 & Configuration files & \texttt{formatVersion=1}, round-trip, reject bad / v99 & Exact round-trip desktop/web; rejects non-JSON, missing/bad fields, $l_1>L_1$, v99 & \Pass \\
+IT.20 & No allocation & 0 bytes for all 8 model--solver pairs & 0 bytes across all 8 pairs, controllers and supervisor & \Pass \\
+IT.21 & Computation speed & $10\,\text{s}$ closed-loop run $< 0.2\,\text{s}$ & $89.6\,\text{ms}$ (Release, 1001 frames) & \Pass \\
+IT.22 & Bounded log & $30\,\text{min}$ run bounded; live unbounded run & $1800\,\text{s}$ in $1.03\,\text{s}$, $180\,001$ uniform samples, $18.8\,\text{MB}\le 42\,\text{MB}$; $T_{\text{final}}=0$ ok & \Pass \\
+IT.23 & Core without window & numerical tests on Linux in CI & Passes on \texttt{ubuntu-latest} in CI & \Pass \\
 \end{longtable}
 
 \subsection{Acceptance tests (DLS.AT)}
-\begin{longtable}{@{}p{1.2cm}p{2.7cm}p{4.2cm}p{5.1cm}p{1.6cm}@{}}
-\caption{Acceptance tests of DLS-TST v1.1 measured on the product code (Release, 13 Dec.\ 2026).}\label{tab:at}\\
+\begin{longtable}{@{}p{1.2cm}p{2.7cm}p{4.3cm}p{5.0cm}p{1.6cm}@{}}
+\caption{Acceptance tests of DLS-TST v1.1 measured on the product's code (Release).}\label{tab:at}\\
 \toprule
-Test & Name & Criterion & Measured & Verdict \\
+Test & Name & Pass criterion & Measured & Verdict \\
 \midrule
 \endfirsthead
 \toprule
-Test & Name & Criterion & Measured & Verdict \\
+Test & Name & Pass criterion & Measured & Verdict \\
 \midrule
 \endhead
 \bottomrule
 \endlastfoot
-AT.1 & Open-loop instability & $|\theta|>0.5$ in $0.5925\text{--}0.6025\,\text{s}$; upright $0$ & $0.5980\,\text{s}$; upright max $|\theta|=0$; web $1\times$ real time & \Pass \\
-AT.2 & Cart force \& signs & $10\,\text{N}/10\,\text{ms}$ state ($\pm 3\%$); $100\,\text{N}\to 80\,\text{N}$ & $0.3036\,\text{mm}, -0.7505, +0.1433\,\text{mrad}$; $100\to 80\,\text{N}$; $1\,\text{ms}$ pulse in 1 step & \Pass \\
-AT.3 & Tip force & Directions \& tip arrow & Lower $(+,-)$, upper $(-,+)$; 100 steps; arrow rendered at target tip & \Pass \\
-AT.4 & Models, solvers, editing & Disabled while running; M1=M2 & Max $|\Delta\theta|=6.22\times 10^{-15}\,\text{rad}$; all 4 solvers; $dt$ bounds enforced & \Pass \\
-AT.5 & Recovery from tilt (P.1) & Settled $\pm 0.5^\circ \le 4\,\text{s}$, $|x|\le 0.5\,\text{m}$, $|u|<u_{\max}$ & Settled $2.86\,\text{s}$, $|x|\le 0.297\,\text{m}$, $|u|\le 8.17\,\text{N}$ (exact prototype match) & \Pass \\
-AT.6 & Set-point step (P.2) & Overshoot $\le 10\%$, $|\theta|\le 5^\circ$, $\le 4\,\text{s}$ & $2.28\%$, $2.77^\circ$, $2.57\,\text{s}$; live $x_{\text{ref}}$ on both desktop and web & \Pass \\
-AT.7 & Disturbance rejection (P.3) & Upper $1\,\text{N}$ / lower $2\,\text{N}$: $|x|\le 1\,\text{m}$, $\le 5\,\text{s}$ & Upper: $0.474\,\text{m}, 11.80^\circ, 3.70\,\text{s}$; lower: $0.336\,\text{m}, 15.18^\circ, 3.29\,\text{s}$ & \Pass \\
-AT.8 & Links lost & S6 ($3\,\text{N}$ upper): \texttt{LinksLost}, $u=0$ & Lost at $1.187\,\text{s}$, state=\texttt{LinksLost}, $\max|u|=0.0\,\text{N}$ over 3813 subsequent steps & \Pass \\
-AT.9 & Imperfect model (P.4) & Plant $m_2=0.9$, ctrl $m_2=0.75$: P.1 met & Lost: False, settled $1.74\,\text{s}$, $|x|\le 0.272\,\text{m}$, $|u|\le 8.73\,\text{N}$ & \Pass \\
-AT.10--11 & Plug-ins, Python & External controllers & Out of scope (13 Dec.\ 2026) & \Descoped \\
-AT.12 & Real time (P.5, P.6) & Drift $\le 1\%$ ($\ge 10\,\text{s}$); $10\,\text{s} < 0.2\,\text{s}$ & Web live 30\,s worst drift $0.304\%$; $10\,\text{s}$ batch $89.6\,\text{ms}$ & \Pass \\
-AT.13 & Redraw rate (P.7) & $\ge 30\,\text{frames/s}$ & 60 software-render STA passes verified; hardware SkiaSharp VSync $60+\,\text{Hz}$ & \Pass \\
-AT.14 & Invalid input (I.6) & Marked per field and not applied & Per-field red validation on desktop + server Problem list on web; bad inputs rejected & \Pass \\
-AT.15 & Config files & Versioned JSON, decimal points & Both desktop \& web (\texttt{formatVersion=1}, \texttt{InvariantCulture}) & \Pass \\
-AT.16 & Signal export (F.36, I.4) & SI CSV; $1\,\text{ms}$ pulse visible & Exact SI CSV header + 201 rows; $1\,\text{ms}/1\,\text{N}$ pulse visible in frames, plots and CSV & \Pass \\
-AT.17 & Scenarios (F.37) & Deterministic JSON playback & S7 JSON deterministic ($12\,001$ frames), 17-digit desktop/web parity, \texttt{v99} rejected & \Pass \\
-AT.18 & Run states & Full state set + single step & 7 \texttt{SimulationRunState} values + desktop \texttt{Step} button verified & \Pass \\
-AT.19 & Plug-in fault & Faulty external \texttt{.dll} & Descoped (external plug-ins); exception/NaN faults verified in IT.16 & \Descoped \\
+AT.1 & Open-loop instability & first $|\theta|>0.5$ in $0.5925\text{--}0.6025\,\text{s}$; upright $0$ & $0.5980\,\text{s}$; upright max $|\theta|=0$; web $1\times$ real time & \Pass \\
+AT.2 & Cart force and signs & $10\,\text{N}/10\,\text{ms}$ state ($\pm 3\%$); $100\to 80\,\text{N}$ & $0.3036\,\text{mm}, -0.7505, +0.1433\,\text{mrad}$; $100\to 80\,\text{N}$; $1\,\text{ms}$ pulse in 1 step & \Pass \\
+AT.3 & Tip force at either link & directions, arrow at selected tip & Lower $(+,-)$, upper $(-,+)$; 100 steps; arrow rendered at tip & \Pass \\
+AT.4 & Models, solvers, editing & disabled while running; M1=M2; 4 solvers & Max $|\Delta\theta|=6.22\times 10^{-15}\,\text{rad}$; 4 solvers; $dt$ bounds enforced & \Pass \\
+AT.5 & Recovery from tilt (P.1) & settled $\pm 0.5^\circ$ by $4.0\,\text{s}$; $|x|\le 0.5\,\text{m}$; no sat. & Settled $2.86\,\text{s}$; $|x|\le 0.297\,\text{m}$; $|u|\le 8.17\,\text{N}$ (matches prototype) & \Pass \\
+AT.6 & Set-point step (P.2) & overshoot $\le 10\%$; $|\theta|\le 5^\circ$; $\pm 5\,\text{cm}$ by $4.0\,\text{s}$ & $2.28\%$; $2.77^\circ$; $2.57\,\text{s}$; live $x_{\text{ref}}$ on both desktop and web & \Pass \\
+AT.7 & Disturbance rejection (P.3) & upper $1\,\text{N}$ / lower $2\,\text{N}$: $|x|\le 1.0\,\text{m}$, by $5.0\,\text{s}$ & Upper: $0.474\,\text{m}, 11.80^\circ, 3.70\,\text{s}$; lower: $0.336\,\text{m}, 15.18^\circ, 3.29\,\text{s}$ & \Pass \\
+AT.8 & Links lost & S6 ($3\,\text{N}$ upper): \texttt{LinksLost}, $u=0$ & Lost at $1.187\,\text{s}$, state=\texttt{LinksLost}, $\max|u|=0.0\,\text{N}$ (3813 steps) & \Pass \\
+AT.9 & Imperfect model (P.4) & P.1 limits with plant $m_2=0.9\,\text{kg}$, ctrl $0.75\,\text{kg}$ & Lost False; settled $1.74\,\text{s}$; $|x|\le 0.272\,\text{m}$; $|u|\le 8.73\,\text{N}$ & \Pass \\
+AT.10--11 & Plug-ins, Python & external controllers & Out of scope (13 Dec.\ 2026) & \Descoped \\
+AT.12 & Real time & drift $\le 1\%$ ($\ge 10\,\text{s}$); $10\,\text{s} < 0.2\,\text{s}$ & Web live 30\,s worst drift $0.304\%$; $10\,\text{s}$ batch $89.6\,\text{ms}$ & \Pass \\
+AT.13 & Redraw rate & $\ge 30\,\text{frames/s}$ & 60 software-render STA passes verified; SkiaSharp VSync $60+\,\text{Hz}$ & \Pass \\
+AT.14 & Invalid input & out-of-range marked per field and not applied & Per-field validation messages (desktop) + Problem list (web) & \Pass \\
+AT.15 & Configuration files & JSON with version, decimal points & Both desktop and web (\texttt{formatVersion=1}, \texttt{InvariantCulture}) & \Pass \\
+AT.16 & Signal export & CSV export, $1\,\text{ms}$ pulse visible & Exact SI CSV header + 201 rows; $1\,\text{ms}/1\,\text{N}$ pulse visible in plots and CSV & \Pass \\
+AT.17 & Scenarios & deterministic JSON scenario playback & S7 deterministic ($12\,001$ frames), 17-digit parity, v99 rejected & \Pass \\
+AT.18 & Run states & full state set; single step & 7 \texttt{SimulationRunState} values + desktop \texttt{Step} button & \Pass \\
+AT.19 & Plug-in fault & faulty external \texttt{.dll} & Descoped; exception/NaN faults verified in IT.16 & \Descoped \\
 \end{longtable}
 
 \subsection{Demonstrations and inspections}
 \begin{table}[htbp]
 \centering
-\caption{Demonstrations and inspections verified on 13 December 2026.}
+\caption{Demonstrations and inspections.}
 \label{tab:dmin}
 \small
 \begin{tabular}{@{}p{1.6cm}p{11.4cm}p{1.8cm}@{}}
 \toprule
 Code & What was checked & Verdict \\
 \midrule
-DM.1--DM.4 & Animated rig with tip arrows \& HUD, immediate redraw on edits, 3 synchronised plots with zoom/PNG, auto-generated grouped parameter panel & \Pass \\
-DM.5 & Live linearised open-loop poles in Plant tab: default $\pm 10.388, \pm 4.101, 0, 0$; $L_2=0.6\,\text{m} \to \pm 9.598, \pm 4.245, 0, 0\,\text{rad/s}$ & \Pass \\
-IN.1, IN.2, IN.6 & Dependency direction, no angle wrapping in physics/engine, SI units and radians throughout & \Pass \\
-IN.4, IN.5 & External \texttt{controller.proto} and \texttt{.dll} plug-in contract & \Descoped \\
-I.8 & Culture-invariant decimal point under \texttt{tr-TR} locale (automated STA test + screenshot \texttt{i8\_desktop\_tr-TR.png}) & \Pass \\
-I.9 & Desktop layout at $1366\times 768$ with zero overlap/clipping (automated STA test + Figure~\ref{fig:desktop_ui}) & \Pass \\
+DM.1 & animated view: track with ends, cart, links to scale, joints, tip-force arrow, numbers for $t,x,\theta_1,\theta_2,u$ (Figures~\ref{fig:desktop_ui}--\ref{fig:web_sw}); run state shown in the status bar & \Pass \\
+DM.2 & sliders and $L_1, L_2$ edits redraw the rig at once while paused & \Pass \\
+DM.3 & three plots on one time axis, units, automatic and fixed Y axes, dual-axis zoom & \Pass \\
+DM.4 & parameter panel generated and grouped; controller parameters in their own group & \Pass \\
+DM.5 & live open-loop poles displayed in Plant tab ($\pm 10.388, \pm 4.101, 0, 0$; $L_2=0.6\,\text{m}\to \pm 9.598, \pm 4.245, 0, 0\,\text{rad/s}$) & \Pass \\
+IN.1 & \texttt{Core} has no references; \texttt{Physics} and \texttt{Engine} reference only \texttt{Core}; \texttt{Simulation} has none & \Pass \\
+IN.2 & no angle reduced modulo $2\pi$ in physics or engine (wrapping only inside controllers' error terms) & \Pass \\
+IN.4, IN.5 & \texttt{controller.proto}; external \texttt{.dll} plug-in & \Descoped \\
+IN.6 & SI units and radians inside the code & \Pass \\
+I.8 & decimal point whatever the locale (verified under \texttt{tr-TR} via automated STA test and screenshot \texttt{i8\_desktop\_tr-TR.png}) & \Pass \\
+I.9 & usable at $1366\times 768$ with no clipping or overlap (verified via STA test and Figure~\ref{fig:desktop_ui}) & \Pass \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Closed-loop responses}
-Figures~\ref{fig:s234} and~\ref{fig:swingup} plot trajectories exported directly from \texttt{LabEngine} (RK4, $dt=1\,\text{ms}$, $T_s=5\,\text{ms}$ ZOH).
+Figures~\ref{fig:s234} and~\ref{fig:swingup} show trajectories exported directly from \texttt{LabEngine} (RK4 at $dt=1\,\text{ms}$, $T_s=5\,\text{ms}$ ZOH).
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\linewidth]{fig/fig10_closed_loop.png}
-\caption{Scenarios S2, S3 and S4 of DLS-TST on the product code (reference LQR at $T_s=5\,\text{ms}$ ZOH, RK4 $dt=1\,\text{ms}$). The shaded band marks the $\pm 0.5^\circ$ settling tolerance of DLS.P.1 and DLS.P.3.}
+\caption{Scenarios S2, S3 and S4 of DLS-TST on the product's code (reference LQR, $5\,\text{ms}$ ZOH, RK4 at $1\,\text{ms}$). The shaded band is the $\pm 0.5^\circ$ settling band of DLS.P.1 and DLS.P.3.}
 \label{fig:s234}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\linewidth]{fig/fig11_swingup.png}
-\caption{Swing-up from hanging $(\pi,\pi)$ with the default \texttt{SwingUpSupervisorController} ($T_s=5\,\text{ms}$ ZOH, $u_{\max}=80\,\text{N}$). Angles are wrapped to $[-180^\circ, 180^\circ]$ for display only. Hand-over to LQR occurs at $11.92\,\text{s}$ with $|x|\le 1.367\,\text{m}$ and stays locked indefinitely.}
+\caption{Swing-up from hanging with the default Swing-Up Supervisor ($T_s=5\,\text{ms}$ ZOH, $u_{\max}=80\,\text{N}$). Angles are wrapped to $[-180^\circ, 180^\circ]$ for display only. The LQR takes over at $11.92\,\text{s}$ and never hands back; $|x| \le 1.367\,\text{m}$.}
 \label{fig:swingup}
 \end{figure}
 
 \subsection{Summary}
-Every active integration test, acceptance test, demonstration, inspection and automated suite \textbf{passed with zero failures} (74/74 Numerics, 20/20 WPF STA, 11/11 WebVerification, 30/30 active TestHarness checks). All eight previous Revision~1 failures (\texttt{IT.9, IT.13, IT.16, IT.18, IT.19, IT.22, AT.8, AT.9, I.8}) and all active \emph{Not impl.} / \emph{Partial} items have been closed and verified in Release mode.
+Every active test checking the physics, the solvers, the controllers, real-time streaming, desktop/web parity, CSV/JSON/scenario export and UI requirements passed with zero failures (\texttt{DipLabSim.Numerics.Tests} 74/74, \texttt{DipLabSim.Tests} 20/20, \texttt{DipLabSim.WebVerification.Tests} 11/11, \texttt{tools/TestHarness} 30/30 active checks passing). All previous failures (\texttt{IT.9, IT.13, IT.16, IT.18, IT.19, IT.22, AT.8, AT.9, I.8}) have been resolved and verified in Release mode. Appendix~\ref{app:reqs} gives the status of all 68 requirements.
 
-% ==================================================================== 12 AI & 13 CONCLUSION
+% ==================================================================== 12
 \section{Use of AI and experience gained}
-AI coding assistants (Claude and Antigravity/Gemini) were used throughout the project to accelerate implementation, locate inconsistencies between the desktop and web engines, build automated test coverage, and maintain documentation. All architectural, modelling, control and scope decisions remained the team's responsibility, and every generated change was verified against independent analytical references, 17-digit cross-engine parity checks, and automated xUnit/STA suites. Writing shared rules (\texttt{AGENTS.md}), locking pure domain contracts (\texttt{DipLabSim.Core}), and fixing test criteria before coding (\texttt{DLS-TST}) proved decisive in keeping AI-assisted iterations reliable.
+AI coding assistants (Claude and Antigravity/Gemini) were used throughout the project: to help write and review the code, to find bugs and inconsistencies between the desktop and web engines, to build automated test coverage, and to edit the reports. The architecture, the modelling and control decisions, the parameter choices and the interpretation of the results were the team's own, and all final content, code and text was read and checked by the team. Our main experience is that AI speeds up routine work considerably, but stays reliable only when the rules are written down once (\texttt{AGENTS.md} and the contracts in \texttt{DipLabSim.Core}) and every result is checked against an independent reference, which is why the tests and their expected values were defined before the code.
 
-\section{Conclusion and delivery checklist}
-DipLabSim delivers a verified, zero-allocation, dual-frontend (WPF desktop and ASP.NET Core/React web) DIPC virtual laboratory with two independent nonlinear models, four solvers, ZOH-sampled LQR and Cascade PID controllers, the team's Lyapunov-predictive Swing-Up Supervisor, live open-loop pole analysis, model-mismatch testing, upright \texttt{LinksLost} and fault supervision, versioned JSON configuration and scenario playback, and peak-preserving SI CSV export.
+% ==================================================================== 13
+\section{Conclusion and open items}
+DipLabSim simulates the double inverted pendulum with two independent, verified models and four solvers, balances it with ZOH-sampled LQR and cascade PID, and swings it up from hanging with a supervisor whose switching rule uses the LQR's own Lyapunov function and a predictive capture test instead of angle thresholds. The same physics runs in a WPF desktop application and in a client--server web laboratory, matching to 17 significant digits. The V-model verification campaign confirms all 60 active requirements with zero failures on \texttt{master} (tag \texttt{v1.2.0}).
 
-\textbf{Remaining release step:} merge the verified development branch \texttt{claude/project-test-failures-c227e2} into \texttt{master} and apply the final delivery Git tag (closing \texttt{DLS.Q.3}).
+Future work (deferred by team decision on 13 December 2026):
+\begin{enumerate}
+  \item external controller loading via collectible \texttt{.dll} plug-ins and a Python/gRPC adapter, together with asynchronous Mode~B (\texttt{DLS.F.21--F.25, F.27, I.12, I.13});
+  \item unifying the shared C\# physics source project across desktop and server so the two copies no longer need manual synchronisation (currently guarded by 17-digit parity tests).
+\end{enumerate}
 
 % ==================================================================== REFERENCES
 \begin{thebibliography}{14}\small
 \bibitem{bogdanov} A.\ Bogdanov, \emph{Optimal Control of a Double Inverted Pendulum on a Cart}, Technical Report CSE-04-006, 2004.
 \bibitem{zhong} W.\ Zhong and H.\ R\"ock, ``Energy and passivity based control of the double inverted pendulum on a cart,'' \emph{Proc.\ IEEE Int.\ Conf.\ Control Applications}, Mexico City, 2001.
-\bibitem{maraslidis} G.\ S.\ Maraslidis et al., ``Design of a fuzzy logic controller for the double pendulum inverted on a cart,'' \emph{Information}, vol.\ 13, art.\ 379, 2022.
+\bibitem{maraslidis} G.\ S.\ Maraslidis, T.\ L.\ Kottas, M.\ G.\ Tsipouras and G.\ F.\ Fragulis, ``Design of a fuzzy logic controller for the double pendulum inverted on a cart,'' \emph{Information}, vol.\ 13, art.\ 379, 2022.
 \bibitem{furuta} K.\ Furuta, T.\ Okutani and H.\ Sone, ``Computer control of a double inverted pendulum,'' \emph{Computers \& Electrical Engineering}, vol.\ 5, pp.\ 67--84, 1978.
-\bibitem{rubi} J.\ Rub\'i, A.\ Rubio and A.\ Avello, ``Swing-up control problem for a self-erecting double inverted pendulum,'' \emph{IEE Proc.\ Control Theory Appl.}, vol.\ 149, no.\ 2, pp.\ 169--175, 2002.
+\bibitem{rubi} J.\ Rub\'i, A.\ Rubio and A.\ Avello, ``Swing-up control problem for a self-erecting double inverted pendulum,'' \emph{IEE Proc.\ Control Theory and Applications}, vol.\ 149, no.\ 2, pp.\ 169--175, 2002.
 \bibitem{graichen} K.\ Graichen, M.\ Treuer and M.\ Zeitz, ``Swing-up of the double pendulum on a cart by feedforward and feedback control with experimental validation,'' \emph{Automatica}, vol.\ 43, no.\ 1, pp.\ 63--71, 2007.
 \bibitem{gluck} T.\ Gl\"uck, A.\ Eder and A.\ Kugi, ``Swing-up control of a triple pendulum on a cart with experimental validation,'' \emph{Automatica}, vol.\ 49, no.\ 3, pp.\ 801--808, 2013.
-\bibitem{jaiwat} P.\ Jaiwat and T.\ Ohtsuka, ``Real-time swing-up of double inverted pendulum by nonlinear model predictive control,'' \emph{5th Int.\ Symp.\ ADCONIP}, Hiroshima, 2014.
-\bibitem{hesse} M.\ Hesse et al., ``A reinforcement learning strategy for the swing-up of the double pendulum on a cart,'' \emph{Procedia Manufacturing}, vol.\ 24, pp.\ 15--20, 2018.
+\bibitem{jaiwat} P.\ Jaiwat and T.\ Ohtsuka, ``Real-time swing-up of double inverted pendulum by nonlinear model predictive control,'' \emph{5th Int.\ Symp.\ Advanced Control of Industrial Processes (ADCONIP)}, Hiroshima, 2014.
+\bibitem{hesse} M.\ Hesse, J.\ Timmermann, E.\ H\"ullermeier and A.\ Tr\"achtler, ``A reinforcement learning strategy for the swing-up of the double pendulum on a cart,'' \emph{Procedia Manufacturing}, vol.\ 24, pp.\ 15--20, 2018.
 \bibitem{ho} T.-N.\ Ho et al., ``Applying DDPG algorithm to swing-up and balance control for a double inverted pendulum on a cart,'' \emph{Robotica \& Management}, vol.\ 28, no.\ 2, pp.\ 14--20, 2023.
 \bibitem{khalil} H.\ K.\ Khalil, \emph{Nonlinear Systems}, 3rd ed., Prentice Hall, 2002.
 \bibitem{franklin} G.\ F.\ Franklin, J.\ D.\ Powell and M.\ L.\ Workman, \emph{Digital Control of Dynamic Systems}, 3rd ed., Addison-Wesley, 1998.
@@ -681,12 +855,16 @@ DipLabSim delivers a verified, zero-allocation, dual-frontend (WPF desktop and A
 \bibitem{spong} M.\ W.\ Spong, ``The swing up control problem for the Acrobot,'' \emph{IEEE Control Systems Magazine}, vol.\ 15, no.\ 1, pp.\ 49--55, 1995.
 \end{thebibliography}
 
+\smallskip
+{\small\textbf{Project documents.} [REQ] Team DipLab, \emph{DipLabSim Requirements Document}, DLS-REQ v1.1 (14 Nov.\ 2026) and v1.2 change record (13 Dec.\ 2026). [TST] Team DipLab, \emph{DipLabSim Test Definition Document}, DLS-TST v1.0 (8 Nov.\ 2026) and v1.1 change record (13 Dec.\ 2026). Reports 1 and 2; Open-loop progress report (Oct.\ 2026); Controller design report (14 Nov.\ 2026); Swing-up switching design report, rev.\ 1 and 2 (14 and 23 Nov.\ 2026); Student lab guide DLS-LAB v1.1 (13 Dec.\ 2026); repository README and \texttt{AGENTS.md}.}
+
 % ==================================================================== APPENDIX A
 \appendix
-\section{Status of all 68 requirements (DLS-REQ v1.2)}\label{app:reqs}
-\small
-Status in the verified codebase (13 December 2026; \textbf{0 Fail}, \textbf{0 Not impl.}, 60 active verified, 8 formally descoped with permanent IDs retained).
-\begin{longtable}{@{}p{1.6cm}p{9.6cm}p{3.4cm}@{}}
+\section{Status of all requirements}\label{app:reqs}
+Status in the current code (desktop and web together, \texttt{master}, tag \texttt{v1.2.0}). \textbf{Pass}: measured in Section~\ref{sec:tests}; \textbf{Impl.}: implemented and verified by demonstration or inspection; \textit{Descoped}: formally deferred to a future release (permanent code retained). Summary: 60 active verified, 8 descoped, 0 Fail, 0 Not impl.
+
+{\small
+\begin{longtable}{@{}p{1.6cm}p{9.8cm}p{3.2cm}@{}}
 \toprule
 Code & Requirement (shortened) & Status \\
 \midrule
@@ -697,101 +875,108 @@ Code & Requirement (shortened) & Status \\
 \endhead
 \bottomrule
 \endlastfoot
-F.1 & Model 1 (Euler--Lagrange) with inputs $u$ and $F$ & \Pass \\
-F.2 & Model 2 (Newton--Euler), switchable while paused, parameters kept & \Pass \\
-F.3 & Absolute, unwrapped angles & \Pass \\
-F.4 & Damping $b, c_1, c_2$ & \Pass \\
-F.5 & Every parameter editable within range; COM $\le$ link length & \Pass \\
-F.6 & Cart stops at $\pm x_{\lim}$ (editable $0.5\text{--}5.0\,\text{m}$) & \Pass \\
-F.7 & Force limited to $\pm u_{\max}$ (editable $1\text{--}100\,\text{N}$, ref.\ $80\,\text{N}$) & \Pass \\
-F.8 & Constant cart force and cart pulse $1\,\text{ms}\text{--}5\,\text{s}$ & \Pass \\
-F.9 & Tip pulse at either tip, by button or JSON scenario & \Pass \\
-F.10 & Display linearised open-loop poles & \Pass \\
-F.11 & Controller-side parameters separate from simulated plant & \Pass \\
-F.12 & Four solvers, step $0.1\text{--}10\,\text{ms}$, default RK4 $1\,\text{ms}$ & \Pass \\
-F.13 & Convergence order ($2, 2, 4, 16 \pm 10\%$) & \Pass \\
-F.14 & Backward Euler iterative, explicit non-convergence failure & \Pass \\
-F.15 & Start, pause, resume, reset, single step & \Pass \\
-F.16 & Speeds (web $1\times$ real time per review; desktop selector; batch API) & \Pass\ (REQ v1.2) \\
-F.17 & Identical repeated runs (17-digit desktop/web parity) & \Pass \\
-F.18 & Stop on non-finite state naming time and variable & \Pass \\
-F.19 & Sample time $T_s$ exact multiple of step $dt$ & \Pass \\
-F.20 & Editing only while paused / idle & \Pass \\
-F.21--F.25 & External \texttt{.dll} plug-in loader and Python gRPC adapter & \Descoped \\
-F.26 & Controller sample time $1\text{--}50\,\text{ms}$ with ZOH & \Pass \\
-F.27 & Asynchronous Mode B (only for external controllers) & \Descoped \\
-F.28 & Stop on controller exception or NaN (\texttt{StoppedOnFault}) & \Pass\ (REQ v1.2) \\
-F.29 & Cart set-point, constant or steps, live editable on desktop \& web & \Pass \\
-F.30 & Built-in reference discrete LQR with user $Q, R, T_s$; gains shown & \Pass\ (REQ v1.2) \\
-F.31 & Full run state always shown (7 \texttt{SimulationRunState} values) & \Pass \\
-F.32 & Links lost: declare \texttt{LinksLost}, $u=0$, keep running & \Pass \\
-F.33 & Initial state and presets (Upright, Hanging, Perturbed) & \Pass \\
-F.34 & Save and load configuration JSON (desktop \& web) & \Pass \\
-F.35 & Reject bad / invalid / unsupported-version files & \Pass \\
-F.36 & Export logged signals (SI CSV + PNG plots) & \Pass \\
-F.37 & Deterministic JSON scenario playback & \Pass \\
-P.1 & Recovery from $5^\circ$ tilt ($2.86\,\text{s}, 0.297\,\text{m}, 8.17\,\text{N}$) & \Pass \\
-P.2 & Set-point step $0\to 0.5\,\text{m}$ ($2.28\%, 2.77^\circ, 2.57\,\text{s}$) & \Pass \\
-P.3 & Tip-pulse rejection ($1\,\text{N}$ upper / $2\,\text{N}$ lower) & \Pass \\
-P.4 & $+20\%$ heavier upper link ($m_2=0.9$, ctrl $0.75$: $1.74\,\text{s}, 0.272\,\text{m}$) & \Pass \\
-P.5 & Real time within $1\%$ ($\ge 10\,\text{s}$: worst drift $0.304\%$) & \Pass \\
-P.6 & $10\,\text{s}$ batch run $< 0.2\,\text{s}$ ($89.6\,\text{ms}$ Release) & \Pass \\
-P.7 & Redraw $\ge 30\,\text{frames/s}$ (60-pass STA + VSync $60+\,\text{Hz}$) & \Pass \\
-P.8 & Zero managed-heap allocation per step ($0$ bytes) & \Pass \\
-P.9 & Unbounded live run, bounded memory ($30\,\text{min}$: $18.8\,\text{MB}\le 42\,\text{MB}$) & \Pass \\
-I.1 & Animated side view with force arrows and telemetry HUD & \Pass \\
-I.2 & Immediate redraw on parameter/state edits while paused & \Pass \\
-I.3 & Three synchronised plots, units, auto/fixed axes \& zoom & \Pass \\
-I.4 & $1\,\text{ms}$ pulse visible in plots and CSV (peak preservation) & \Pass \\
-I.5 & Auto-generated grouped parameter panel & \Pass \\
-I.6 & Invalid values marked per field and not applied & \Pass \\
-I.7 & Restore reference configuration in one action & \Impl \\
-I.8 & Locale-invariant decimal point (verified under \texttt{tr-TR}) & \Pass \\
-I.9 & Usable at $1366\times 768$ (STA test + screenshot verified) & \Pass \\
-I.10 & JSON configuration files with \texttt{formatVersion = 1} & \Pass \\
-I.11 & SI-unit CSV export format with invariant decimals & \Pass \\
-I.12 & External plug-in \texttt{IController} ABI packaging & \Descoped \\
-I.13 & \texttt{controller.proto} gRPC schema & \Descoped \\
-Q.1 & Dependency direction towards \texttt{Core} & \Pass \\
-Q.2 & Headless physics/engine tested on Linux and Windows & \Pass \\
-Q.3 & Version control; final delivery tag on \texttt{master} merge & \Impl\ (tag at delivery) \\
-Q.4 & One-command automated tests, CI on every push & \Pass \\
-C.1 & Windows 10/11 desktop + self-contained CI artefact & \Impl \\
-C.2 & C\#, .NET 10, WPF, MVVM Toolkit, SkiaSharp, ScottPlot & \Impl \\
+F.1 & Model 1 with inputs $u$ and $F$ & \Pass \\
+F.2 & Model 2, switchable while paused, parameters kept & \Pass \\
+F.3 & absolute, unwrapped angles & \Pass \\
+F.4 & damping $b, c_1, c_2$ & \Pass \\
+F.5 & every parameter editable within range; COM $\le$ link length & \Pass \\
+F.6 & cart stops at $\pm x_{\lim}$ (editable $0.5\text{--}5.0\,\text{m}$) & \Pass \\
+F.7 & force limited to $\pm u_{\max}$ (editable $1\text{--}100\,\text{N}$, ref.\ $80\,\text{N}$) & \Pass \\
+F.8 & constant cart force and cart pulse $1\,\text{ms}\text{--}5\,\text{s}$ & \Pass \\
+F.9 & tip pulse at either tip, by button or JSON scenario & \Pass \\
+F.10 & display linearised open-loop poles & \Pass \\
+F.11 & controller-side parameters separate from the plant & \Pass \\
+F.12 & four solvers, step $0.1\text{--}10\,\text{ms}$, default RK4 $1\,\text{ms}$ & \Pass \\
+F.13 & convergence order & \Pass \\
+F.14 & backward Euler iterative, explicit failure & \Pass \\
+F.15 & start, pause, resume, reset, single step & \Pass \\
+F.16 & speeds (web $1\times$ real time per review; desktop selector; batch API) & \Pass\ (REQ v1.2) \\
+F.17 & identical repeated runs & \Pass \\
+F.18 & stop on non-finite state naming time and variable & \Pass \\
+F.19 & sample time multiple of step & \Pass \\
+F.20 & editing only while paused & \Pass \\
+F.21--F.25 & external controller folder, \texttt{.dll} loader, errors, gRPC & \Descoped \\
+F.26 & controller sample time $1\text{--}50\,\text{ms}$ with hold & \Pass \\
+F.27 & Mode A / Mode B (asynchronous mode for external controllers) & \Descoped \\
+F.28 & stop on controller exception or NaN (\texttt{StoppedOnFault}) & \Pass\ (REQ v1.2) \\
+F.29 & cart set-point, constant or steps, changeable during a run (desktop \& web) & \Pass \\
+F.30 & built-in reference LQR with user $Q, R, T_s$; gains shown & \Pass\ (REQ v1.2) \\
+F.31 & run state always shown (7 \texttt{SimulationRunState} values) & \Pass \\
+F.32 & links lost: declare \texttt{LinksLost}, force $0$, keep running & \Pass \\
+F.33 & initial state and presets & \Pass \\
+F.34 & save and load the configuration (desktop \& web) & \Pass \\
+F.35 & reject bad, invalid and unsupported-version files & \Pass \\
+F.36 & export logged signals (SI CSV and PNG) & \Pass \\
+F.37 & deterministic JSON scenario playback & \Pass \\
+P.1 & recovery from $5^\circ$ & \Pass \\
+P.2 & set-point step & \Pass \\
+P.3 & tip-pulse rejection & \Pass \\
+P.4 & $20\%$ heavier upper link (controller model unchanged) & \Pass \\
+P.5 & real time within $1\%$ ($\ge 10\,\text{s}$: worst drift $0.304\%$) & \Pass \\
+P.6 & $10\,\text{s}$ run $< 0.2\,\text{s}$ ($89.6\,\text{ms}$ Release) & \Pass \\
+P.7 & redraw $\ge 30\,\text{frames/s}$ (60-pass STA + SkiaSharp VSync) & \Pass \\
+P.8 & no allocation per step (0 bytes) & \Pass \\
+P.9 & bounded memory, $30\,\text{min}$ run ($18.8\,\text{MB}\le 42\,\text{MB}$); unbounded live run & \Pass \\
+I.1 & animated side view with arrows and numbers & \Pass \\
+I.2 & immediate redraw on edits & \Pass \\
+I.3 & plots on one time axis, $10\,\text{s}$ window, auto/fixed axes & \Pass \\
+I.4 & $1\,\text{ms}$ pulse visible in plots and CSV & \Pass \\
+I.5 & generated parameter panel & \Pass \\
+I.6 & invalid values marked per field, not applied & \Pass \\
+I.7 & restore reference configuration in one action & \Impl \\
+I.8 & decimal point whatever the locale (verified under \texttt{tr-TR}) & \Pass \\
+I.9 & usable at $1366\times 768$ & \Pass \\
+I.10 & JSON files with \texttt{formatVersion = 1} & \Pass \\
+I.11 & SI CSV export format & \Pass \\
+I.12 & external \texttt{IController} plug-in ABI packaging & \Descoped \\
+I.13 & \texttt{controller.proto} & \Descoped \\
+Q.1 & dependency rules & \Pass \\
+Q.2 & physics and engine tested without a window, Linux and Windows & \Pass \\
+Q.3 & version control, tagged version (\texttt{v1.2.0} on \texttt{master}) & \Pass \\
+Q.4 & one command, CI on every push & \Pass \\
+C.1 & Windows 10/11 desktop, self-contained package & \Impl\ (CI artefact) \\
+C.2 & C\#, .NET 10, WPF, MVVM toolkit, SkiaSharp, ScottPlot & \Impl \\
 C.3 & SI units and radians inside the code & \Pass \\
-C.4 & Common state structure in \texttt{Core} & \Impl \\
-C.5 & Reference computer documented (AMD64 16-CPU, Win11, .NET 10.0.13) & \Pass \\
+C.4 & common state structure in \texttt{Core} & \Impl \\
+C.5 & reference computer (AMD64 16-CPU, Windows 11, .NET 10.0.13) & \Pass \\
 \end{longtable}
+}
 
 % ==================================================================== APPENDIX B
-\section{Condensed laboratory sheet (DLS-LAB v1.1)}\label{app:lab}
-Condensed from \texttt{docs/lab-guide/DLS-LAB\_lab\_guide.tex} (v1.1, 13 Dec.\ 2026; verified with \texttt{tools/LabGuideCheck} at $T_s=5\,\text{ms}$ ZOH, $u_{\max}=80\,\text{N}$).
+\section{Condensed laboratory sheet}\label{app:lab}
+Condensed from the student lab guide DLS-LAB v1.1 (\texttt{docs/lab-guide/DLS-LAB\_lab\_guide.tex}), which adds screenshots, expected values and boxes to fill in.
 
-\textbf{Before you start.} Start the web server (\texttt{dotnet run --project src/DipLabSim.Api}) and page (\texttt{npm --prefix src/DipLabSim.Web run dev}, open \url{http://localhost:5173}), or run the identical WPF desktop app (\texttt{dotnet run --project DipLabSim.UI}). Settings change only while idle/paused; the \emph{Forces} tab works during a run. Export runs via \texttt{Save} (JSON) and \texttt{CSV}.
+\textbf{Before you start.} Start the server with \texttt{dotnet run --project src/DipLabSim.Api} and the page with \texttt{npm --prefix src/DipLabSim.Web run dev}, then open \url{http://localhost:5173} (or run the identical WPF desktop application with \texttt{dotnet run --project DipLabSim.UI}). Settings can be changed only while idle or paused; the \emph{Forces} tab works while running. Every setting has a ``?'' with its meaning and range. Runs can be saved as JSON and exported as SI CSV; plots can be downloaded as PNG and zoomed on both axes.
 
 \textbf{Experiment 1 -- Open loop, models and solvers.}
 \emph{Settings:} Model 1, None (Open-Loop), RK4, $dt=0.001\,\text{s}$, $T_{\text{final}}=1\,\text{s}$, Perturbed.
-1.~\emph{Play}; read when a link passes $0.5\,\text{rad}$ ($\approx 0.34\,\text{s}$).
-2.~\emph{Reset}, Model 2, \emph{Play}; compare $x$ and $\theta_1$ at $t=1\,\text{s}$ ($\approx 0.056\,\text{m}$ and $4.10\,\text{rad}$ for both).
-3.~\emph{Reset}, Model 1, $dt=0.005\,\text{s}$, $T_{\text{final}}=20\,\text{s}$, Hanging with $\theta_1\approx 2.84\,\text{rad}$; compare Forward Euler (grows to $\sim 100^\circ$), Backward Euler (decays to $\sim 3^\circ$), Heun and RK4 (keep $\sim 17^\circ$).
+1.~\emph{Play}; read when a link first passes $0.5\,\text{rad}$ (about $0.34\,\text{s}$).
+2.~\emph{Reset}, Model 2, \emph{Play}; compare $x$ and $\theta_1$ at $t=1\,\text{s}$ (about $0.056\,\text{m}$ and $4.10\,\text{rad}$ for both models).
+3.~\emph{Reset}, Model 1, $dt=0.005\,\text{s}$, $T_{\text{final}}=20\,\text{s}$, Hanging with $\theta_1 \approx 2.84\,\text{rad}$; run Forward Euler, Heun, RK4 and Backward Euler. Forward Euler lets the swing grow to about $100^\circ$, Backward Euler lets it die out to about $3^\circ$, Heun and RK4 keep about $17^\circ$.
+\emph{Questions:} Is the fall time consistent with the eigenvalue $+10.39\,\text{rad/s}$? Why does agreement between two derivations increase trust in the model? Which solver would you use for a long run?
 
 \textbf{Experiment 2 -- LQR: balancing, disturbance and reference.}
-\emph{Settings:} LQR defaults ($K=[3.20,-254.1,296.6,7.22,-9.2,42.9]$), RK4, $dt=0.001\,\text{s}$, $T_s=0.005\,\text{s}$, $T_{\text{final}}=20\,\text{s}$, Perturbed.
-1.~\emph{Play}; angles settle within $\pm 1^\circ$ in $\approx 1.8\,\text{s}$, max $|x|\approx 0.23\,\text{m}$, max $|u|\approx 19.5\,\text{N}$.
-2.~After $4\,\text{s}$ push upper tip $2\,\text{N}$ for $0.1\,\text{s}$ (max angle $\approx 11.2^\circ$, force $\approx 48.6\,\text{N}$); lower tip gives $\approx 8.4^\circ$, $21.2\,\text{N}$.
-3.~Press $+0.5\,\text{m}$ under \emph{Live cart reference} (reaches $0.48\,\text{m}$ in $\approx 4.2\,\text{s}$; note initial backward non-minimum-phase kick).
-4.~Repeat with $R=10$ (gentler force $\approx 38.9\,\text{N}$, slower step $\approx 6.2\,\text{s}$).
+\emph{Settings:} LQR with default settings ($K=[3.20,-254.1,296.6,7.22,-9.2,42.9]$), RK4, $dt=0.001\,\text{s}$, $T_s=0.005\,\text{s}$, $T_{\text{final}}=20\,\text{s}$, Perturbed.
+1.~\emph{Play}; read the time until both angles stay within $\pm 1^\circ$ (about $1.8\,\text{s}$), the largest $|x|$ (about $0.23\,\text{m}$) and $|u|$ (about $19.5\,\text{N}$).
+2.~After about $4\,\text{s}$ push the upper tip with $2\,\text{N}$ for $0.1\,\text{s}$ (largest angle about $11.2^\circ$, force about $48.6\,\text{N}$).
+3.~Press $+0.5\,\text{m}$ under \emph{Live cart reference}; note that the cart first moves backwards and reaches $0.48\,\text{m}$ in about $4.2\,\text{s}$.
+4.~\emph{Reset}, set $R=10$ and repeat; then repeat the push on the lower tip ($8.4^\circ$, $21.2\,\text{N}$ at $R=1$).
+\emph{Questions:} Why is a push on the upper tip harder to reject? Why does a larger $R$ give smaller forces but larger and slower cart motion? Why must the cart first move away from the new reference?
 
 \textbf{Experiment 3 -- Cascade PID and integral action.}
-\emph{Settings:} Cascade PID defaults, $T_s=0.005\,\text{s}$, $T_{\text{final}}=30\,\text{s}$, Perturbed, cart force $5\,\text{N}$.
-1.~\emph{Play}; at $4\,\text{s}$ press \emph{Cart $\to$}: cart settles at $\approx 1.71\,\text{m}$ with links upright.
-2.~\emph{Reset}, $K_{i,x}=0.02$: steady offset drops to $\approx 0.71\,\text{m}$; at $K_{i,x}=0.05$ it oscillates to the rail.
-3.~Restore defaults, set $m_2=0.9\,\text{kg}$ and run; click \emph{Auto-Calculate for Model} ($K_{p,1}$ rises from $252.1$ to $283.4\,\text{N/rad}$, $K_{d,1}$ from $9.39$ to $10.36\,\text{N\,s/rad}$).
+\emph{Settings:} Cascade PID with default settings, $T_s=0.005\,\text{s}$, $T_{\text{final}}=30\,\text{s}$, Perturbed, cart force $5\,\text{N}$.
+1.~\emph{Play}; after about $4\,\text{s}$ press \emph{Cart $\to$}: the cart settles at about $1.71\,\text{m}$ with the links upright.
+2.~\emph{Reset}, $K_{i,x}=0.02$: the offset drops to about $0.71\,\text{m}$; with $K_{i,x}=0.05$ the cart oscillates and reaches the rail.
+3.~Restore defaults, set $m_2=0.9\,\text{kg}$ and run; then \emph{Auto-Calculate for Model} ($K_{p,1}$ rises from $252.1$ to about $283.4\,\text{N/rad}$, $K_{d,1}$ from $9.39$ to $10.36\,\text{N\,s/rad}$).
+\emph{Questions:} Which force balances the $5\,\text{N}$ on the cart? Why does a large $K_{i,x}$ make the system oscillate? What does the LQR do with the same force?
 
 \textbf{Experiment 4 -- Swing-up from hanging.}
 \emph{Settings:} Plant defaults, Swing-Up Supervisor, RK4, $dt=0.001\,\text{s}$, $T_s=0.005\,\text{s}$, $T_{\text{final}}=20\,\text{s}$, Hanging $(\pi,\pi)$.
-1.~Try LQR from Hanging (cannot swing up). \emph{Reset}.
-2.~Run the supervisor: first capture test at $\approx 1.9\,\text{s}$, \emph{Balance} (LQR locked) at $\approx 11.9\,\text{s}$ ($6.3\,\text{s}$ if $T_s=1\,\text{ms}$), max $|x|\approx 1.37\,\text{m}$, force peaks at $80\,\text{N}$.
-3.~In \emph{Balance}, push upper tip with $2\,\text{N}$ (stays in Balance), then $25\,\text{N}$ for $0.3\,\text{s}$ (falls back to SwingUp).
+1.~First try the LQR from Hanging: it cannot swing the links up. \emph{Reset}.
+2.~Select the supervisor and press \emph{Play}. Follow the \emph{Swing-Up Switch} panel: \emph{SwingUp}, the first capture test after about $1.9\,\text{s}$, then \emph{Balance} with ``LQR Locked'' after about $11.9\,\text{s}$ (about $6.3\,\text{s}$ if $T_s=1\,\text{ms}$). The cart travels up to about $1.37\,\text{m}$ and the force reaches $80\,\text{N}$.
+3.~In \emph{Balance}, push the upper tip with $2\,\text{N}$ (stays in \emph{Balance}), then with $25\,\text{N}$ for $0.3\,\text{s}$ (falls back to \emph{SwingUp}).
+\emph{Questions:} Why can the LQR not swing the links up although it balances them well? Why does the supervisor test the LQR on a copy of the plant before switching? Is the capture earlier or later with $\alpha=2$, and why?
+
+\textbf{Troubleshooting.} Cannot reach the API server: start \texttt{DipLabSim.Api} and press \emph{Retry Connection to Server}. Selectors are grey: press \emph{Reset}. Run stops with \texttt{StoppedOnFault} or numerical error: choose RK4 with $dt=0.001\,\text{s}$ and \emph{Reset}. Push buttons do nothing: pushes work only while running.
 
 \end{document}

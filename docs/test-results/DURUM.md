@@ -144,7 +144,7 @@ Sonuçlar:
    - `docs/DLS-REQ_v1.2_and_DLS-TST_v1.1_Changelog.md`: `u_max = 80 N`, `F.16`, `P.9`, Bölüm 3b kapsam dışı kararları (REQ §1.4 uyarınca kodlar korunarak), metin temizlikleri ve TST Tablo 26 (60 aktif + 8 kapsam dışı = 68) değişiklik kaydı yazıldı.
    - `docs/test-results/results.json` ve `docs/test-results/run_final.txt` Release koşusuyla (0 FAIL) yenilendi.
    - `docs/lab-guide/DLS-LAB_lab_guide.tex` (v1.1) ve `README.md` 5 ms ZOH değerleri ve yeni özelliklerle güncellendi.
-   - `docs/interim-report/DipLabSim_Interim_Report.tex` ve `docs/interim-report/DipLabSim_Interim_Report_v2.pdf` 0-FAIL son durumla güncellendi.
+   - `docs/interim-report/DipLabSim_Interim_Report.tex` ve `docs/interim-report/DipLabSim_Interim_Report.pdf` klasik LaTeX şablonunda 0-FAIL son durumla güncellendi.
 
 Dış kontrolcü maddeleri (Bölüm 3b) bu sıranın dışındadır.
 Ölü DLL tarayıcı kodu ve "External Python (gRPC)" seçeneği silindi; harness'te bu maddeler DESCOPED olarak işaretlendi.
