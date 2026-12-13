@@ -3,7 +3,7 @@
 **Date:** 13 December 2026  
 **Authors:** Team DipLab  
 **Baseline Documents:** `DLS-REQ` v1.1 (14 November 2026), `DLS-TST` v1.0 (8 November 2026)  
-**Verified Build:** branch `claude/project-test-failures-c227e2` (`.NET 10.0.13`, `Release`, **0 FAIL** in `tools/TestHarness`, **74/74** `DipLabSim.Numerics.Tests`, **20/20** `DipLabSim.Tests`, **11/11** `DipLabSim.WebVerification.Tests`)
+**Verified Build:** `master`, tag `v1.2.0` (`.NET 10.0.13`, `Release`, **0 FAIL** in `tools/TestHarness`, **74/74** `DipLabSim.Numerics.Tests`, **20/20** `DipLabSim.Tests`, **11/11** `DipLabSim.WebVerification.Tests`)
 
 Per `DLS-REQ §1.4`, permanent requirement codes (`DLS.c.n`) are never deleted or renumbered. Items removed from the current delivery scope are marked **DESCOPED (future release)** while retaining their original identifiers.
 
