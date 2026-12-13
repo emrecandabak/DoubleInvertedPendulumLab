@@ -13,7 +13,7 @@ The Week 1 text below is historical context. The authorized current scope is:
 - Config edits happen while paused. Parameters use report 2 defaults and both angles are absolute from upright.
 - `DipLabSim.Numerics.Tests` runs cross-platform. `DipLabSim.Tests` runs WPF integration on actual STA threads on Windows.
 - MATLAB comparison is still pending; do not claim a MATLAB error bound without a supplied baseline.
-- DLL/gRPC execution, closed-loop 200 Hz control, and hard real-time scheduling are future work.
+- External controllers (.dll plug-ins, gRPC/Python) and Mode A/B are out of scope (team decision, 13 Dec 2026): controllers are built in. Phase 4 in Section 1, the controller-selector bullet in 4.1, and Sections 4.3 and 5.3 below are historical. Closed-loop 200 Hz control and hard real-time scheduling are future work.
 
 ## 1. Project Overview & Phased Roadmap
 

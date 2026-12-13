@@ -3,7 +3,6 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DipLabSim.Core;
-using DipLabSim.UI.Models;
 
 namespace DipLabSim.UI.ViewModels;
 

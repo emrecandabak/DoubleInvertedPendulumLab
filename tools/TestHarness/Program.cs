@@ -15,7 +15,7 @@ var results = new List<Dictionary<string, object?>>();
 void Rec(string id, string name, string verdict, string measured)
 {
     results.Add(new() { ["id"] = id, ["name"] = name, ["verdict"] = verdict, ["measured"] = measured });
-    Console.WriteLine($"{id,-7}| {verdict,-7}| {name}: {measured}");
+    Console.WriteLine($"{id,-7}| {verdict,-9}| {name}: {measured}");
 }
 string F(double v, string fmt = "G6") => v.ToString(fmt, CultureInfo.InvariantCulture);
 const double Deg = Math.PI / 180.0;
@@ -295,7 +295,7 @@ List<Frame> s1;
         $"controller called {c.Calls} times in 1 s at 1 ms (exp. 200 at a 5 ms sample time); no sample-time setting exists, so 4.5 ms cannot be entered or rejected");
 }
 
-Rec("IT.11", "Modes", "FAIL", "Not implemented: there is no Mode A / Mode B choice and no output-age log (built-in controllers run synchronously in every step)");
+Rec("IT.11", "Modes", "DESCOPED", "Out of scope (team decision, 13 Dec 2026): no external controllers are connected, so there is no Mode B; built-in controllers always run in lockstep (Mode A)");
 
 // ================================================================= S7 helper and IT.12 determinism
 List<Frame> S7() => RunLab(RefCfg(ControllerKind.Lqr, 5, 5, 12.0),
@@ -325,8 +325,8 @@ List<Frame> S7() => RunLab(RefCfg(ControllerKind.Lqr, 5, 5, 12.0),
         $"K = [{string.Join(", ", k.Select(v => F(v, "G5")))}] for Q=diag(10,100,100,1,1,1), R=0.1 (exp. [{string.Join(", ", exp.Select(v => F(v)))}] +-0.5%); worst deviation {F(worst * 100, "F1")} %. Cause: the product discretises at h = 2.5 ms and applies K every 1 ms step, the reference design is a 5 ms ZOH design. Gains do follow a controller-side m2 = 0.9 kg (K_th2 {F(k[2], "G5")} -> {F(k2, "G5")}), but the UI/API offer no separate controller-side parameter set (F.11)");
 }
 
-Rec("IT.14", "Plug-in loader", "FAIL", "Not implemented: controllers are compiled in (LQR, Cascade PID, Swing-Up Supervisor, open loop); no AssemblyLoadContext loader. The WPF ControllerDirectoryScanner only lists files");
-Rec("IT.15", "gRPC adapter", "FAIL", "Not implemented: no controller.proto, no gRPC client");
+Rec("IT.14", "Plug-in loader", "DESCOPED", "Out of scope (team decision, 13 Dec 2026): no .dll controller plug-ins; controllers are built in (LQR, Cascade PID, Swing-Up Supervisor, open loop)");
+Rec("IT.15", "gRPC adapter", "DESCOPED", "Out of scope (team decision, 13 Dec 2026): no external (gRPC/Python) controllers");
 
 // ================================================================= IT.16 controller faults
 {
