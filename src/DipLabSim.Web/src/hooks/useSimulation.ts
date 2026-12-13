@@ -184,9 +184,16 @@ export function useSimulation() {
           playheadSimTime = buffer[0].time;
         } else {
           const backlog = newestTime - playheadSimTime;
-          // Gentle catch-up if more than ~90 ms of frames are buffered, never exceeding newestTime
-          const rate = backlog > 0.09 ? 1.15 : 1.0;
-          playheadSimTime = Math.min(newestTime, playheadSimTime + dtSec * rate);
+          if (backlog > 0.25) {
+            // The screen fell behind the run (few redraws per second: a slow computer, a heavy
+            // plot or a background tab). Jump to the newest frames instead of trailing further
+            // and further behind real time.
+            playheadSimTime = newestTime - 0.066;
+          } else {
+            // Gentle catch-up if more than ~90 ms of frames are buffered, never exceeding newestTime
+            const rate = backlog > 0.09 ? 1.15 : 1.0;
+            playheadSimTime = Math.min(newestTime, playheadSimTime + dtSec * rate);
+          }
         }
 
         // Binary-search the latest server frame with time <= playheadSimTime
