@@ -402,7 +402,9 @@ export const TelemetryScope = memo(function TelemetryScope({
         tickfont: { color: '#7080A0', size: 10 },
         title: { text: 't [s]', font: { size: 10, color: '#7080A0' }, standoff: 4 },
       },
+      // Each y axis sits on its own plot; without an anchor Plotly draws its ticks on the first plot.
       yaxis2: {
+        anchor: 'x2',
         ...(sampled.t.length > 0 ? { autorange: true } : { range: [-Math.PI, Math.PI] }),
         gridcolor: '#1C2030',
         zerolinecolor: '#2A2F45',
@@ -419,6 +421,7 @@ export const TelemetryScope = memo(function TelemetryScope({
         title: { text: 't [s]', font: { size: 10, color: '#7080A0' }, standoff: 4 },
       },
       yaxis3: {
+        anchor: 'x3',
         ...(sampled.t.length > 0 ? { autorange: true } : { range: [-30, 30] }),
         gridcolor: '#1C2030',
         zerolinecolor: '#2A2F45',
