@@ -111,6 +111,10 @@ public static class HelpTexts
         "Size of the force used by the Cart ← / → and Pulse Cart buttons. It is added to the controller's force "
         + "and the total is clipped to ±u_max (Plant tab, default 80 N).";
 
+    public const string Reference =
+        "Target cart position x_ref [m] within ±x_lim (Plant tab, default 1.8 m). Can be adjusted live during a "
+        + "run for set-point step tests (DLS.F.29, AT.6).";
+
     public const string ContinuousForce =
         "Applies the cart force continuously: a constant disturbance. It stays on until Stop force or Reset, and is "
         + "also cleared when you change the plant, controller, solver or dt. Watch where the cart settles: a controller "

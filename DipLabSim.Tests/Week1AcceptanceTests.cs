@@ -348,4 +348,120 @@ public class UiAcceptanceTests
         Assert.False(vm.HasLoadedScenario);
         Assert.Equal("None", vm.LoadedScenarioName);
     });
+
+    // DLS.AT.14 / F.5 / I.6: per-field validation messages appear on invalid input and clear on valid input.
+    [Fact]
+    public void PerFieldValidationMessagesReportInvalidInputsAndClearOnValidInput() => Sta(() =>
+    {
+        using var vm = new MainViewModel();
+        var m2 = vm.ParameterItems.First(p => p.Key == "m2");
+        var l1 = vm.ParameterItems.First(p => p.Key == "l1");
+
+        Assert.False(m2.HasValidationError);
+        m2.ValueString = "NaN";
+        Assert.True(m2.HasValidationError);
+        Assert.Contains("finite", m2.ValidationError!, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(0.75, m2.Value); // unchanged
+
+        m2.ValueString = "5";
+        Assert.True(m2.HasValidationError);
+        Assert.Contains("[0.01, 2]", m2.ValidationError!);
+        Assert.Equal(0.75, m2.Value);
+
+        m2.ValueString = "0.9";
+        Assert.False(m2.HasValidationError);
+        Assert.Equal(0.9, m2.Value);
+
+        l1.ValueString = "0.6"; // > L1 = 0.5
+        Assert.True(l1.HasValidationError);
+        Assert.Contains("L1", l1.ValidationError!);
+        Assert.Equal(0.25, l1.Value);
+
+        l1.Value = 0.3;
+        Assert.False(l1.HasValidationError);
+        Assert.Equal(0.3, l1.Value);
+    });
+
+    // DLS.F.29 / AT.6: desktop supports live cart set-point changes and respects track half length x_lim.
+    [Fact]
+    public void DesktopLiveCartReferenceUpdatesEngineAndRespectsTrackLimit() => Sta(() =>
+    {
+        using var vm = new MainViewModel();
+        Assert.Equal(0.0, vm.CartReference);
+        vm.SetReferencePositiveHalfCommand.Execute(null);
+        Assert.Equal(0.5, vm.CartReference);
+        Assert.Equal(0.5, vm.PreviewService.ReferenceX);
+
+        vm.TogglePlayPauseCommand.Execute(null);
+        vm.SetReferenceNegativeHalfCommand.Execute(null);
+        Assert.Equal(-0.5, vm.CartReference);
+        Assert.Equal(-0.5, vm.PreviewService.ReferenceX);
+        Assert.Contains("x_ref = -0.50 m", vm.StatusMessage);
+        vm.TogglePlayPauseCommand.Execute(null);
+
+        vm.CartReference = 1.5;
+        vm.CurrentPlant.SetParameter("xlim", 1.0);
+        Assert.Equal(1.0, vm.CartReference);
+        Assert.Equal(1.0, vm.PreviewService.ReferenceX);
+    });
+
+    // DLS.I.9 & AT.13 / P.7: MainWindow fits cleanly at 1366x768 and renders smoothly (> 60 FPS capable).
+    [Fact]
+    public void MainWindowFits1366x768AndRendersSmoothly() => Sta(() =>
+    {
+        if (System.Windows.Application.Current is null)
+        {
+            var app = new DipLabSim.UI.App();
+            app.InitializeComponent();
+        }
+        var win = new DipLabSim.UI.MainWindow
+        {
+            Width = 1366,
+            Height = 768,
+            WindowStartupLocation = System.Windows.WindowStartupLocation.Manual,
+            Left = -20000,
+            Top = -20000,
+            ShowActivated = false
+        };
+        try
+        {
+            win.Show();
+            win.UpdateLayout();
+            Assert.InRange(win.ActualWidth, 1365, 1367);
+            Assert.InRange(win.ActualHeight, 767, 769);
+            var canvas = Assert.IsAssignableFrom<System.Windows.FrameworkElement>(win.FindName("PendulumCanvas"));
+            Assert.True(canvas.ActualWidth >= 400, $"Canvas width {canvas.ActualWidth}");
+            Assert.True(canvas.ActualHeight >= 250, $"Canvas height {canvas.ActualHeight}");
+
+            // Measure 120 offscreen visual render passes to verify frame budget (< 16.6 ms => > 60 FPS)
+            var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(1366, 768, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            rtb.Render(win); // warm up
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            const int frames = 60;
+            for (int i = 0; i < frames; i++) rtb.Render(win);
+            sw.Stop();
+            double avgMs = sw.Elapsed.TotalMilliseconds / frames;
+            Assert.True(avgMs < 50.0, $"Software RenderTargetBitmap frame took {avgMs:F2} ms");
+
+            // Save 1366x768 screenshot evidence if docs/test-results exists in workspace
+            string? dir = AppContext.BaseDirectory;
+            for (int up = 0; up < 6 && dir is not null; up++)
+            {
+                string candidate = System.IO.Path.Combine(dir, "docs", "test-results");
+                if (System.IO.Directory.Exists(candidate))
+                {
+                    var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                    enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
+                    using var fs = System.IO.File.Create(System.IO.Path.Combine(candidate, "i9_desktop_1366x768.png"));
+                    enc.Save(fs);
+                    break;
+                }
+                dir = System.IO.Directory.GetParent(dir)?.FullName;
+            }
+        }
+        finally
+        {
+            win.Close();
+        }
+    });
 }

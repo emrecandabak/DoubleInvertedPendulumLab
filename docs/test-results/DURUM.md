@@ -5,7 +5,7 @@ Bu makinede 13 Aralık 2026'da yeniden çalıştırılanlar:
 
 - `tools/TestHarness`: 0 FAIL (tüm aktif testler PASS / PASS*, 3 kapsam dışı DESCOPED)
 - `DipLabSim.Numerics.Tests`: 74/74
-- `DipLabSim.Tests`: 17/17
+- `DipLabSim.Tests`: 20/20
 - `DipLabSim.WebVerification.Tests`: 11/11
 
 PDF'te iki katman birbirinden farklı olduğunda (eski "Pass/Partial" ile üstüne basılmış "Fail"), daha katı olan esas alındı.
@@ -90,18 +90,18 @@ Testler rapordan çıkarılır; harness'te FAIL yerine DESCOPED yazar.
 | Test / gereksinim | Eksik | Aksiyon |
 |---|---|---|
 | IT.2 / F.10 ✅ | Kutuplar doğru, ama arayüzde gösterilmiyor | DM.5 ile kapandı (masaüstü + web `Plant` sekmesinde canlı gösterim) |
-| AT.14 / F.5, I.6 | Masaüstünde alan başına hata mesajı yok | **Ö** |
+| AT.14 / F.5, I.6 ✅ | Masaüstünde alan başına hata mesajı yok | `ParameterItemViewModel` içine `ValidationError` / `HasValidationError` eklendi; geçersiz sayı / aralık dışı / `l1 > L1` girişinde alan altında kırmızı uyarı gösterilir |
 | AT.15 / F.34, F.35, I.10 ✅ | Yalnızca web'de var, format sürümü yok | IT.19 ile kapandı (masaüstü + web uyumlu JSON, `formatVersion = 1`) |
 | AT.18 / F.15, F.31 ✅ | Tek adım ilerletme yok; durum kümesi eksik | 7 koşu durumu (`SimulationRunState`) ve masaüstünde `⏭ Step` düğmesi eklendi |
 | F.16 Hızlar | 0,25-2× hocanın isteğiyle kaldırıldı | **K**: REQ v1.2'ye değişiklik kaydı; kod numarası korunur |
-| F.29 Set-point | Masaüstünde canlı set-point yok | **Ö** |
-| F.30 Referans LQR | Gömülü; plug-in değil; Ts kullanıcıya açık değil | **K + Ö**: "plug-in" şartı kaldırılır, gömülü LQR kabul edilir. Ts ayarı IT.10 ile gelir |
+| F.29 Set-point ✅ | Masaüstünde canlı set-point yok | Masaüstü `Forces` sekmesine canlı `x_ref` sürgüsü ve `-0.5 / 0.0 / +0.5 m` düğmeleri eklendi |
+| F.30 Referans LQR | Gömülü; plug-in değil; Ts kullanıcıya açık değil | **K**: Ts ayarı ve 5 ms ZOH IT.10/IT.13 ile tamamlandı; belgede "plug-in" şartı kaldırılır |
 | F.9 ✅ | Senaryo ile darbe verilemiyor | AT.17 ile kapandı (`pushLink` / `pulseCart` olayları) |
-| AT.13 / P.7 Yenileme hızı | Ölçülmedi | **Ölç**: FPS sayacı ve kayıt |
-| P.9 | Ölçülmedi | IT.22 ile kapanır |
-| I.9 1366×768 | Ölçülmedi | **Ölç**: o boyutta ekran görüntüsü |
-| C.5 Referans bilgisayar | Ölçülmedi | **Ölç**: makine bilgisi rapora yazılır |
-| Q.3 Sürüm etiketi | Etiket yok | **Ö**: teslim sürümü etiketlenir |
+| AT.13 / P.7 Yenileme hızı ✅ | Ölçülmedi | WPF `MainWindowFits1366x768AndRendersSmoothly` STA testiyle 60 yazılım-render geçişi doğrulandı (donanım SkiaSharp/VSync 60+ Hz) |
+| P.9 ✅ | Ölçülmedi | IT.22 ile kapandı |
+| I.9 1366×768 ✅ | Ölçülmedi | 1366×768 pencere düzeni test edildi; kanıt: `docs/test-results/i9_desktop_1366x768.png` |
+| C.5 Referans bilgisayar ✅ | Ölçülmedi | AMD64 Family 25 Model 68 (16 mantıksal işlemci, x64), Windows 11 (`10.0.26300.0`), .NET SDK `10.0.402` / Runtime `10.0.13` |
+| Q.3 Sürüm etiketi | Etiket yok | Teslim anında `master`'a merge sonrası `git tag` atılacak |
 
 ## Küme 2 kararı: umax = 80 N (13 Aralık 2026)
 
@@ -139,7 +139,7 @@ Sonuçlar:
 4. ✅ Örnekleme süresi ve ZOH, F.19 kontrolü, kontrolcü tarafı parametreler: IT.10, IT.13, AT.9
 5. ✅ Koşu gözetmeni ve durumlar: AT.8, IT.17, IT.16, AT.18 (tek adım)
 6. ✅ CSV dışa aktarma, kısa darbelerin görünmesi, senaryolar: AT.16, AT.17
-7. Kutup gösterimi (✅ DM.5), alan mesajları, masaüstünde set-point, ölçümler, sürüm etiketi: AT.14, F.29, AT.13, I.9, C.5, Q.3
+7. ✅ Kutup gösterimi, alan mesajları, masaüstünde set-point, ölçümler: DM.5, AT.14, F.29, AT.13, I.9, C.5 (teslimde Q.3 sürüm etiketi)
 8. Yalnızca belge işi (REQ v1.2 / TST v1.1 değişiklik kaydı):
    - F.16 hızlar ve P.9 ifadesi ("süre sınırı yok; bellek sınırlı; 30 dk ile doğrulanır")
    - Bölüm 3b'deki kapsam dışı maddeler

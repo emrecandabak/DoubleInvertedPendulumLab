@@ -51,6 +51,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private double _manualX;
     [ObservableProperty] private double _manualTheta1 = 0.05;
     [ObservableProperty] private double _manualTheta2 = -0.03;
+    [ObservableProperty] private double _cartReference;
     [ObservableProperty] private double _cartForce = 5;
     [ObservableProperty] private double _cartPulseDuration = 0.1;
     [ObservableProperty] private double _manualCartForce;
@@ -200,10 +201,20 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(TrackHalfLength)); OnPropertyChanged(nameof(NegativeTrackHalfLength));
         OnPropertyChanged(nameof(ForceLimit));
         if (Math.Abs(ManualX) > TrackHalfLength) ManualX = Math.Clamp(ManualX, -TrackHalfLength, TrackHalfLength);
+        if (Math.Abs(CartReference) > TrackHalfLength) CartReference = Math.Clamp(CartReference, -TrackHalfLength, TrackHalfLength);
         if (CartForce > ForceLimit) CartForce = ForceLimit;
         if (Math.Abs(ManualCartForce) > ForceLimit) ManualCartForce = Math.Clamp(ManualCartForce, -ForceLimit, ForceLimit);
         // A paused cart that is now outside a shorter track is put at its end, not left to jump there on Play.
         _simulation.KeepCartOnTrack(TrackHalfLength);
+    }
+    partial void OnCartReferenceChanged(double value)
+    {
+        if (!double.IsFinite(value)) { CartReference = 0; return; }
+        double bounded = Math.Clamp(value, -TrackHalfLength, TrackHalfLength);
+        if (bounded != value) { CartReference = bounded; return; }
+        _simulation.ReferenceX = bounded;
+        if (IsRunning)
+            StatusMessage = string.Create(CultureInfo.InvariantCulture, $"Live cart reference updated: x_ref = {bounded:F2} m");
     }
     partial void OnCartForceChanged(double value)
     {
@@ -621,7 +632,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             SampleTime = SelectedSampleTime,
             FinalTime = 120.0,
             OutputInterval = outputInterval,
-            Reference = _simulation.ReferenceX,
+            Reference = CartReference,
             PlantModel = plantIdx,
             Solver = solverIdx,
             Controller = ctrlIdx,
@@ -684,6 +695,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ManualX = cfg.InitialX;
             ManualTheta1 = cfg.InitialTheta1;
             ManualTheta2 = cfg.InitialTheta2;
+            CartReference = cfg.Reference;
             _simulation.ReferenceX = cfg.Reference;
         }
         finally
@@ -732,6 +744,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (values.TryGetValue("l2", out double l2)) plant.SetParameter("l2", Math.Min(l2, plant.GetParameter("L2")));
     }
     [RelayCommand] private void StopCartForce() => ManualCartForce = 0;
+    [RelayCommand] private void SetReferenceNegativeHalf() => CartReference = Math.Clamp(-0.5, -TrackHalfLength, TrackHalfLength);
+    [RelayCommand] private void SetReferenceZero() => CartReference = 0.0;
+    [RelayCommand] private void SetReferencePositiveHalf() => CartReference = Math.Clamp(0.5, -TrackHalfLength, TrackHalfLength);
     [RelayCommand] private void CartLeft() => ManualCartForce = -ValidCartForce();
     [RelayCommand] private void CartRight() => ManualCartForce = ValidCartForce();
     [RelayCommand] private void PulseCartLeft() => ApplyCartPulse(-1);

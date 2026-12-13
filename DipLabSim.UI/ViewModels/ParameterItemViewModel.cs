@@ -11,6 +11,7 @@ public sealed partial class ParameterItemViewModel : ObservableObject
     private readonly IConfigurableComponent _plant;
     private readonly ParameterDescriptor _descriptor;
     private double _currentValue;
+    private string? _validationError;
 
     public string Key => _descriptor.Key;
     public string DisplayName => _descriptor.DisplayName;
@@ -29,6 +30,8 @@ public sealed partial class ParameterItemViewModel : ObservableObject
 
     public string? Help => _descriptor.Help;
     public bool HasHelp => !string.IsNullOrWhiteSpace(_descriptor.Help);
+    public string? ValidationError => _validationError;
+    public bool HasValidationError => !string.IsNullOrEmpty(_validationError);
 
     /// <summary>Text of the "?" badge: the explanation plus the allowed range and default value.</summary>
     public string HelpToolTip
@@ -54,6 +57,7 @@ public sealed partial class ParameterItemViewModel : ObservableObject
         {
             if (!double.IsFinite(value)) return;
             var clamped = Math.Clamp(value, MinValue, MaxValue);
+            ClearValidationError();
             if (Math.Abs(_currentValue - clamped) > 1e-9)
             {
                 _currentValue = clamped;
@@ -69,15 +73,53 @@ public sealed partial class ParameterItemViewModel : ObservableObject
         get => _currentValue.ToString("0.####", CultureInfo.InvariantCulture);
         set
         {
-            if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+            if (string.IsNullOrWhiteSpace(value))
             {
-                Value = parsed;
+                SetValidationError("Enter a finite number.");
+                return;
             }
-            else if (double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out var parsedLocal))
+            string normalized = value.Trim().Replace(',', '.');
+            if (!double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
+                || !double.IsFinite(parsed))
             {
-                Value = parsedLocal;
+                SetValidationError("Enter a finite number.");
+                return;
             }
+            if (parsed < MinValue - 1e-12 || parsed > MaxValue + 1e-12)
+            {
+                if ((Key == "l1" || Key == "l2") && parsed > MaxValue + 1e-12)
+                {
+                    string linkKey = Key == "l1" ? "L1" : "L2";
+                    SetValidationError(string.Create(CultureInfo.InvariantCulture,
+                        $"Cannot exceed link length {linkKey} ({MaxValue:0.######} m)."));
+                }
+                else
+                {
+                    string unit = string.IsNullOrWhiteSpace(Unit) ? "" : " " + Unit;
+                    SetValidationError(string.Create(CultureInfo.InvariantCulture,
+                        $"Must be in [{MinValue:0.######}, {MaxValue:0.######}]{unit}."));
+                }
+                return;
+            }
+            ClearValidationError();
+            Value = parsed;
         }
+    }
+
+    private void SetValidationError(string message)
+    {
+        if (_validationError == message) return;
+        _validationError = message;
+        OnPropertyChanged(nameof(ValidationError));
+        OnPropertyChanged(nameof(HasValidationError));
+    }
+
+    private void ClearValidationError()
+    {
+        if (_validationError is null) return;
+        _validationError = null;
+        OnPropertyChanged(nameof(ValidationError));
+        OnPropertyChanged(nameof(HasValidationError));
     }
 
     public ParameterItemViewModel(IConfigurableComponent plant, ParameterDescriptor descriptor)
@@ -89,6 +131,7 @@ public sealed partial class ParameterItemViewModel : ObservableObject
 
     public void RefreshFromPlant()
     {
+        ClearValidationError();
         OnPropertyChanged(nameof(MaxValue));
         OnPropertyChanged(nameof(HelpToolTip));
         var plantVal = _plant.GetParameter(Key);
