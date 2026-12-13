@@ -8,6 +8,7 @@
 \usepackage{booktabs,longtable,array,tabularx}
 \usepackage[table]{xcolor}
 \usepackage{graphicx}
+\usepackage{float}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,calc}
 \usepackage{listings}
@@ -210,7 +211,7 @@ The literature splits the problem in two: stabilisation at upright and swing-up 
 \caption{Reviewed studies (extended from Report 1).}
 \label{tab:lit}
 \small
-\begin{tabular}{@{}lll@{}}
+\begin{tabular}{@{}p{4.8cm}p{4.4cm}p{5.6cm}@{}}
 \toprule
 Source & Method & Problem \\
 \midrule
@@ -314,7 +315,7 @@ The concept is a \emph{ports and adapters} structure (Figure~\ref{fig:desktop_ar
 The interface concept was fixed in Week~1 [AGENTS.md]: a top bar (model, controller, solver, step, sample time, transport and export buttons), a left panel with four tabs (plant parameters, controller, initial state, forces), a 2D animation of the rig and a set of three synchronised telemetry plots. The parameter panel is generated from the \texttt{ParameterDescriptor} list of the selected model or controller.
 
 \subsection{Week-by-week progress}
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
 \caption{Progress over the term (dates from the reports and the repository history).}
 \label{tab:progress}
@@ -343,7 +344,7 @@ Week 2 (Oct.) & Newton--Euler derivation and proof that both models are identica
 \section{Technologies and architecture}
 
 \subsection{Technology choices}
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
 \caption{Technologies used.}
 \label{tab:tech}
@@ -392,13 +393,13 @@ Tests & xUnit (74 Numerics + 20 WPF STA + 11 WebVerification) and \texttt{tools/
 \begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[font=\small,
-  box/.style={draw=black!65,rounded corners=3pt,align=center,minimum width=4.0cm,minimum height=1.55cm},
+  box/.style={draw=black!65,rounded corners=3pt,align=center,minimum width=3.8cm,minimum height=1.6cm},
   arr/.style={-{Stealth[length=2.2mm]},thick}]
   \node[box,fill=boxblue] (web) at (0,0) {\textbf{Browser}\\\textbf{DipLabSim.Web}\\React + TypeScript\\SVG rig, Plotly scopes\\4-tab side panel};
-  \node[box,fill=boxcream] (api) at (7.6,0) {\textbf{Server}\\\textbf{DipLabSim.Api}\\ASP.NET Core\\REST + CSV + SignalR\\one \texttt{RunSession}/client};
-  \node[box,fill=boxgray,minimum height=1.15cm] (sim) at (7.6,-2.6) {\textbf{DipLabSim.Simulation}\\\texttt{LabEngine}: same models,\\solvers, ZOH controllers, \texttt{RunLog}};
-  \draw[arr] (web.15) -- node[above,font=\scriptsize,align=center]{HTTP (REST): defaults, metadata,\\preview, auto-calculate, run, export-csv} (api.165);
-  \draw[arr,<->,sigblue] (web.345) -- node[below,font=\scriptsize,align=center,text=sigblue]{SignalR (WebSocket): commands, ExportCsv $\to$\\$\leftarrow$ \texttt{FrameBatch}, about 14.3/s} (api.195);
+  \node[box,fill=boxcream] (api) at (10.2,0) {\textbf{Server}\\\textbf{DipLabSim.Api}\\ASP.NET Core\\REST + CSV + SignalR\\one \texttt{RunSession}/client};
+  \node[box,fill=boxgray,minimum height=1.15cm] (sim) at (10.2,-2.7) {\textbf{DipLabSim.Simulation}\\\texttt{LabEngine}: same models,\\solvers, ZOH controllers, \texttt{RunLog}};
+  \draw[arr] ([yshift=0.32cm]web.east) -- node[above=2pt,font=\scriptsize,align=center]{HTTP (REST): defaults, metadata,\\preview, auto-calculate, run, export-csv} ([yshift=0.32cm]api.west);
+  \draw[arr,<->,sigblue] ([yshift=-0.32cm]web.east) -- node[below=2pt,font=\scriptsize,align=center,text=sigblue]{SignalR (WebSocket): commands, ExportCsv $\to$\\$\leftarrow$ \texttt{FrameBatch}, about 14.3/s} ([yshift=-0.32cm]api.west);
   \draw[arr] (api) -- (sim);
 \end{tikzpicture}
 \caption{Web laboratory. The browser only draws and sends commands; all physics, validation, scenario playback and CSV generation run in C\# on the server.}
@@ -488,7 +489,7 @@ The cascade nests three loops from slow to fast:
   \theta_{1,\text{ref}} &= s_2(K_{p,2} e_{\theta_2} + K_{i,2} I_{\theta_2} + K_{d,2} \dot{e}_{\theta_2}) && \text{middle: upper $\to$ lower link,} \\
   u &= s_1(K_{p,1} e_{\theta_1} + K_{i,1} I_{\theta_1} + K_{d,1} \dot{e}_{\theta_1}) && \text{inner: lower link $\to$ force.}
 \end{align}
-Default gains are factored algebraically from a discrete LQR design ($Q=\mathrm{diag}(10,50,100,7,5,10), R=1, T_s=5\,\text{ms}$), giving $K_{p,x}=0.0100, K_{d,x}=0.0232, K_{p,2}=1.157, K_{d,2}=0.1669, K_{p,1}=252.11, K_{d,1}=9.39$. Integral terms start at zero with anti-windup clamps.
+Default gains are factored algebraically from a discrete LQR design ($Q=\mathrm{diag}(10,50,100,7,5,10)$, $R=1$, $T_s=5\,\text{ms}$), giving $K_{p,x}=0.0100$, $K_{d,x}=0.0232$, $K_{p,2}=1.157$, $K_{d,2}=0.1669$, $K_{p,1}=252.11$, $K_{d,1}=9.39$. Integral terms start at zero with anti-windup clamps.
 
 \subsection{The team's innovation: the Swing-Up Supervisor}\label{sec:supervisor}
 \textbf{Problem.} Fixed angle thresholds $|\theta_1|,|\theta_2|<\theta_{\text{th}}$ ignore velocities, cart travel and actuator limits, causing early switches and missed catches. The supervisor instead answers online whether the saturated LQR will stabilise the full 6-state vector (Figure~\ref{fig:sup}).
@@ -496,14 +497,14 @@ Default gains are factored algebraically from a discrete LQR design ($Q=\mathrm{
 \begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[font=\footnotesize,>=Stealth,
-  m/.style={draw=black!65,rounded corners=3pt,minimum width=3.1cm,minimum height=1.0cm,align=center,thick}]
+  m/.style={draw=black!65,rounded corners=3pt,minimum width=3.1cm,minimum height=1.05cm,align=center,thick}]
   \node[m,fill=boxcream] (s) at (0,0) {\textbf{SwingUp}\\energy shaping + PFL\\look-ahead rollout};
-  \node[m,fill=boxblue] (c) at (5.3,0) {\textbf{Capture}\\$1.5\,\text{s}$ shadow simulation\\of the saturated LQR};
-  \node[m,fill=boxgreen] (b) at (10.6,0) {\textbf{Balance}\\unchanged LQR};
-  \draw[->,thick] (s) -- node[above,align=center]{$V<\alpha c_{\text{sat}}$ or\\window predicted} (c);
-  \draw[->,thick] (c) -- node[above]{test passes} (b);
-  \draw[->,thick] (c.south) to[bend left=22] node[below]{test fails} (s.south);
-  \draw[->,thick] (b.north) to[bend right=15] node[above]{$V>\beta c_{\text{sat}}$ or $|\theta_i|>\pi/2$ for $t_{\text{dwell}}$ (hysteresis)} (s.north);
+  \node[m,fill=boxblue] (c) at (6.0,0) {\textbf{Capture}\\$1.5\,\text{s}$ shadow simulation\\of the saturated LQR};
+  \node[m,fill=boxgreen,minimum width=2.7cm] (b) at (11.6,0) {\textbf{Balance}\\unchanged LQR};
+  \draw[->,thick] (s) -- node[above=2pt,font=\scriptsize,align=center]{$V<\alpha c_{\text{sat}}$ or\\window predicted} (c);
+  \draw[->,thick] (c) -- node[above=2pt,font=\scriptsize]{test passes} (b);
+  \draw[->,thick] (c.south) to[bend left=22] node[below=2pt,font=\scriptsize]{test fails} (s.south);
+  \draw[->,thick] (b.north) to[bend right=15] node[above=2pt,font=\scriptsize]{$V>\beta c_{\text{sat}}$ or $|\theta_i|>\pi/2$ for $t_{\text{dwell}}$ (hysteresis)} (s.north);
 \end{tikzpicture}
 \caption{Modes of \texttt{SwingUpSupervisorController}. The LQR takes over only after the capture test passes.}
 \label{fig:sup}
@@ -589,7 +590,7 @@ Each solver implements \texttt{IOdeSolver.Step(plant, state, u, F, h)}. Backward
 The order of operations in \texttt{SimulationLoop} (desktop) and \texttt{LabEngine} (web) is identical:
 \begin{enumerate}
   \item fire due JSON scenario events and apply pending live inputs (a new pulse replaces an active one and lasts $\lceil \tau/h \rceil$ whole steps [DLS.F.9]);
-  \item evaluate upright supervision (for LQR/Cascade PID): if $|\theta_1|$ or $|\theta_2| > 30^\circ$, latch \texttt{SimulationRunState.LinksLost} and hold $u_{\text{ctrl}} = 0\,\text{N}$ while integration continues [DLS.F.32];
+  \item evaluate upright supervision (for LQR/Cascade PID): if $|\theta_1|$ or $|\theta_2| > 30^\circ$, latch \texttt{SimulationRunState.\allowbreak LinksLost} and hold $u_{\text{ctrl}} = 0\,\text{N}$ while integration continues [DLS.F.32];
   \item on ZOH sampling steps ($k \bmod (T_s/h) == 0$), invoke the controller; any exception or non-finite output transitions immediately to \texttt{StoppedOnFault} naming controller, time and cause [DLS.F.28];
   \item clip total force $u = \mathrm{clip}(u_{\text{ctrl}} + u_{\text{manual}} + u_{\text{pulse}},\ \pm u_{\max})$ [DLS.F.7];
   \item advance one solver step and enforce track stops $|x|\le x_{\lim}$ (zeroing inward velocity) [DLS.F.6];
@@ -606,7 +607,7 @@ return Math.Clamp(u, -_maxForce, _maxForce);
 Because the design uses exact ZOH discretisation at $T_s=5\,\text{ms}$, the computed gain vector matches the MATLAB prototype in \texttt{DLS.IT.13} to \textbf{0.00\%} deviation.
 
 \subsection{Supervisor in code}
-\texttt{SwingUpSupervisorController} implements \texttt{ISampledController} and \texttt{IRunSupervisedController} (opting out of the $30^\circ$ upright cutoff). All shadow-plant and rollout buffers are pre-allocated in \texttt{Initialize}, and automated tests assert 0 bytes allocated over 1000 ticks across all modes.
+\texttt{SwingUpSupervisorController} implements \texttt{ISampledController} and \texttt{IRunSupervised\allowbreak Controller} (opting out of the $30^\circ$ upright cutoff). All shadow-plant and rollout buffers are pre-allocated in \texttt{Initialize}, and automated tests assert 0 bytes allocated over 1000 ticks across all modes.
 
 % ==================================================================== 8
 \section{Interfaces}
@@ -685,7 +686,7 @@ README files & repository & build and run instructions, web API contract, parity
 \end{table}
 
 \subsection{Content of the final design}
-Sections 5--7 form the final design description. In summary: \textbf{Components} (\texttt{Core}, \texttt{Physics}, \texttt{Engine}, \texttt{UI}, \texttt{Simulation}, \texttt{Api}, \texttt{Web}); \textbf{Interfaces} (\texttt{IPlant}, \texttt{IOdeSolver}, \texttt{IController}, \texttt{ISampledController}, \texttt{IRunSupervisedController}, \texttt{IConfigurableComponent}, \texttt{SimulationFrame}, \texttt{SimulationScenario}); \textbf{Behaviour} (fixed-step loop, ZOH at $T_s$, newest-frame channel, bounded \texttt{RunLog} with peak preservation, rail stop $\pm x_{\lim}$, actuator limit $\pm u_{\max}$, upright \texttt{LinksLost} and \texttt{StoppedOnFault}); and \textbf{Design rules} (SI units, 0-byte hot-path allocation, dependency direction towards \texttt{Core}, culture-invariant formatting).
+Sections 5--7 form the final design description. In summary: \textbf{Components} (\texttt{Core}, \texttt{Physics}, \texttt{Engine}, \texttt{UI}, \texttt{Simulation}, \texttt{Api}, \texttt{Web}); \textbf{Interfaces} (\texttt{IPlant}, \texttt{IOdeSolver}, \texttt{IController}, \texttt{ISampled\allowbreak Controller}, \texttt{IRunSupervised\allowbreak Controller}, \texttt{IConfigurable\allowbreak Component}, \texttt{Simulation\allowbreak Frame}, \texttt{Simulation\allowbreak Scenario}); \textbf{Behaviour} (fixed-step loop, ZOH at $T_s$, newest-frame channel, bounded \texttt{RunLog} with peak preservation, rail stop $\pm x_{\lim}$, actuator limit $\pm u_{\max}$, upright \texttt{LinksLost} and \texttt{StoppedOnFault}); and \textbf{Design rules} (SI units, 0-byte hot-path allocation, dependency direction towards \texttt{Core}, culture-invariant formatting).
 
 % ==================================================================== 10
 \section{Laboratory guide for students}
@@ -697,7 +698,7 @@ The student lab guide is DLS-LAB (\texttt{docs/lab-guide/DLS-LAB\_lab\_guide.tex
 \subsection{Test approach}
 Three kinds of evidence were collected on the current code (\texttt{master}, tag \texttt{v1.2.0}, Release configuration, 13 December 2026) on the reference computer [DLS.C.5]: AMD64 Family 25 Model 68 (16 logical processors, x64), Windows 11 (\texttt{10.0.26300.0}), .NET SDK \texttt{10.0.402} / Runtime \texttt{10.0.13}:
 \begin{enumerate}
-  \item \textbf{Automated suites in the repository:} \texttt{DipLabSim.Numerics.Tests}, \texttt{DipLabSim.Tests} (WPF on real Windows STA threads), and \texttt{DipLabSim.WebVerification.Tests} (17-digit parity, REST/CSV, live 30\,s SignalR run).
+  \item \textbf{Automated suites in the repository:} \texttt{DipLabSim.\allowbreak Numerics.\allowbreak Tests}, \texttt{DipLabSim.\allowbreak Tests} (WPF on real Windows STA threads), and \texttt{DipLabSim.\allowbreak WebVerification.\allowbreak Tests} (17-digit parity, REST/CSV, live 30\,s SignalR run).
   \item \textbf{Test campaign against DLS-TST v1.1:} \texttt{tools/TestHarness} (\texttt{docs/test-results/results.json}, \texttt{run\_final.txt}) exercising all integration, acceptance and demonstration checks against the product's own engine with RK4 at $1\,\text{ms}$ and ZOH sampling at $T_s = 5\,\text{ms}$.
   \item \textbf{Demonstrations and inspections:} UI layout ($1366\times 768$, \texttt{I.9}), Turkish locale formatting (\texttt{tr-TR}, \texttt{I.8}), pole display (\texttt{DM.5}), dependency rules (\texttt{IN.1}) and SI units (\texttt{IN.6}).
 \end{enumerate}
@@ -714,7 +715,7 @@ Suite & Result & Remarks \\
 \midrule
 \texttt{DipLabSim.Numerics.Tests} & \textbf{74 / 74 passed} & model agreement, energy--power balance, solver order, backward-Euler failure, zero allocation, ZOH $T_s$, LQR, PID, supervisor, \texttt{RunLog}/CSV, JSON scenarios, \texttt{LinksLost}, fault states (2\,s) \\
 \texttt{DipLabSim.Tests} (WPF STA) & \textbf{20 / 20 passed} & WPF ViewModels and \texttt{MainWindow} on real STA threads: \texttt{tr-TR} invariant formatting (\texttt{I.8}), $1366\times 768$ fit (\texttt{I.9}), 60-pass render (\texttt{AT.13}), per-field validation (\texttt{AT.14}), live $x_{\text{ref}}$, JSON Save/Load, \texttt{Step} (7\,s) \\
-\texttt{DipLabSim.WebVerification.Tests} & \textbf{11 / 11 passed} & 17-digit desktop/web parity (LQR, Swing-Up, mismatch, \texttt{LinksLost}, S7), REST/CSV/1\,ms pulse, unbounded live run, live 30\,s SignalR run (3001 frames, 0 pause batches, \texttt{P.5} worst drift $0.304\% \le 1\%$) \\
+\texttt{DipLabSim.\allowbreak WebVerification.\allowbreak Tests} & \textbf{11 / 11 passed} & 17-digit desktop/web parity (LQR, Swing-Up, mismatch, \texttt{LinksLost}, S7), REST/CSV/1\,ms pulse, unbounded live run, live 30\,s SignalR run (3001 frames, 0 pause batches, \texttt{P.5} worst drift $0.304\% \le 1\%$) \\
 \texttt{DipLabSim.Web} (\texttt{npm run build}) & \textbf{0 errors} & TypeScript \texttt{tsc -b} and Vite production build \\
 \bottomrule
 \end{tabular}
@@ -744,7 +745,7 @@ IT.8 & Pulses & $0.1\,\text{s}\to 100$ steps, $1.5\,\text{ms}\to 2$ steps, repla
 IT.9 & Track and actuator limit & stop at $\pm x_{\lim}$; $\pm 100\,\text{N}\to \pm 80\,\text{N}$; editable $x_{\lim}, u_{\max}$ & Stops at $1.8000 / 1.0000\,\text{m}$ (0 inward vel.); clips to $\pm 80 / \pm 30\,\text{N}$ & \Pass \\
 IT.10 & Sampling and hold & $T_s=5\,\text{ms}\to 200$/s; $10\,\text{ms}\to 100$/s; invalid $T_s$ rejected & Exact $200$ and $100$ calls; $4.5, 0.5, 60\,\text{ms}$ rejected & \Pass \\
 IT.12 & Determinism & S7 twice gives identical logs & $12\,001$ samples identical value for value; 17-digit parity & \Pass \\
-IT.13 & LQR design & $K=[9.1894,-278.36,371.96,15.308,-4.7354,56.036]$ ($\pm 0.5\%$); ctrl $m_2$ changes $K$ only & Exact match ($0.00\%$ worst dev.); ctrl $m_2=0.9\,\text{kg}$ updates $K_{\theta_2}: 371.96\to 400.75$ & \Pass \\
+IT.13 & LQR design & $K=[9.1894, -278.36, 371.96,$ $15.308, -4.7354, 56.036]$ ($\pm 0.5\%$); ctrl $m_2$ changes $K$ only & Exact match ($0.00\%$ worst dev.); ctrl $m_2=0.9\,\text{kg}$ updates $K_{\theta_2}: 371.96\to 400.75$ & \Pass \\
 IT.16 & Controller faults & stop on exception / NaN with fault state & \texttt{StoppedOnFault} at $0.500\,\text{s}$ naming controller, time and cause & \Pass \\
 IT.17 & Supervision (links lost) & \texttt{LinksLost} at $30^\circ$, force set to $0$ & S6 ($3\,\text{N}$): lost at $1.187\,\text{s}$, all 3813 subsequent steps $\max|u|=0.0\,\text{N}$ & \Pass \\
 IT.18 & Numerical faults & stop naming time \& variable; BE non-convergence & Stops at $0.500\,\text{s}$ naming \texttt{dtheta2/dt}; explicit BE error message & \Pass \\
@@ -769,7 +770,7 @@ Test & Name & Pass criterion & Measured & Verdict \\
 \bottomrule
 \endlastfoot
 AT.1 & Open-loop instability & first $|\theta|>0.5$ in $0.5925\text{--}0.6025\,\text{s}$; upright $0$ & $0.5980\,\text{s}$; upright max $|\theta|=0$; web $1\times$ real time & \Pass \\
-AT.2 & Cart force and signs & $10\,\text{N}/10\,\text{ms}$ state ($\pm 3\%$); $100\to 80\,\text{N}$ & $0.3036\,\text{mm}, -0.7505, +0.1433\,\text{mrad}$; $100\to 80\,\text{N}$; $1\,\text{ms}$ pulse in 1 step & \Pass \\
+AT.2 & Cart force and signs & $10\,\text{N}/10\,\text{ms}$ state ($\pm 3\%$); $100\to 80\,\text{N}$ & $0.3036\,\text{mm}$, $-0.7505$, $+0.1433\,\text{mrad}$; $100\to 80\,\text{N}$; $1\,\text{ms}$ pulse in 1 step & \Pass \\
 AT.3 & Tip force at either link & directions, arrow at selected tip & Lower $(+,-)$, upper $(-,+)$; 100 steps; arrow rendered at tip & \Pass \\
 AT.4 & Models, solvers, editing & disabled while running; M1=M2; 4 solvers & Max $|\Delta\theta|=6.22\times 10^{-15}\,\text{rad}$; 4 solvers; $dt$ bounds enforced & \Pass \\
 AT.5 & Recovery from tilt (P.1) & settled $\pm 0.5^\circ$ by $4.0\,\text{s}$; $|x|\le 0.5\,\text{m}$; no sat. & Settled $2.86\,\text{s}$; $|x|\le 0.297\,\text{m}$; $|u|\le 8.17\,\text{N}$ (matches prototype) & \Pass \\
@@ -787,7 +788,7 @@ AT.18 & Run states & full state set; single step & 7 \texttt{SimulationRunState}
 \end{longtable}
 
 \subsection{Demonstrations and inspections}
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
 \caption{Demonstrations and inspections.}
 \label{tab:dmin}
@@ -828,7 +829,7 @@ Figures~\ref{fig:s234} and~\ref{fig:swingup} show trajectories exported directly
 \end{figure}
 
 \subsection{Summary}
-Every test checking the physics, the solvers, the controllers, real-time streaming, desktop/web parity, CSV/JSON/scenario export and UI requirements passed with zero failures (\texttt{DipLabSim.Numerics.Tests} 74/74, \texttt{DipLabSim.Tests} 20/20, \texttt{DipLabSim.WebVerification.Tests} 11/11, \texttt{tools/TestHarness} 30/30 checks passing). All previously identified failures (\texttt{IT.9, IT.13, IT.16, IT.18, IT.19, IT.22, AT.8, AT.9, I.8}) have been resolved and verified in Release mode. Appendix~\ref{app:reqs} gives the status of all 60 requirements.
+Every test checking the physics, the solvers, the controllers, real-time streaming, desktop/web parity, CSV/JSON/scenario export and UI requirements passed with zero failures (\texttt{DipLabSim.\allowbreak Numerics.\allowbreak Tests} 74/74, \texttt{DipLabSim.\allowbreak Tests} 20/20, \texttt{DipLabSim.\allowbreak WebVerification.\allowbreak Tests} 11/11, \texttt{tools/TestHarness} 30/30 checks passing). All previously identified failures (\texttt{IT.9, IT.13, IT.16, IT.18, IT.19, IT.22, AT.8, AT.9, I.8}) have been resolved and verified in Release mode. Appendix~\ref{app:reqs} gives the status of all 60 requirements.
 
 % ==================================================================== 12
 \section{Use of AI and experience gained}
@@ -949,7 +950,7 @@ C.5 & reference computer (AMD64 16-CPU, Windows 11, .NET 10.0.13) & \Pass \\
 \section{Condensed laboratory sheet}\label{app:lab}
 Condensed from the student lab guide DLS-LAB v1.1 (\texttt{docs/lab-guide/DLS-LAB\_lab\_guide.tex}), which adds screenshots, expected values and boxes to fill in.
 
-\textbf{Before you start.} Start the server with \texttt{dotnet run --project src/DipLabSim.Api} and the page with \texttt{npm --prefix src/DipLabSim.Web run dev}, then open \url{http://localhost:5173} (or run the identical WPF desktop application with \texttt{dotnet run --project DipLabSim.UI}). Settings can be changed only while idle or paused; the \emph{Forces} tab works while running. Every setting has a ``?'' with its meaning and range. Runs can be saved as JSON and exported as SI CSV; plots can be downloaded as PNG and zoomed on both axes.
+\textbf{Before you start.} Start the server with \texttt{dotnet run -{-}project src/DipLabSim.Api} and the page with \texttt{npm -{-}prefix src/DipLabSim.Web run dev}, then open \url{http://localhost:5173} (or run the identical WPF desktop application with \texttt{dotnet run -{-}project DipLabSim.UI}). Settings can be changed only while idle or paused; the \emph{Forces} tab works while running. Every setting has a ``?'' with its meaning and range. Runs can be saved as JSON and exported as SI CSV; plots can be downloaded as PNG and zoomed on both axes.
 
 \textbf{Experiment 1 -- Open loop, models and solvers.}
 \emph{Settings:} Model 1, None (Open-Loop), RK4, $dt=0.001\,\text{s}$, $T_{\text{final}}=1\,\text{s}$, Perturbed.
