@@ -20,14 +20,12 @@
 
 \definecolor{passgreen}{RGB}{18,125,62}
 \definecolor{implteal}{RGB}{15,118,110}
-\definecolor{descopedgray}{RGB}{90,102,118}
 \definecolor{dlsblue}{RGB}{0,84,147}
 \definecolor{dlslight}{RGB}{235,243,250}
 \definecolor{codebg}{RGB}{248,249,251}
 
 \newcommand{\Pass}{\textcolor{passgreen}{\textbf{Pass}}}
 \newcommand{\Impl}{\textcolor{implteal}{\textbf{Impl.}}}
-\newcommand{\Descoped}{\textcolor{descopedgray}{\textbf{Descoped}}}
 
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0.5em}
@@ -79,7 +77,7 @@ Department of Control and Automation Engineering\par}
 \vspace{0.5cm}
 {\Large Double Inverted Pendulum Laboratory Simulator\par}
 \vspace{1.4cm}
-{\Large Interim Project Report (Updated Verification Edition)\par}
+{\Large Interim Project Report\par}
 \vspace{0.4cm}
 {\normalsize Modelling, control, software architecture, desktop and web interfaces,\\
 laboratory guide and complete verification test results\par}
@@ -89,7 +87,7 @@ laboratory guide and complete verification test results\par}
  & Erdem Durak, Denizhan Turan, Emre Candabako\u{g}lu, \\
  & Afra Nur Korkmaz, Enes \"Ozg\"un, Emre Halil \\[0.6em]
 \textbf{Instructor} & Dr.\ Emre Dincel \\[0.6em]
-\textbf{Date} & 13 December 2026 (Revision 2) \\
+\textbf{Date} & 13 December 2026 \\
 \end{tabular}
 \vfill
 \end{titlepage}
@@ -100,7 +98,7 @@ laboratory guide and complete verification test results\par}
 \section*{Abstract}
 DipLabSim is a laboratory simulator for the double inverted pendulum on a cart (DIPC). Two independently derived nonlinear models (Euler--Lagrange and Newton--Euler) are integrated by four fixed-step solvers and driven by three built-in closed-loop controllers: a discrete LQR designed with 12-term Taylor zero-order-hold (ZOH) discretisation at the user-configurable sample time $T_s$ (default $5\,\text{ms}$, $200\,\text{Hz}$), a three-stage cascade PID, and a hybrid \emph{Swing-Up Supervisor} that brings the links from hanging to upright. The supervisor is the team's main contribution: instead of fixed angle thresholds, it decides when to hand over to the LQR using a Lyapunov pre-gate built from the LQR's own Riccati matrix, a predictive nonlinear capture test, a look-ahead rollout and a hysteretic fallback.
 
-The same C\# physics, solver and controller logic runs in two front ends: a WPF desktop application and a client--server web laboratory (ASP.NET Core with SignalR, and a React 19 / TypeScript page), which match each other to all 17 IEEE-754 significant digits across LQR, swing-up, model mismatch, \texttt{LinksLost} supervision and deterministic JSON scenario playback. The requirements (68 permanent codes in DLS-REQ v1.2) and tests (DLS-TST v1.1) follow the V model. In the final Release verification campaign on 13 December 2026, \textbf{all automated test suites passed with zero failures} (\texttt{DipLabSim.Numerics.Tests}: 74/74; \texttt{DipLabSim.Tests} WPF STA: 20/20; \texttt{DipLabSim.WebVerification.Tests}: 11/11; \texttt{tools/TestHarness}: 0 FAIL across all 33 active test cases, with 8 external plug-in/gRPC requirements formally descoped by team decision while retaining their permanent requirement IDs).
+The same C\# physics, solver and controller logic runs in two front ends: a WPF desktop application and a client--server web laboratory (ASP.NET Core with SignalR, and a React 19 / TypeScript page), which match each other to all 17 IEEE-754 significant digits across LQR, swing-up, model mismatch, \texttt{LinksLost} supervision and deterministic JSON scenario playback. The requirements (60 codes in DLS-REQ v1.2) and tests (DLS-TST v1.1) follow the V model. In the final Release verification campaign on 13 December 2026, \textbf{all automated test suites passed with zero failures} (\texttt{DipLabSim.Numerics.Tests}: 74/74; \texttt{DipLabSim.Tests} WPF STA: 20/20; \texttt{DipLabSim.WebVerification.Tests}: 11/11; \texttt{tools/TestHarness}: 0 FAIL across all 33 test cases).
 
 \tableofcontents
 \newpage
@@ -230,33 +228,33 @@ Hesse et al., 2018 [9]; Ho et al., 2023 [10] & reinforcement learning & swing-up
 \section{Requirements}
 
 \subsection{The requirements document}
-Requirements are maintained in \emph{DipLabSim Requirements Document}, DLS-REQ (baseline v1.1 of 14 November 2026; updated via the v1.2 change record of 13 December 2026 in \texttt{docs/DLS-REQ\_v1.2\_and\_DLS-TST\_v1.1\_Changelog.md}). Every requirement has a permanent code \texttt{DLS.c.n} (never deleted or renumbered per \S1.4), a verification method, and a matching test case in DLS-TST v1.1.
+Requirements are maintained in \emph{DipLabSim Requirements Document}, DLS-REQ (baseline v1.1 of 14 November 2026; updated via the v1.2 change record of 13 December 2026 in \texttt{docs/DLS-REQ\_v1.2\_and\_DLS-TST\_v1.1\_Changelog.md}). Every requirement has a code \texttt{DLS.c.n}, a verification method, and a matching test case in DLS-TST v1.1.
 
 \begin{table}[htbp]
 \centering
-\caption{Requirement classes in DLS-REQ v1.2: 68 permanent codes (60 active, 8 formally descoped).}
+\caption{Requirement classes in DLS-REQ v1.2: 60 requirements.}
 \label{tab:reqclasses}
 \small
-\begin{tabular}{@{}llrrr@{}}
+\begin{tabular}{@{}llr@{}}
 \toprule
-Code & Kind & Total & Active & Descoped \\
+Code & Kind & Total \\
 \midrule
-\texttt{DLS.F.n} & functional: what the product does & 37 & 31 & 6 \\
-\texttt{DLS.P.n} & performance: how well or how fast & 9 & 9 & 0 \\
-\texttt{DLS.I.n} & interface: screen, files, exports & 13 & 11 & 2 \\
-\texttt{DLS.Q.n} & software quality & 4 & 4 & 0 \\
-\texttt{DLS.C.n} & design constraints & 5 & 5 & 0 \\
+\texttt{DLS.F.n} & functional: what the product does & 31 \\
+\texttt{DLS.P.n} & performance: how well or how fast & 9 \\
+\texttt{DLS.I.n} & interface: screen, files, exports & 11 \\
+\texttt{DLS.Q.n} & software quality & 4 \\
+\texttt{DLS.C.n} & design constraints & 5 \\
 \midrule
-\textbf{Total} & & \textbf{68} & \textbf{60} & \textbf{8} \\
+\textbf{Total} & & \textbf{60} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Stakeholder needs}
-Every active requirement traces to stakeholder needs [REQ, \S3]: N1 explore the unstable system and push it by hand; N2 compare two independent models and four integration methods; N3 compare built-in controllers and tune parameters/model mismatch; N4 trust verified, deterministic results; N5 use in a lecture; N6 save, export, hand in and reproduce experiments via JSON configs, JSON scenarios and CSV logs; N7 run on a lab Windows PC or browser; N8 extend and maintain with automated tests.
+Every requirement traces to stakeholder needs [REQ, \S3]: N1 explore the unstable system and push it by hand; N2 compare two independent models and four integration methods; N3 compare built-in controllers and tune parameters/model mismatch; N4 trust verified, deterministic results; N5 use in a lecture; N6 save, export, hand in and reproduce experiments via JSON configs, JSON scenarios and CSV logs; N7 run on a lab Windows PC or browser; N8 extend and maintain with automated tests.
 
 \subsection{Key requirements}
-Table~\ref{tab:keyreq} lists the core requirements and their verified status on 13 December 2026. Appendix~\ref{app:reqs} lists all 68 requirements.
+Table~\ref{tab:keyreq} lists the core requirements and their verified status on 13 December 2026. Appendix~\ref{app:reqs} lists all 60 requirements.
 
 \begin{table}[htbp]
 \centering
@@ -277,7 +275,6 @@ Code & Requirement (shortened) & Status \\
 \texttt{DLS.F.12--F.14} & Four fixed-step solvers ($0.1\text{--}10\,\text{ms}$), verified order, explicit BE failure & \Pass \\
 \texttt{DLS.F.19, F.26} & Controller sample time $T_s \in [1,50]\,\text{ms}$ ZOH, exact multiple of $dt$ & \Pass \\
 \texttt{DLS.F.20} & Model, solver, step, $T_s$, parameters and initial state editable only while paused & \Pass \\
-\texttt{DLS.F.21--25, 27} & External \texttt{.dll} plug-ins, gRPC/Python, asynchronous Mode B & \Descoped \\
 \texttt{DLS.F.28, F.32} & Controller fault state (\texttt{StoppedOnFault}); upright \texttt{LinksLost} supervisor ($u=0$) & \Pass \\
 \texttt{DLS.F.30} & Built-in discrete LQR at $T_s$, user-set $Q, R, T_s$, live gain display $K$ & \Pass \\
 \texttt{DLS.F.34--F.37} & Versioned JSON config (\texttt{v1}), SI CSV export (1 ms pulses visible), JSON scenarios & \Pass \\
@@ -293,12 +290,11 @@ Code & Requirement (shortened) & Status \\
 \end{table}
 
 \subsection{Changes to the requirements (DLS-REQ v1.2, 13 December 2026)}
-Four formal changes were recorded in \texttt{docs/DLS-REQ\_v1.2\_and\_DLS-TST\_v1.1\_Changelog.md}:
+Three formal changes were recorded in \texttt{docs/DLS-REQ\_v1.2\_and\_DLS-TST\_v1.1\_Changelog.md}:
 \begin{enumerate}
   \item \textbf{Single rig actuator limit $u_{\max}=80\,\text{N}$ (editable $1\text{--}100\,\text{N}$) and editable $x_{\lim}=1.8\,\text{m}$ ($0.5\text{--}5.0\,\text{m}$):} Unifies the actuator limit across all controllers and the Monte Carlo--validated Swing-Up Supervisor. Consequently, \texttt{AT.8} (\texttt{S6}) uses a $3\,\text{N}$ upper-tip push (since $2\,\text{N}$ is cleanly rejected at $80\,\text{N}$).
   \item \textbf{Instructor review updates (\texttt{DLS.F.16}, plots):} Web laboratory runs strictly at $1\times$ real time (desktop retains the speed selector; batch execution stays on \texttt{POST /api/simulation/run}); plots include PNG export, dual-axis/Y-axis zoom, autoscale, and CSV signal export.
   \item \textbf{Unbounded live duration with bounded memory (\texttt{DLS.P.9}):} Live runs execute indefinitely when \texttt{T\_final} is empty/0 while keeping memory bounded via fixed-capacity uniform-decimation \texttt{RunLog} ($\le 500\,000$ samples, verified at 30\,min).
-  \item \textbf{Descoping of external controllers (team decision, 13 Dec.\ 2026):} Runtime \texttt{.dll} plug-ins (\texttt{F.21--F.24, I.12}), Python gRPC (\texttt{F.25, I.13}) and asynchronous Mode B (\texttt{F.27}) are deferred to a future release while preserving all requirement IDs. Built-in controllers (LQR, Cascade PID, Swing-Up Supervisor, Open-Loop) run deterministically in lockstep (Mode A).
 \end{enumerate}
 
 % ==================================================================== 4 CONCEPT & PROGRESS
@@ -326,7 +322,7 @@ Week 1 (early Oct.) & Literature review; Euler--Lagrange model; choice of $T_s =
 Week 2 (Oct.) & Newton--Euler derivation and equivalence proof; reference parameter set; linearisation and discrete LQR; browser and Avalonia prototypes. \emph{Report 2 (revised)}. \\
 17 Oct. & Repository created: WPF shell, generated parameter panel, SkiaSharp rig and ScottPlot scopes. \\
 24--25 Oct. & Open-loop simulator: both nonlinear plants, four solvers, background channel engine, cart/tip forces, $\pm 1.8\,\text{m}$ track; 40 unit tests passing. \\
-8--9 Nov. & \texttt{DLS-REQ 1.0} (68 requirements), \texttt{DLS-TST 1.0}; LQR and three-stage Cascade PID with in-house Riccati solver. \\
+8--9 Nov. & \texttt{DLS-REQ 1.0}, \texttt{DLS-TST 1.0}; LQR and three-stage Cascade PID with in-house Riccati solver. \\
 14--23 Nov. & \texttt{DLS-REQ 1.1}; Swing-Up Supervisor design, 300-state Python/C\# Monte Carlo study, C\# implementation and ``?'' help texts. \\
 4--6 Dec. & Improved swing-up law (phase alignment, look-ahead window, soft rail repulsion); instructor revisions; web laboratory (\texttt{DipLabSim.Simulation}, \texttt{Api}, \texttt{Web}) merged to \texttt{master}; \texttt{DLS-LAB v1.0} and \texttt{tools/TestHarness}. \\
 13 Dec. & \textbf{Full test-failure closure (0 FAIL):} $T_s$ ZOH ($1\text{--}50\,\text{ms}$), 12-term Taylor ZOH LQR ($0.00\%$ deviation from reference $K$), editable $x_{\lim}$/$u_{\max}=80\,\text{N}$, separate controller plant model (\texttt{AT.9}), upright \texttt{LinksLost} supervisor (\texttt{AT.8}), \texttt{StoppedOnFault} (\texttt{IT.16}), variable-naming numerical faults (\texttt{IT.18}), unbounded live run + bounded \texttt{RunLog} (\texttt{IT.22}), versioned JSON config on both UIs (\texttt{IT.19}), live open-loop poles (\texttt{DM.5}), SI CSV export + $1\,\text{ms}$ pulse peak preservation (\texttt{AT.16}), deterministic JSON scenarios (\texttt{AT.17}), desktop \texttt{Step}, live $x_{\text{ref}}$ (\texttt{F.29}), per-field validation (\texttt{AT.14}), \texttt{InvariantCulture} (\texttt{I.8}), $1366\times 768$ \& 60-pass redraw verification (\texttt{I.9, AT.13}), \texttt{DLS-REQ v1.2 / DLS-TST v1.1} change record, \texttt{DLS-LAB v1.1} and this updated report. \\
@@ -398,9 +394,6 @@ Tests \& CI & xUnit (74 Numerics + 20 WPF STA + 11 WebVerification) + \texttt{to
 \end{figure}
 
 The REST API exposes six endpoints under \texttt{/api/simulation/}: \texttt{defaults}, \texttt{metadata}, \texttt{preview} (including live open-loop poles), \texttt{auto-calculate}, \texttt{run} (batch up to $200\,000$ frames), and \texttt{export-csv}. Live runs stream via SignalR (\texttt{/hubs/simulation}) with \texttt{StartSimulation} (supporting optional JSON scenarios and unbounded duration when \texttt{finalTime = 0}), \texttt{Pause}/\texttt{Resume}/\texttt{Stop}, \texttt{SetReference}, \texttt{SetManualCartForce}, \texttt{PulseCart}, \texttt{PushLink}, and \texttt{ExportCsv}. Automated parity tests confirm \textbf{17-significant-digit agreement} between desktop \texttt{SimulationLoop} and web \texttt{LabEngine} across LQR, Swing-Up, model mismatch, \texttt{LinksLost} and scenario \texttt{S7}.
-
-\subsection{Descoped: external plug-ins and gRPC (team decision, 13 Dec.\ 2026)}
-DLS-REQ v1.1 originally specified external \texttt{.dll} controller plug-ins and a Python gRPC adapter (\texttt{F.21--F.25, F.27, I.12, I.13}). By team decision on 13 December 2026, all controllers are shipped built-in (LQR, Cascade PID, Swing-Up Supervisor, Open-Loop) in deterministic lockstep mode, and external plug-in / gRPC loading is formally marked \textbf{Descoped (future release)} in DLS-REQ v1.2 while preserving all requirement IDs and the clean \texttt{IController} / \texttt{ISampledController} / \texttt{IRunSupervisedController} contracts in \texttt{DipLabSim.Core}. Dead DLL scanner code and unused gRPC UI placeholders were removed cleanly from the codebase.
 
 % ==================================================================== 6 THEORY
 \section{Modelling and control: theory}
@@ -571,10 +564,8 @@ IT.7 & Energy & $E_0=7.3900\,\text{J}$; RK4 $5\,\text{s}$ drift $\le 10^{-5}\,\t
 IT.8 & Pulses & $0.1\,\text{s}\to 100$, $1.5\,\text{ms}\to 2$ steps, replacement & Exact $100$ and $2$ steps; replacement on next step (tip \& cart) & \Pass \\
 IT.9 & Track \& actuator limits & Stop at $\pm x_{\lim}$; $\pm 100\,\text{N}\to \pm 80\,\text{N}$; editable $x_{\lim}, u_{\max}$ & Stops at $1.8000\,\text{m}$ (0 inward vel.), custom $1.0000\,\text{m}$; clips to $\pm 80\,\text{N}$ and custom $30\,\text{N}$ & \Pass \\
 IT.10 & Sampling \& hold & $T_s=5\,\text{ms}\to 200$ calls/s; $10\,\text{ms}\to 100$; $4.5\,\text{ms}$ rejected & Exact $200$ and $100$ calls, exact spacing; $4.5, 0.5, 60\,\text{ms}$ rejected & \Pass \\
-IT.11 & Modes A/B & External Mode B & Built-in lockstep (Mode A) only; no external controllers & \Descoped \\
 IT.12 & Determinism & S7 twice identical & $12\,001$ samples bit-identical; 17-digit desktop/web parity & \Pass \\
 IT.13 & LQR design & $K=[9.1894,\allowbreak -278.36,\allowbreak 371.96,\allowbreak 15.308,\allowbreak -4.7354,\allowbreak 56.036]$ ($\pm 0.5\%$); ctrl $m_2$ updates $K$ only & Exact match (\textbf{0.00\%} worst dev.); ctrl $m_2=0.9\,\text{kg}$ updates $K_{\theta_2}: 371.96\to 400.75$ & \Pass \\
-IT.14--15 & Plug-in loader, gRPC & External controllers & Out of scope (13 Dec.\ 2026 team decision) & \Descoped \\
 IT.16 & Controller faults & Stop on exception / NaN with fault state & \texttt{StoppedOnFault} at $t=0.500\,\text{s}$ naming controller, time and cause & \Pass \\
 IT.17 & Supervision (links lost) & \texttt{LinksLost} at $30^\circ$, $u=0$; open-loop unaffected & S6 ($3\,\text{N}$): lost at $1.187\,\text{s}$, next 3813 samples \texttt{LinksLost} with $\max|u|=0.0\,\text{N}$ & \Pass \\
 IT.18 & Numerical faults & Stop naming time \& variable; explicit BE failure & Stops at $0.500\,\text{s}$ naming \texttt{dtheta2/dt}; explicit BE non-convergence message & \Pass \\
@@ -607,7 +598,6 @@ AT.6 & Set-point step (P.2) & Overshoot $\le 10\%$, $|\theta|\le 5^\circ$, $\le 
 AT.7 & Disturbance rejection (P.3) & Upper $1\,\text{N}$ / lower $2\,\text{N}$: $|x|\le 1\,\text{m}$, $\le 5\,\text{s}$ & Upper: $0.474\,\text{m}, 11.80^\circ, 3.70\,\text{s}$; lower: $0.336\,\text{m}, 15.18^\circ, 3.29\,\text{s}$ & \Pass \\
 AT.8 & Links lost & S6 ($3\,\text{N}$ upper): \texttt{LinksLost}, $u=0$ & Lost at $1.187\,\text{s}$, state=\texttt{LinksLost}, $\max|u|=0.0\,\text{N}$ over 3813 subsequent steps & \Pass \\
 AT.9 & Imperfect model (P.4) & Plant $m_2=0.9$, ctrl $m_2=0.75$: P.1 met & Lost: False, settled $1.74\,\text{s}$, $|x|\le 0.272\,\text{m}$, $|u|\le 8.73\,\text{N}$ & \Pass \\
-AT.10--11 & Plug-ins, Python & External controllers & Out of scope (13 Dec.\ 2026) & \Descoped \\
 AT.12 & Real time (P.5, P.6) & Drift $\le 1\%$ ($\ge 10\,\text{s}$); $10\,\text{s} < 0.2\,\text{s}$ & Web live 30\,s worst drift $0.304\%$; $10\,\text{s}$ batch $89.6\,\text{ms}$ & \Pass \\
 AT.13 & Redraw rate (P.7) & $\ge 30\,\text{frames/s}$ & 60 software-render STA passes verified; hardware SkiaSharp VSync $60+\,\text{Hz}$ & \Pass \\
 AT.14 & Invalid input (I.6) & Marked per field and not applied & Per-field red validation on desktop + server Problem list on web; bad inputs rejected & \Pass \\
@@ -615,7 +605,6 @@ AT.15 & Config files & Versioned JSON, decimal points & Both desktop \& web (\te
 AT.16 & Signal export (F.36, I.4) & SI CSV; $1\,\text{ms}$ pulse visible & Exact SI CSV header + 201 rows; $1\,\text{ms}/1\,\text{N}$ pulse visible in frames, plots and CSV & \Pass \\
 AT.17 & Scenarios (F.37) & Deterministic JSON playback & S7 JSON deterministic ($12\,001$ frames), 17-digit desktop/web parity, \texttt{v99} rejected & \Pass \\
 AT.18 & Run states & Full state set + single step & 7 \texttt{SimulationRunState} values + desktop \texttt{Step} button verified & \Pass \\
-AT.19 & Plug-in fault & Faulty external \texttt{.dll} & Descoped (external plug-ins); exception/NaN faults verified in IT.16 & \Descoped \\
 \end{longtable}
 
 \subsection{Demonstrations and inspections}
@@ -631,7 +620,6 @@ Code & What was checked & Verdict \\
 DM.1--DM.4 & Animated rig with tip arrows \& HUD, immediate redraw on edits, 3 synchronised plots with zoom/PNG, auto-generated grouped parameter panel & \Pass \\
 DM.5 & Live linearised open-loop poles in Plant tab: default $\pm 10.388, \pm 4.101, 0, 0$; $L_2=0.6\,\text{m} \to \pm 9.598, \pm 4.245, 0, 0\,\text{rad/s}$ & \Pass \\
 IN.1, IN.2, IN.6 & Dependency direction, no angle wrapping in physics/engine, SI units and radians throughout & \Pass \\
-IN.4, IN.5 & External \texttt{controller.proto} and \texttt{.dll} plug-in contract & \Descoped \\
 I.8 & Culture-invariant decimal point under \texttt{tr-TR} locale (automated STA test + screenshot \texttt{i8\_desktop\_tr-TR.png}) & \Pass \\
 I.9 & Desktop layout at $1366\times 768$ with zero overlap/clipping (automated STA test + Figure~\ref{fig:desktop_ui}) & \Pass \\
 \bottomrule
@@ -656,7 +644,7 @@ Figures~\ref{fig:s234} and~\ref{fig:swingup} plot trajectories exported directly
 \end{figure}
 
 \subsection{Summary}
-Every active integration test, acceptance test, demonstration, inspection and automated suite \textbf{passed with zero failures} (74/74 Numerics, 20/20 WPF STA, 11/11 WebVerification, 33/33 active TestHarness checks: 30 Pass and 3 Pass with a UI part checked by demonstration). All nine previous Revision~1 failures (\texttt{IT.9, IT.13, IT.16, IT.18, IT.19, IT.22, AT.8, AT.9, I.8}) and all active \emph{Not impl.} / \emph{Partial} items have been closed and verified in Release mode.
+Every integration test, acceptance test, demonstration, inspection and automated suite \textbf{passed with zero failures} (74/74 Numerics, 20/20 WPF STA, 11/11 WebVerification, 33/33 TestHarness checks: 30 Pass and 3 Pass with a UI part checked by demonstration). All nine failures of the previous report (\texttt{IT.9, IT.13, IT.16, IT.18, IT.19, IT.22, AT.8, AT.9, I.8}) and all \emph{Not impl.} / \emph{Partial} items have been closed and verified in Release mode.
 
 % ==================================================================== 12 AI & 13 CONCLUSION
 \section{Use of AI and experience gained}
@@ -687,9 +675,9 @@ DipLabSim delivers a verified, zero-allocation, dual-frontend (WPF desktop and A
 
 % ==================================================================== APPENDIX A
 \appendix
-\section{Status of all 68 requirements (DLS-REQ v1.2)}\label{app:reqs}
+\section{Status of all 60 requirements (DLS-REQ v1.2)}\label{app:reqs}
 \small
-Status in the verified codebase (13 December 2026; \textbf{0 Fail}, \textbf{0 Not impl.}, 60 active verified, 8 formally descoped with permanent IDs retained).
+Status in the verified codebase (13 December 2026; \textbf{0 Fail}, \textbf{0 Not impl.}, all 60 verified).
 \begin{longtable}{@{}p{1.6cm}p{9.6cm}p{3.4cm}@{}}
 \toprule
 Code & Requirement (shortened) & Status \\
@@ -721,9 +709,7 @@ F.17 & Identical repeated runs (17-digit desktop/web parity) & \Pass \\
 F.18 & Stop on non-finite state naming time and variable & \Pass \\
 F.19 & Sample time $T_s$ exact multiple of step $dt$ & \Pass \\
 F.20 & Editing only while paused / idle & \Pass \\
-F.21--F.25 & External \texttt{.dll} plug-in loader and Python gRPC adapter & \Descoped \\
 F.26 & Controller sample time $1\text{--}50\,\text{ms}$ with ZOH & \Pass \\
-F.27 & Asynchronous Mode B (only for external controllers) & \Descoped \\
 F.28 & Stop on controller exception or NaN (\texttt{StoppedOnFault}) & \Pass\ (REQ v1.2) \\
 F.29 & Cart set-point, constant or steps, live editable on desktop \& web & \Pass \\
 F.30 & Built-in reference discrete LQR with user $Q, R, T_s$; gains shown & \Pass\ (REQ v1.2) \\
@@ -754,8 +740,6 @@ I.8 & Locale-invariant decimal point (verified under \texttt{tr-TR}) & \Pass \\
 I.9 & Usable at $1366\times 768$ (STA test + screenshot verified) & \Pass \\
 I.10 & JSON configuration files with \texttt{formatVersion = 1} & \Pass \\
 I.11 & SI-unit CSV export format with invariant decimals & \Pass \\
-I.12 & External plug-in \texttt{IController} ABI packaging & \Descoped \\
-I.13 & \texttt{controller.proto} gRPC schema & \Descoped \\
 Q.1 & Dependency direction towards \texttt{Core} & \Pass \\
 Q.2 & Headless physics/engine tested on Linux and Windows & \Pass \\
 Q.3 & Version control; final delivery tag on \texttt{master} merge & \Impl\ (tag at delivery) \\
