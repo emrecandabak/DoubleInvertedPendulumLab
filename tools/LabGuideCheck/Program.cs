@@ -1,7 +1,89 @@
 // Checks the numbers the student lab guide asks for, with the product engine.
 using System.Globalization;
+using System.Text;
 using DipLabSim.Simulation;
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+
+if (args.Length >= 2 && args[0] == "--export-report")
+{
+    var outDir = args[1];
+    Directory.CreateDirectory(outDir);
+    var defP = new LabParameters();
+    var lqr = new LqrController();
+    lqr.Initialize(defP.PlantParameters);
+    var pid = new CascadePidController();
+    pid.Initialize(defP.PlantParameters);
+    var sup = new SwingUpSupervisorController();
+    sup.Initialize(defP.PlantParameters);
+    Console.WriteLine("DEFAULT_LQR: " + lqr.GainsSummary);
+    Console.WriteLine("DEFAULT_PID: " + pid.GainsSummary);
+    Console.WriteLine($"DEFAULT_PID_PARAMS: KpX={pid.GetParameter("KpX"):F4}, KdX={pid.GetParameter("KdX"):F4}, Kp2={pid.GetParameter("Kp2"):F3}, Kd2={pid.GetParameter("Kd2"):F4}, Kp1={pid.GetParameter("Kp1"):F2}, Kd1={pid.GetParameter("Kd1"):F2}");
+    Console.WriteLine($"DEFAULT_SUP_CSAT: {sup.SaturationLevel:F2}");
+
+    static void WritePlotCsv(string path, IEnumerable<Frame> frames)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("t,x,x_ref,th1,th2,u,f,mode");
+        foreach (var f in frames)
+            sb.AppendFormat(CultureInfo.InvariantCulture, "{0:F4},{1:G9},{2:G9},{3:G9},{4:G9},{5:G9},{6:G9},{7}\n",
+                f.Time, f.X, f.Reference ?? 0.0, f.Theta1, f.Theta2, f.Control, f.DisturbanceForce, (int)(f.SupervisorMode ?? SupervisorMode.SwingUp));
+        File.WriteAllText(path, sb.ToString(), Encoding.UTF8);
+    }
+
+    static LabParameters RefLqr(double finalTime, double th1 = 0, double th2 = 0)
+    {
+        var p = new LabParameters
+        {
+            PlantModel = PlantModelKind.EulerLagrange,
+            Solver = SolverKind.Rk4,
+            Controller = ControllerKind.Lqr,
+            StepSize = 0.001,
+            SampleTime = 0.005,
+            OutputInterval = 0.01,
+            FinalTime = finalTime,
+            InitialTheta1 = th1,
+            InitialTheta2 = th2,
+        };
+        p.LqrParameters["Qx"] = 10;
+        p.LqrParameters["QTheta1"] = 100;
+        p.LqrParameters["QTheta2"] = 100;
+        p.LqrParameters["QDx"] = 1;
+        p.LqrParameters["QDTheta1"] = 1;
+        p.LqrParameters["QDTheta2"] = 1;
+        p.LqrParameters["R"] = 0.1;
+        p.LqrParameters["MaxForce"] = 80;
+        return p;
+    }
+
+    double deg5 = 5.0 * Math.PI / 180.0;
+    WritePlotCsv(Path.Combine(outDir, "s2.csv"), new LabEngine(RefLqr(6.0, deg5, deg5)).Run());
+
+    var ps3 = RefLqr(8.0);
+    ps3.Scenario = new SimulationScenario { Name = "S3", Events = [new ScenarioEvent(1.0, ScenarioEventKind.SetReference, 0.5)] };
+    WritePlotCsv(Path.Combine(outDir, "s3.csv"), new LabEngine(ps3).Run());
+
+    var ps4 = RefLqr(8.0);
+    ps4.Scenario = new SimulationScenario { Name = "S4", Events = [new ScenarioEvent(1.0, ScenarioEventKind.PushLink, 1.0, 0.1, DisturbanceTarget.UpperLinkTip)] };
+    WritePlotCsv(Path.Combine(outDir, "s4.csv"), new LabEngine(ps4).Run());
+
+    var psup = new LabParameters
+    {
+        PlantModel = PlantModelKind.EulerLagrange,
+        Solver = SolverKind.Rk4,
+        Controller = ControllerKind.SwingUpSupervisor,
+        StepSize = 0.001,
+        SampleTime = 0.005,
+        OutputInterval = 0.01,
+        FinalTime = 18.0,
+        InitialTheta1 = Math.PI,
+        InitialTheta2 = Math.PI,
+    };
+    var supFrames = new LabEngine(psup).Run().ToList();
+    var balFrame = supFrames.FirstOrDefault(f => f.SupervisorMode == SupervisorMode.Balance);
+    Console.WriteLine($"SWINGUP_HANDOVER: {balFrame?.Time:F2} s, max|x|={supFrames.Max(f => Math.Abs(f.X)):F3} m");
+    WritePlotCsv(Path.Combine(outDir, "swingup.csv"), supFrames);
+    return;
+}
 double W(double a) => Math.IEEERemainder(a, 2 * Math.PI);
 List<Frame> Run(LabParameters p, params (double t, Action<LabEngine> a)[] ev)
 {

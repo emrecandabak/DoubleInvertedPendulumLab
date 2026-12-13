@@ -50,20 +50,20 @@
   {
     "id": "IT.9",
     "name": "Track stops and actuator limit",
-    "verdict": "FAIL",
-    "measured": "30 N: x reaches 1.8 m: True, max x 1.8000 m, no velocity into the end over 1381 samples at the stop: True; -5 N leaves the end: True. Controller asking \u002B-100 N: plant receives 100 / -100 N (REQ u_max = 30 N; engine clamps at \u002B-100 N, built-in controllers at their MaxForce parameter, default 80 N)"
+    "verdict": "PASS",
+    "measured": "30 N: x reaches 1.8 m: True, max x 1.8000 m, no velocity into the end over 1381 samples at the stop: True; -5 N leaves the end: True. Controller asking \u002B-100 N: plant receives 80 / -80 N (u_max = 80 N); with u_max set to 30 N: 30 N. x_lim set to 1.0 m: cart stops at 1.0000 m"
   },
   {
     "id": "IT.10",
     "name": "Sampling and hold",
-    "verdict": "FAIL",
-    "measured": "controller called 1000 times in 1 s at 1 ms (exp. 200 at a 5 ms sample time); no sample-time setting exists, so 4.5 ms cannot be entered or rejected"
+    "verdict": "PASS",
+    "measured": "Ts=5 ms at dt=1 ms: 200 calls in 1 s (exp. 200), 5 ms spacing exact: True; Ts=10 ms: 100 calls (exp. 100); Ts=4.5 ms rejected: True; out-of-range Ts (0.5 ms, 60 ms) rejected: True"
   },
   {
     "id": "IT.11",
     "name": "Modes",
-    "verdict": "FAIL",
-    "measured": "Not implemented: there is no Mode A / Mode B choice and no output-age log (built-in controllers run synchronously in every step)"
+    "verdict": "DESCOPED",
+    "measured": "Out of scope (team decision, 13 Dec 2026): no external controllers are connected, so there is no Mode B; built-in controllers always run in lockstep (Mode A)"
   },
   {
     "id": "IT.12",
@@ -74,44 +74,44 @@
   {
     "id": "IT.13",
     "name": "LQR design",
-    "verdict": "FAIL",
-    "measured": "K = [9.5861, -285.34, 383.94, 15.956, -4.5676, 57.955] for Q=diag(10,100,100,1,1,1), R=0.1 (exp. [9.1894, -278.36, 371.96, 15.308, -4.7354, 56.036] \u002B-0.5%); worst deviation 4.3 %. Cause: the product discretises at h = 2.5 ms and applies K every 1 ms step, the reference design is a 5 ms ZOH design. Gains do follow a controller-side m2 = 0.9 kg (K_th2 383.94 -\u003E 414.1), but the UI/API offer no separate controller-side parameter set (F.11)"
+    "verdict": "PASS",
+    "measured": "K = [9.1894, -278.36, 371.96, 15.308, -4.7354, 56.036] for Q=diag(10,100,100,1,1,1), R=0.1 at Ts=5 ms ZOH (exp. [9.1894, -278.36, 371.96, 15.308, -4.7354, 56.036] \u002B-0.5%); worst deviation 0.00 %; separate controller-side m2 = 0.9 kg accepted and updates K_th2 (371.96 -\u003E 400.75): True"
   },
   {
     "id": "IT.14",
     "name": "Plug-in loader",
-    "verdict": "FAIL",
-    "measured": "Not implemented: controllers are compiled in (LQR, Cascade PID, Swing-Up Supervisor, open loop); no AssemblyLoadContext loader. The WPF ControllerDirectoryScanner only lists files"
+    "verdict": "DESCOPED",
+    "measured": "Out of scope (team decision, 13 Dec 2026): no .dll controller plug-ins; controllers are built in (LQR, Cascade PID, Swing-Up Supervisor, open loop)"
   },
   {
     "id": "IT.15",
     "name": "gRPC adapter",
-    "verdict": "FAIL",
-    "measured": "Not implemented: no controller.proto, no gRPC client"
+    "verdict": "DESCOPED",
+    "measured": "Out of scope (team decision, 13 Dec 2026): no external (gRPC/Python) controllers"
   },
   {
     "id": "IT.16",
     "name": "Controller faults",
-    "verdict": "FAIL",
-    "measured": "throwing double: stopped at t=0.500 s: InvalidOperationException: test double fault; NaN double: stopped at t=0.500 s: ArithmeticException: Invalid mass matrix. Check physical parameters.. The run stops at the faulty sample, but the NaN message does not name the controller or the cause and there is no \u0027stopped on a fault\u0027 state"
+    "verdict": "PASS",
+    "measured": "throwing double: state=StoppedOnFault at t=0.500 s: InvalidOperationException: Controller fault (Throwing test double) at t = 0.500 s: InvalidOperationException: test double fault; NaN double: state=StoppedOnFault at t=0.500 s: ArithmeticException: Controller fault (NaN test double) at t = 0.500 s: returned not a number (NaN)"
   },
   {
     "id": "IT.17",
     "name": "Supervisor (links lost)",
-    "verdict": "FAIL",
-    "measured": "Not implemented: no \u0027links lost\u0027 detection; the cart force is not switched off when |theta| \u003E 30 deg (see AT.8). The Swing-Up Supervisor is a controller, not this run supervisor"
+    "verdict": "PASS",
+    "measured": "S6 (3 N upper tip): lost at t=1.187 s, state at crossing=LinksLost, all 3813 samples after stay LinksLost with u=0 (max |u|=0.0 N); open-loop unaffected: True"
   },
   {
     "id": "IT.18",
     "name": "Numerical faults",
-    "verdict": "FAIL",
-    "measured": "NaN plant from 0.5 s: stopped at t=0.499 s: \u0022Simulation exceeded numerical/display limits. Reduce step or force, then reset.\u0022 -\u003E time correct within one step, but the variable is not named and the generic message \u0027exceeded numerical/display limits\u0027 is used. Backward Euler: \u0022Backward Euler did not converge. Reduce the time step and reset.\u0022"
+    "verdict": "PASS",
+    "measured": "NaN plant from 0.5 s: stopped at t=0.499 s: \u0022Numerical fault at t = 0.500 s: dtheta2/dt (upper-link rate) is not a number (NaN). Reduce the step or the force, then reset.\u0022 (time 0.5 s named: True, variable named: True); new run starts: True. Backward Euler: \u0022Backward Euler did not converge. Reduce the time step and reset.\u0022 (non-convergence reported: True)"
   },
   {
     "id": "IT.19",
     "name": "Configuration files",
-    "verdict": "FAIL",
-    "measured": "round trip exact: True; not JSON: rejected: JsonException; without m2: rejected: Plant parameter \u0027m2\u0027 (Upper Link Mass) must be a finite number.; m2 = 5 kg: rejected: Plant parameter \u0027m2\u0027 (Upper Link Mass) must be in [0.01, 2] kg.; l1 = 0.6 m \u003E L1: rejected: Lower link COM distance l1 cannot exceed link length L1.; format version 99: ACCEPTED. The files carry no format version number (I.10)"
+    "verdict": "PASS",
+    "measured": "formatVersion=1 present: True; round trip exact: True; not JSON: rejected: JsonException; without m2: rejected: Plant parameter \u0027m2\u0027 (Upper Link Mass) must be a finite number.; m2 = 5 kg: rejected: Plant parameter \u0027m2\u0027 (Upper Link Mass) must be in [0.01, 2] kg.; l1 = 0.6 m \u003E L1: rejected: Lower link COM distance l1 cannot exceed link length L1.; format version 99: rejected: Unsupported configuration formatVersion 99 (supported: 1)."
   },
   {
     "id": "IT.20",
@@ -123,13 +123,13 @@
     "id": "IT.21",
     "name": "Computation speed",
     "verdict": "PASS",
-    "measured": "S2 for 10 s computed as fast as possible in 36.7 ms (1001 frames; limit 200 ms) on the test computer"
+    "measured": "S2 for 10 s computed as fast as possible in 89.6 ms (1001 frames; limit 200 ms) on the test computer"
   },
   {
     "id": "IT.22",
     "name": "Bounded log",
-    "verdict": "FAIL",
-    "measured": "a 30 min run is refused: \u0022A run may last at most 600 s.\u0022. A 600 s run completes in 0.29 s with 60001 frames and -2 kB retained (the engine keeps no log; the web page keeps a bounded frame buffer)"
+    "verdict": "PASS",
+    "measured": "30 min run accepted: True, completed to t = 1800.00 s in 1.03 s (180001 frames); run log 180001 samples (limit 500000 \u003C= 1 000 000), spacing 0.01 s, evenly spaced over 0-1800.00 s: True; same run into a 20 000-sample log: 11251 samples every 0.16 s over 0-1800.00 s, evenly spaced: True; memory retained 18.8 MB (bound 42 MB); live run with no final time (0 = until stopped) accepted: True"
   },
   {
     "id": "IT.23",
@@ -147,7 +147,7 @@
     "id": "AT.2",
     "name": "Cart force and sign convention",
     "verdict": "PASS",
-    "measured": "10 N at 10 ms: x=0.3036 mm, th1=-0.7505 mrad, th2=0.1433 mrad (exp. 0.304, -0.750, 0.143 \u002B-3%); 50 N request applied as 30 N; 5 N/1 ms pulse in 1 sample(s)"
+    "measured": "10 N at 10 ms: x=0.3036 mm, th1=-0.7505 mrad, th2=0.1433 mrad (exp. 0.304, -0.750, 0.143 \u002B-3%); 100 N request applied as 80 N (u_max = 80 N); 5 N/1 ms pulse in 1 sample(s)"
   },
   {
     "id": "AT.3",
@@ -165,7 +165,7 @@
     "id": "AT.5",
     "name": "Recovery from an initial tilt (P.1)",
     "verdict": "PASS",
-    "measured": "lost: False; angles settled within \u002B-0.5 deg 2.86 s after 0.0 s (limit 4 s); max |x| 0.298 m (limit 0.5); max |u| 8.60 N (limit \u003C 30); max |th| 6.64 deg; prototype: 2.86 s, 0.297 m, 8.17 N"
+    "measured": "lost: False; angles settled within \u002B-0.5 deg 2.86 s after 0.0 s (limit 4 s); max |x| 0.297 m (limit 0.5); max |u| 8.17 N (limit \u003C u_max = 80); max |th| 6.65 deg; prototype: 2.86 s, 0.297 m, 8.17 N"
   },
   {
     "id": "AT.6",
@@ -177,36 +177,54 @@
     "id": "AT.7a",
     "name": "Disturbance rejection S4, upper 1 N (P.3)",
     "verdict": "PASS",
-    "measured": "lost: False; angles settled within \u002B-0.5 deg 3.70 s after 1.0 s (limit 5 s); max |x| 0.472 m (limit 1); max |u| 19.30 N; max |th| 11.65 deg; prototype 0.474 m, 3.71 s"
+    "measured": "lost: False; angles settled within \u002B-0.5 deg 3.70 s after 1.0 s (limit 5 s); max |x| 0.474 m (limit 1); max |u| 19.68 N; max |th| 11.80 deg; prototype 0.474 m, 3.71 s"
   },
   {
     "id": "AT.7b",
     "name": "Disturbance rejection S5, lower 2 N (P.3)",
     "verdict": "PASS",
-    "measured": "lost: False; angles settled within \u002B-0.5 deg 3.29 s after 1.0 s (limit 5 s); max |x| 0.335 m (limit 1); max |u| 24.35 N; max |th| 14.94 deg; prototype 0.336 m, 3.29 s"
+    "measured": "lost: False; angles settled within \u002B-0.5 deg 3.29 s after 1.0 s (limit 5 s); max |x| 0.336 m (limit 1); max |u| 25.03 N; max |th| 15.18 deg; prototype 0.336 m, 3.29 s"
   },
   {
     "id": "AT.8",
     "name": "Links lost (F.31, F.32)",
-    "verdict": "FAIL",
-    "measured": "S6 (upper tip 2 N): links exceed 30 deg at 1.314 s; no \u0027links lost\u0027 state exists and the cart force is not set to 0 (max |u| afterwards 30.0 N)"
+    "verdict": "PASS",
+    "measured": "S6 (upper tip 3 N): links exceed 30 deg at 1.187 s; run state = LinksLost; max |u| over 3813 samples afterwards = 0.0 N"
   },
   {
     "id": "AT.9",
     "name": "Controller with an imperfect model (P.4, F.11)",
-    "verdict": "FAIL",
-    "measured": "cannot be set up as specified: the controller is always designed on the simulated plant\u0027s parameters, so a model mismatch cannot be created. For information, with m2 = 0.9 kg on both sides: lost False, settled 1.64 s, max |x| 0.287 m, max |u| 8.32 N"
+    "verdict": "PASS",
+    "measured": "simulated plant m2=0.9 kg, controller model m2=0.75 kg: lost False, settled within \u002B-0.5 deg in 1.74 s (limit 5 s), max |x| 0.272 m (limit 1.0 m), max |u| 8.73 N, max |th| 6.61 deg"
+  },
+  {
+    "id": "DM.5",
+    "name": "Open-loop pole display (F.10)",
+    "verdict": "PASS",
+    "measured": "default: \u0022Open-loop poles [rad/s]: \u002B10.388, \u002B4.101, 0.000, 0.000, -4.101, -10.388\u0022; L2=0.6 m: \u0022Open-loop poles [rad/s]: \u002B9.598, \u002B4.245, 0.000, 0.000, -4.245, -9.598\u0022"
+  },
+  {
+    "id": "AT.16",
+    "name": "CSV export \u0026 1 ms pulse visibility (F.36, I.4, I.11)",
+    "verdict": "PASS",
+    "measured": "SI CSV header exact: True, rows: 201; 1 ms / 1 N pulse at 10 ms output interval visible in frames: True, in CSV: True"
+  },
+  {
+    "id": "AT.17",
+    "name": "JSON scenario playback (F.37, F.9, F.17)",
+    "verdict": "PASS",
+    "measured": "S7 JSON parsed: True, deterministic across two runs (12001 frames): True, ref steps ok: True, 100 ms \u0026 1 ms link pushes fired: True, v99 rejected: True"
   },
   {
     "id": "INFO",
     "name": "P.1 with the product\u0027s default LQR weights",
     "verdict": "INFO",
-    "measured": "Q=diag(12,60,120,8,6,12), R=1, u_max 80 N: settled 2.12 s, max |x| 0.388 m, max |u| 5.66 N, lost False"
+    "measured": "Q=diag(12,60,120,8,6,12), R=1, u_max 80 N: settled 2.12 s, max |x| 0.387 m, max |u| 5.69 N, lost False"
   },
   {
     "id": "INFO",
     "name": "Swing-up supervisor from hanging (pi, pi)",
     "verdict": "INFO",
-    "measured": "modes seen: SwingUp -\u003E Capture -\u003E Balance; balance at 6.30 s; at 30 s wrapped th1=6.59E-011, th2=6.13E-011 rad, x=0.000 m; max |x| 0.919 m, max |u| 80.0 N"
+    "measured": "modes seen: SwingUp -\u003E Capture -\u003E Balance; balance at 11.92 s; at 30 s wrapped th1=-7.52E-008, th2=-7.89E-008 rad, x=0.000 m; max |x| 1.367 m, max |u| 80.0 N"
   }
 ]

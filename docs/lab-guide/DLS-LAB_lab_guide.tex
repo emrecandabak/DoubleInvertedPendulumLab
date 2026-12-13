@@ -5,8 +5,8 @@
 \usepackage{fontawesome5}
 \usepackage{pifont}
 \renewcommand{\dlsmembers}{Denizhan Turan, Erdem Durak, Enes \"Ozg\"un, Emre Candabako\u{g}lu, Afra Nur Korkmaz, Emre Halil}
-\renewcommand{\dlsdate}{7 December 2026}
-\renewcommand{\dlsversion}{1.0}
+\renewcommand{\dlsdate}{13 December 2026}
+\renewcommand{\dlsversion}{1.1}
 \dlsheader{Laboratory Guide}{DLS-LAB}
 \graphicspath{{img/}}
 \DeclareUnicodeCharacter{2192}{\ensuremath{\rightarrow}}
@@ -115,7 +115,7 @@ Control and Automation Engineering\par}
 \vfill
 \begin{tabular}{@{}lp{12.2cm}@{}}
 Document & DLS-LAB, version \dlsversion\\
-Software & DipLabSim web laboratory, branch \texttt{master}, commit \texttt{c864f3f} (6 December 2026)\\
+Software & DipLabSim web \& desktop laboratory, branch \texttt{claude/project-test-failures-c227e2} (13 December 2026)\\
 Date & \dlsdate\\
 Prepared by & \dlsteam{} -- \dlsmembers\\
 \end{tabular}
@@ -225,7 +225,7 @@ moving the cart.
 Linearised around the upright position, the reference system has the eigenvalues
 $\pm10.39$, $\pm4.10$, $0$ and $0$ rad/s. The eigenvalue $+10.39$ means that a small tilt grows like $e^{10.39\,t}$: it
 \textbf{doubles every 67 ms}. A human cannot react that fast, and neither can a slow controller: the controller of this
-laboratory acts every 1 ms. The two zero eigenvalues belong to the cart position, which has no restoring force at all.
+laboratory acts every $T_s = 5$ ms ($200$ Hz, zero-order hold, adjustable from 1 to 50 ms) while the physics integrates at $dt = 1$ ms. The two zero eigenvalues belong to the cart position, which has no restoring force at all.
 
 \subsection{The four controllers}
 \begin{center}\small
@@ -344,19 +344,19 @@ If the browser says \emph{this site can't be reached}, Terminal~2 is not running
 \callno{1} & Plant & Which equations of motion are solved: \emph{Model 1: Euler--Lagrange} or \emph{Model 2: Newton--Euler}.\\
 \callno{2} & Controller & LQR, Cascade PID, Swing-Up Supervisor or None (Open-Loop).\\
 \callno{3} & Solver & Numerical method: Forward Euler, Heun, Runge--Kutta 4 (recommended), Backward Euler.\\
-\callno{4} & dt [s] & Step of the solver: 0.0001 to 0.01 s, default 0.001 s. The controller also acts every step.\\
+\callno{4} & dt [s] / Ts [s] & Physics solver step $dt$ (0.0001 to 0.01 s, default 0.001 s) and controller sample time $T_s$ (0.001 to 0.05 s, default 0.005 s, zero-order hold; must be an exact multiple of $dt$).\\
 \callno{5} & T\_final [s] & Length of the run in seconds, no upper limit; leave it empty to run until you press \reset. The plots show the whole run, so a short
 \field{T\_final} gives more readable plots.\\
 \callno{6} & \play\ / \pause\ / \btn{Resume}, \reset & Start, hold and continue a run; \reset\ ends it and puts the
 pendulum back to the initial state.\\
-\callno{7} & \btn{Save}, \btn{Load} & Save all settings to a \texttt{.json} file, or load such a file.\\
+\callno{7} & \btn{Save}, \btn{Load}, \btn{CSV} & Save or load all settings as a versioned \texttt{.json} file (\texttt{formatVersion = 1}, compatible between web and desktop), or export the logged signals as an SI-unit \texttt{.csv} file.\\
 \callno{8} & Tabs & \tabname{Plant}, \tabname{Controller}, \tabname{Initial State}, \tabname{Forces}.\\
 \callno{9} & Settings panel & The contents of the selected tab (Section~\ref{sec:tabs}).\\
 \callno{10} & Telemetry box & Live time, cart position, both angles (rad and degrees), cart force and link lengths.\\
 \callno{11} & Rig view & The cart on its rail (ticks every 0.5 m) with the lower link (cyan) and the upper link (amber).\\
 \callno{12} & Plots & $x(t)$; $\theta_1(t)$ and $\theta_2(t)$; cart force $u(t)$ and link push $F(t)$.\\
 \callno{13} & Status & State of the run (\textsf{IDLE}, \textsf{RUNNING}, \textsf{PAUSED}, \textsf{COMPLETE},
-\textsf{ERROR}) and the last message.\\
+\textsf{LINKS\_LOST}, \textsf{FAULT} / \textsf{ERROR}) and the last message.\\
 \callno{14} & Live values & $t$, $x$, $\theta_1$, $\theta_2$ and $u$ of the current frame.\\
 \callno{15} & Splitters & Drag to resize the rig view and the plots (also the bar between panel and rig); double-click
 restores the default size.\\ \bottomrule
@@ -400,12 +400,12 @@ restores the default size.\\ \bottomrule
 \end{figure}
 
 \begin{description}[leftmargin=0pt,itemsep=3pt]
-\item[(a) Plant.] The 13 physical parameters of Table~\ref{tab:plant}, grouped into masses, geometry, inertias,
-environment and damping. \btn{Reset Parameters to Default} restores all of them. A centre-of-mass distance can never be
+\item[(a) Plant.] The 15 physical and rig parameters of Table~\ref{tab:plant}, grouped into masses, geometry, inertias,
+environment, damping, and track/actuator limits ($x_{\lim}$, $u_{\max}$), together with the live linearised \textbf{open-loop poles} display ($\pm10.388, \pm4.101, 0, 0$ rad/s for the default plant). \btn{Reset Parameters to Default} restores all of them. A centre-of-mass distance can never be
 larger than its link: shortening a link also shortens $l_i$. The inertias are \emph{not} recomputed when you change a
 mass or a length; change them yourself if you want a uniform rod ($J=mL^2/12$).
 \item[(b) Controller.] A short description of the selected controller, a live summary of its gains (for the LQR the
-vector $K$), and its settings. \btn{Auto-Calculate for Model} re-tunes the controller for the current plant parameters;
+vector $K$), an optional \textbf{Separate controller plant model} toggle (to test model mismatch where the controller is designed on a different plant from the simulated one), and its settings. \btn{Auto-Calculate for Model} re-tunes the controller for the current plant parameters;
 \btn{Reset Defaults} restores the controller settings.
 \item[(c) Initial State.] Four presets -- \btn{Upright (0, 0)}, \btn{Hanging ($\pi$, $\pi$)}, \btn{Perturbed},
 \btn{Zero All} -- and sliders for $x(0)$, $\theta_1(0)$ and $\theta_2(0)$. The rig view shows the new position at once.
@@ -418,6 +418,7 @@ Velocities always start at zero.
 (\btn{Pulse Cart ←}, \btn{Pulse Cart →}), size from the \field{Cart force [N]} slider (0 to $u_{\max}$, default 80 N).
 \item \textbf{Link disturbance}: a horizontal push at the \field{UpperLinkTip} (free end) or \field{LowerLinkTip}
 (middle joint), 0--30 N, 0.001--5 s, with \btn{Push ←} and \btn{Push →}. It appears as a red arrow in the rig view.
+\item \textbf{Deterministic scenarios (JSON)}: load a versioned scenario file (or the built-in \texttt{S7} preset) to replay timed reference steps and link/cart pulses reproducibly.
 \end{itemize}
 The total of controller force and manual cart force is limited to $\pm u_{\max}$ (default 80 N, \tabname{Plant}).
 \end{description}
@@ -549,8 +550,8 @@ position, and see how the weight $R$ changes the behaviour.
 The LQR uses all six states: $u=-K\,(z-z_{\mathrm{ref}})$, limited to $\pm u_{\max}$. The gain $K$ minimises
 \[ J=\int_0^\infty \big(z^TQz+R\,u^2\big)\,dt ,\qquad Q=\mathrm{diag}(Q_x,Q_{\theta_1},Q_{\theta_2},Q_{\dot x},
 Q_{\dot\theta_1},Q_{\dot\theta_2}) ,\]
-for the model linearised at upright. Large entries of $Q$ punish errors; a large $R$ punishes force. With the default
-weights the \tabname{Controller} shows $K=[3.33,\ -260.0,\ 305.2,\ 7.51,\ -9.2,\ 44.3]$. The LQR only works near
+for the model linearised at upright and discretised with zero-order hold at $T_s=5$ ms. Large entries of $Q$ punish errors; a large $R$ punishes force. With the default
+weights the \tabname{Controller} shows $K=[3.20,\ -254.1,\ 296.6,\ 7.22,\ -9.2,\ 42.9]$. The LQR only works near
 upright; it cannot swing the links up.
 \end{theory}
 
@@ -605,9 +606,9 @@ from 1 to \textbf{10}. Repeat Parts A to C and compare.
  & $R=1$ (default) & $R=10$\\ \midrule
 time until both angles stay within $\pm1^\circ$ & about 1.8 s & about 2.3 s\\
 largest cart excursion at the start & about 0.23 m & about 0.43 m\\
-largest force at the start & about 18 N & about 17 N\\
-after a 2 N push on the upper tip: largest angle / force & about $11^\circ$ / 47 N & about $13^\circ$ / 38 N\\
-after a 2 N push on the lower tip: largest angle / force & about $8^\circ$ / 21 N & about $10^\circ$ / 20 N\\
+largest force at the start & about 19.5 N & about 17.8 N\\
+after a 2 N push on the upper tip: largest angle / force & about $11.2^\circ$ / 48.6 N & about $13.3^\circ$ / 38.9 N\\
+after a 2 N push on the lower tip: largest angle / force & about $8.4^\circ$ / 21.2 N & about $10.0^\circ$ / 20.3 N\\
 time to reach 0.48 m after the reference step & about 4.2 s & about 6.2 s\\ \bottomrule
 \end{tabular}
 \end{center}
@@ -709,11 +710,11 @@ with the links upright. The controller balances the force by leaning the links s
 \begin{expect}
 \begin{itemize}
 \item Without the force the cascade PID balances in about 1.8 s, very much like the LQR.
-\item With 5 N on the cart and $K_{i,x}=0$ the cart comes to rest at about \textbf{1.65 m}, close to the rail stop.
-\item With $K_{i,x}=0.02$ the offset drops to about \textbf{0.66 m}; with $0.05$ the response oscillates and the cart
+\item With 5 N on the cart and $K_{i,x}=0$ the cart comes to rest at about \textbf{1.71 m}, close to the rail stop.
+\item With $K_{i,x}=0.02$ the offset drops to about \textbf{0.71 m}; with $0.05$ the response oscillates and the cart
 reaches the end of the rail ($x_{\lim}=1.8$ m) before it settles.
 \item With $m_2=0.9$ kg the default gains still balance. \btn{Auto-Calculate} raises the inner gains (for example
-$K_{p,1}$ from 257.9 to about 290 N/rad and $K_{d,1}$ from 9.43 to about 10.4 N\,s/rad).
+$K_{p,1}$ from 252.1 to about 283.4 N/rad and $K_{d,1}$ from 9.39 to about 10.36 N\,s/rad).
 \end{itemize}
 \end{expect}
 
@@ -803,9 +804,9 @@ and the LQR gain $K$.}\label{fig:e4_balance}
 
 \begin{expect}
 \begin{itemize}
-\item The first capture test starts after about \textbf{1.9 s}; the supervisor reaches \textsf{BALANCE} after about
-\textbf{6.3 s} and keeps it.
-\item During the swing-up the cart travels up to about \textbf{0.92 m} from the centre, and the force reaches the 80 N limit during the
+\item The first capture test starts after about \textbf{1.9 s}; at the default $T_s=5$ ms controller sample time the supervisor reaches \textsf{BALANCE} after about
+\textbf{11.9 s} and keeps it (at $T_s=1$ ms it balances after about 6.3 s).
+\item During the swing-up at $T_s=5$ ms the cart travels up to about \textbf{1.37 m} from the centre, and the force reaches the 80 N limit during the
 swing.
 \item The angles in the telemetry box may show several turns (e.g. $-18.8$ rad): the links went over the top. In the
 plots the angles are shown as they are; $\theta=\pm2\pi$ is upright too.
@@ -870,11 +871,7 @@ The plots are squeezed at the left & \field{T\_final} is much longer than the pa
 \field{T\_final} (10--30 s).\\
 The links fall although a controller is selected & The start is too far from upright for LQR or PID, or the plant was
 changed a lot. & Start from \btn{Perturbed}; use \btn{Auto-Calculate for Model}; use the Swing-Up Supervisor from
-hanging.\\
-Strange characters in names, e.g. \texttt{Cart \^{a}\textdagger\textquoteright{} Link 2} & A known text-encoding fault of this version (GitHub
-issue \#3). & Read it as \emph{Cart → Link 2}; it does not affect the results.\\
-Decimals shown with a comma (\texttt{0,1}) & The browser uses your language settings. & Type numbers as the box
-shows them.\\
+hanging. When $|\theta_1|$ or $|\theta_2|>30^\circ$ under LQR or Cascade PID, the supervisor declares \textsf{LINKS\_LOST} and sets $u=0$.\\
 \texttt{npm install} fails with \emph{lightningcss} or \emph{oxide} & A 32-bit Node.js is installed. & Install the
 64-bit Node.js LTS; \texttt{node -p "process.arch"} must print \texttt{x64}.\\
 Port 5063 or 5173 already in use & An old server is still running. & Close the old terminal or stop the process,
@@ -912,9 +909,9 @@ LQR & $Q_x$, $Q_{\theta_1}$, $Q_{\theta_2}$ (position and angle weights) & 12, 6
  & $Q_{\dot x}$, $Q_{\dot\theta_1}$, $Q_{\dot\theta_2}$ (velocity weights) & 8, 6, 12 & 0 -- 500\\
  & $R$ (control effort weight) & 1 & 0.01 -- 50\\
  & $u_{\max}$ (saturation) & 80 N & 5 -- 100 N\\ \midrule
-Cascade PID & cart loop $K_{p,x}$, $K_{i,x}$, $K_{d,x}$ & 0.0101, 0, 0.0234 & 0 -- 2 (0.5 for $K_i$)\\
- & link 2 loop $K_{p,2}$, $K_{i,2}$, $K_{d,2}$ & 1.163, 0, 0.1681 & 0 -- 20\\
- & link 1 loop $K_{p,1}$, $K_{i,1}$, $K_{d,1}$ & 257.92, 0, 9.43 & 0 -- 5000\\
+Cascade PID & cart loop $K_{p,x}$, $K_{i,x}$, $K_{d,x}$ & 0.0100, 0, 0.0232 & 0 -- 2 (0.5 for $K_i$)\\
+ & link 2 loop $K_{p,2}$, $K_{i,2}$, $K_{d,2}$ & 1.157, 0, 0.1669 & 0 -- 20\\
+ & link 1 loop $K_{p,1}$, $K_{i,1}$, $K_{d,1}$ & 252.11, 0, 9.39 & 0 -- 5000\\
  & $u_{\max}$ & 80 N & 5 -- 100 N\\ \midrule
 Swing-Up & $\alpha$ pre-gate factor ($V<\alpha c_{\mathrm{sat}}$) & 5 & 1 -- 9\\
 Supervisor & $\beta$ fallback factor ($V>\beta c_{\mathrm{sat}}$) & 10 & 10 -- 50\\
@@ -934,6 +931,7 @@ Supervisor & $\beta$ fallback factor ($V>\beta c_{\mathrm{sat}}$) & 10 & 10 -- 5
 \textbf{Setting} & \textbf{Values} & \textbf{Default}\\ \midrule
 Solver & Forward Euler, Heun, Runge--Kutta 4, Backward Euler & Runge--Kutta 4\\
 $dt$ & 0.0001, 0.0005, 0.001, 0.002, 0.005, 0.01 s & 0.001 s\\
+$T_s$ (controller sample time) & 0.001 -- 0.05 s (exact multiple of $dt$, ZOH) & 0.005 s (200 Hz)\\
 \field{T\_final} & any length; empty = until \reset & 120 s\\
 Frames sent to the page & every 0.01 s (100 per second) & --\\
 Initial state & $x\in[-x_{\lim},x_{\lim}]$ m, $\theta_1,\theta_2\in[-\pi,\pi]$ rad, velocities 0 & Perturbed $(0, 0.05, -0.03)$\\
@@ -946,10 +944,8 @@ Total cart force & clipped to $\pm u_{\max}$ & 80 N\\ \bottomrule
 
 \appendix
 \section{The desktop version}
-The repository also contains the original Windows desktop application (WPF) with the same simulation core. Start it
-with \texttt{dotnet run --project DipLabSim.UI} (Windows only). Its window has the same parts -- selectors at the top,
-the four tabs on the left, the rig view and three plots on the right -- so the experiments of this guide can be done
-there in the same way. Use the web laboratory unless the assistant tells you otherwise; the numbers in this guide were
-measured with it.
+The repository also contains the Windows desktop application (WPF) with the exact same simulation core (matching the web engine to all 17 IEEE-754 digits). Start it
+with \texttt{dotnet run --project DipLabSim.UI} (Windows only). Its window has the same parts -- selectors at the top (including $T_s$, \btn{Step}, JSON \btn{Save}/\btn{Load}, and \btn{CSV} export),
+the four tabs on the left (with live open-loop poles, separate controller plant model, live cart reference $x_{\mathrm{ref}}$, JSON scenarios, and per-field validation), the SkiaSharp rig view and three ScottPlot scopes on the right -- so every experiment of this guide can be run identically on either desktop or web.
 
 \end{document}

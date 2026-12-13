@@ -32,7 +32,7 @@ Aksiyon türleri:
 | IT.8 Darbeler | F.8, F.9 | |
 | IT.12 Determinizm | F.17 | |
 | IT.20 Sıfır bellek ayırma | P.8 | |
-| IT.21 Hesap hızı | P.6 | 23 ms (sınır 200 ms) |
+| IT.21 Hesap hızı | P.6 | 89,6 ms Release (sınır 200 ms) |
 | IT.23 Pencere olmadan Core | Q.2, Q.4 | |
 | AT.1 Açık çevrim kararsızlık | F.1, F.31, F.16 | 0,25× hız hocanın isteğiyle kaldırıldı (F.16'ya bakın) |
 | AT.2 Araba kuvveti / işaretler | F.3, F.7, F.8 | |
@@ -140,11 +140,11 @@ Sonuçlar:
 5. ✅ Koşu gözetmeni ve durumlar: AT.8, IT.17, IT.16, AT.18 (tek adım)
 6. ✅ CSV dışa aktarma, kısa darbelerin görünmesi, senaryolar: AT.16, AT.17
 7. ✅ Kutup gösterimi, alan mesajları, masaüstünde set-point, ölçümler: DM.5, AT.14, F.29, AT.13, I.9, C.5 (teslimde Q.3 sürüm etiketi)
-8. Yalnızca belge işi (REQ v1.2 / TST v1.1 değişiklik kaydı):
-   - F.16 hızlar ve P.9 ifadesi ("süre sınırı yok; bellek sınırlı; 30 dk ile doğrulanır")
-   - Bölüm 3b'deki kapsam dışı maddeler
-   - Kaldırılan özellikleri hâlâ anan ifadeler: REQ §1.2 kapsam paragrafı ("controllers are not built in"); F.17, IT.12 ve P.1-P.4 girişindeki "Mode A"; F.30 ve IT.13'teki "plug-in"; F.34'teki "mode"; Q.1 ve Q.2'deki "extensibility component" ve "plug-in loader"; F.28'deki 100 ms zaman aşımı cümlesi
-   - TST Tablo 26 ve "61 of 68" sayısı
+8. ✅ Belge işi tamamlandı:
+   - `docs/DLS-REQ_v1.2_and_DLS-TST_v1.1_Changelog.md`: `u_max = 80 N`, `F.16`, `P.9`, Bölüm 3b kapsam dışı kararları (REQ §1.4 uyarınca kodlar korunarak), metin temizlikleri ve TST Tablo 26 (60 aktif + 8 kapsam dışı = 68) değişiklik kaydı yazıldı.
+   - `docs/test-results/results.json` ve `docs/test-results/run_final.txt` Release koşusuyla (0 FAIL) yenilendi.
+   - `docs/lab-guide/DLS-LAB_lab_guide.tex` (v1.1) ve `README.md` 5 ms ZOH değerleri ve yeni özelliklerle güncellendi.
+   - `docs/interim-report/DipLabSim_Interim_Report.tex` ve `docs/interim-report/DipLabSim_Interim_Report_v2.pdf` 0-FAIL son durumla güncellendi.
 
 Dış kontrolcü maddeleri (Bölüm 3b) bu sıranın dışındadır.
 Ölü DLL tarayıcı kodu ve "External Python (gRPC)" seçeneği silindi; harness'te bu maddeler DESCOPED olarak işaretlendi.
