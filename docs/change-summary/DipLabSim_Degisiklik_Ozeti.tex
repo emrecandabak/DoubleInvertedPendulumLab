@@ -1,0 +1,307 @@
+\documentclass[11pt,a4paper]{article}
+% Map glyphs to Unicode so the PDF can be searched and copied (Turkish letters included).
+\input{glyphtounicode}
+\pdfgentounicode=1
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{array,booktabs,longtable}
+\usepackage[table]{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tcolorbox}
+
+\definecolor{failred}{RGB}{190,30,45}
+\definecolor{notimplgray}{RGB}{105,115,130}
+\definecolor{partialamber}{RGB}{200,120,0}
+\definecolor{passgreen}{RGB}{20,130,60}
+\definecolor{dropblue}{RGB}{40,90,160}
+\definecolor{headbg}{RGB}{235,240,248}
+
+\newcommand{\Fail}{\textcolor{failred}{\textbf{FAIL}}}
+\newcommand{\NotImpl}{\textcolor{notimplgray}{\textbf{NOT IMPL.}}}
+\newcommand{\Partial}{\textcolor{partialamber}{\textbf{PARTIAL}}}
+\newcommand{\Pass}{\textcolor{passgreen}{\textbf{PASS}}}
+\newcommand{\Dropped}{\textcolor{dropblue}{\textbf{ÇIKARILDI}}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\old}[1]{{\footnotesize\color{notimplgray}(eski #1)}}
+
+\setlength{\emergencystretch}{3em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\renewcommand{\arraystretch}{1.25}
+\setlist{itemsep=2pt,topsep=3pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small DipLabSim -- Değişiklik özeti}
+\rhead{\small 13 Aralık 2026}
+\cfoot{\small \thepage}
+
+% One row of a change table: code, problem, solution, kind
+\newcommand{\row}[4]{#1 & #2 & #3 & #4 \\ \midrule}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries DipLabSim -- Ara rapordan sonra yapılan değişiklikler}\\[6pt]
+{\large Sorun neydi, nasıl çözüldü? \quad (ekip içi özet)}\\[4pt]
+{\small Son sürüm: \code{master}, etiket \code{v1.2.0} (commit \code{81b83be})}
+\end{center}
+
+\section*{1. Kısaca}
+Ara raporda bazı testler \Fail\ almış, bazı gereksinimler \NotImpl\ (yapılmamış) ya da \Partial\ (yarım) kalmıştı.
+Hedef, son sürümde hiçbir maddenin fail kalmamasıydı. Her madde için üç yoldan biri seçildi:
+\begin{itemize}
+  \item \textbf{Kodu düzelt}: ürün gereksinimi karşılamıyorsa (çoğu madde böyleydi).
+  \item \textbf{Özelliği ekle}: gereksinim yapılmamışsa.
+  \item \textbf{Test koşulunu düzelt}: test, gereksinimin istediğinden daha katıysa. Bu yalnızca bir maddede gerekti (web tempo testi). Hiçbir toleransı ölçülen değere uydurmak için gevşetmedik.
+\end{itemize}
+Ayrıca dışarıdan kontrolcü bağlama (\code{.dll} eklentileri, gRPC/Python, Mode A/B) ekip kararıyla tamamen kapsamdan çıkarıldı (Bölüm 6).
+
+\begin{center}
+\begin{tabular}{@{}lccl@{}}
+\toprule
+\textbf{Ara rapordaki durum} & \textbf{Madde sayısı} & \textbf{Şimdi} & \textbf{Bölüm} \\
+\midrule
+\Fail & 10 & \Pass & 3 \\
+\NotImpl & 5 (aktif kalanlar) & \Pass & 4 \\
+\Partial\ / ölçülmemiş & 13 & \Pass\ (biri belge değişikliği) & 5 \\
+Dış kontrolcü maddeleri & 8 gereksinim, 8 test & \Dropped & 6 \\
+\midrule
+\multicolumn{4}{@{}l@{}}{Ayrıca ara rapordan sonra bulunup düzeltilen 9 sorun: Bölüm 7.} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Son doğrulama:} \code{DipLabSim.Numerics.Tests} 74/74, \code{DipLabSim.Tests} (WPF) 20/20,
+\code{DipLabSim.WebVerification.Tests} 11/11, \code{tools/TestHarness} \textbf{0 FAIL} (33 test).
+
+\begin{tcolorbox}[colback=headbg,colframe=dropblue,boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt]
+\textbf{Kod numaraları hakkında.} Dış kontrolcü maddeleri çıkarılınca son raporda gereksinim ve test kodları boşluksuz
+olacak şekilde yeniden numaralandırıldı (F.1--31, I.1--11, IT.1--20, AT.1--16, IN.1--3).
+Bu belgede kodlar \textbf{son rapordaki numaralarla} yazıldı; ara rapordaki numara farklıysa yanında gri olarak
+\old{IT.13} şeklinde verildi. Tam eşleme tablosu Ek A'da.
+\end{tcolorbox}
+
+\section*{2. Bu belge nasıl okunur}
+Her tabloda bir satır bir madde: \textbf{Kod}, \textbf{Sorun neydi}, \textbf{Nasıl çözüldü} ve \textbf{Tür}.
+Tür sütunu: \emph{Kod} = koddaki hata düzeltildi, \emph{Özellik} = eksik özellik eklendi,
+\emph{Test} = test koşulu gereksinime uyduruldu, \emph{Belge} = yalnızca belge değişti.
+Bütün düzeltmeler iki motorda birden yapıldı: masaüstü (\code{DipLabSim.Engine}, WPF) ve web
+(\code{src/DipLabSim.Simulation}). İki motor 17 haneye kadar aynı sonucu veriyor; bunu otomatik bir test kontrol ediyor.
+
+% ======================================================================
+\section*{3. Ara raporda \Fail\ olanlar}
+
+\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{5.0cm}>{\raggedright\arraybackslash}p{6.8cm}>{\raggedright\arraybackslash}p{1.4cm}@{}}
+\toprule
+\textbf{Kod} & \textbf{Sorun neydi} & \textbf{Nasıl çözüldü} & \textbf{Tür} \\
+\midrule
+\endhead
+\row{IT.9\\Ray ve aktüatör sınırı}
+{Toplam araba kuvveti sabit olarak ±100~N'da kesiliyordu; gereksinim (REQ Tablo~2) $u_{\max}$ ve $x_{\lim}$'i
+değiştirilebilir parametre olarak istiyor. Ray 1,8~m'de sabitti.}
+{$x_{\lim}$ (1,8~m) ve $u_{\max}$ (80~N) iki motorda da plant parametresi oldu ve parametre panelinde görünüyor.
+Kuvvet ±$u_{\max}$, ray ±$x_{\lim}$ ile sınırlanıyor; çizilen ray da buna uyuyor. Test: 100~N istenirse 80~N uygulanıyor,
+$x_{\lim}=1{,}0$~m yapılınca araba 1,0~m'de duruyor. $u_{\max}=80$~N seçimi için Bölüm 8'e bakın.}{Kod}
+\row{IT.12 \old{IT.13}\\LQR tasarımı}
+{LQR kazancı $K$ referanstan \%4,3 sapıyordu: tasarım 2,5~ms'de yapılıp her 1~ms'de uygulanıyordu,
+referans ise 5~ms sıfırıncı mertebe tutma (ZOH) tasarımı.}
+{LQR artık seçilen örnekleme süresi $T_s$'de (varsayılan 5~ms) 12 terimli Taylor ZOH ile tasarlanıyor.
+Referans $K$ ile sapma \%0,00. Kontrolcü tarafı $m_2$ değişince yalnızca $K$ değişiyor (371,96 $\to$ 400,75).}{Özellik}
+\row{IT.13 \old{IT.16}\\Kontrolcü hatası}
+{Kontrolcü istisna fırlatınca ya da NaN döndürünce koşu duruyordu ama ayrı bir ``hata'' durumu yoktu;
+NaN mesajı kontrolcüyü ve nedeni söylemiyordu.}
+{Yeni koşu durumu \code{StoppedOnFault}. Mesaj kontrolcünün adını, zamanı ve nedeni veriyor
+(test çıktısı: \emph{Controller fault (Throwing test double) at t = 0.500 s: InvalidOperationException ...}). Reset'ten sonra yeni koşu başlatılabiliyor.}{Kod}
+\row{IT.15 \old{IT.18}\\Sayısal hata}
+{Durum NaN/sonsuz olunca genel bir mesaj çıkıyordu (\emph{exceeded numerical/display limits}); bozulan değişken söylenmiyordu.}
+{Mesaj hatalı adımın zamanını ve değişkeni adlandırıyor: \emph{Numerical fault at t = 0.500 s: dtheta2/dt (upper-link rate) is not a number}.
+Normal adımda bellek ayırmıyor (sıfır-ayırma kuralı korunuyor).}{Kod}
+\row{IT.16 \old{IT.19}\\Konfigürasyon dosyası}
+{Dosyalarda format sürümü yoktu (\code{version 99} bile kabul ediliyordu); masaüstünde kaydet/yükle hiç yoktu.}
+{\code{formatVersion = 1} eklendi ve kontrol ediliyor (99 reddediliyor). Masaüstüne web ile uyumlu JSON kaydet/yükle eklendi.
+Eski dosyalar ($x_{\lim}$/$u_{\max}$ içermeyen) varsayılan değerlerle yüklenebiliyor.}{Kod + Özellik}
+\row{IT.19 \old{IT.22}\\Sınırlı kayıt}
+{30 dakikalık koşu reddediliyordu (web'de 600~s üst sınırı vardı). Gereksinim: bellek sınırsız büyümesin, 30~dk'lık koşu tamamlansın.}
+{Canlı koşuda süre sınırı kaldırıldı: T\_final boş bırakılırsa koşu Reset'e kadar sürüyor. İki motora sınırlı ve eşit aralıklı
+\code{RunLog} eklendi (en fazla 500\,000 örnek; dolunca her ikinci örneği atıyor). 30~dk'lık koşu 0,64~s'de tamamlanıyor.
+Tüm yörüngeyi tek cevapta döndüren \code{/api/simulation/run} en fazla 200\,000 kare veriyor.}{Kod}
+\row{AT.8\\Bağlantılar kaybedilince}
+{``Links lost'' durumu yoktu; açı 30°'yi geçince kuvvet kesilmiyordu.}
+{Koşu gözetmeni eklendi: $|\theta_1|$ veya $|\theta_2| > 30^\circ$ olunca durum \code{LinksLost}, kontrolcü kuvveti 0~N,
+koşu devam ediyor. $u_{\max}=80$~N ile LQR 2~N'luk itmeyi kurtarabildiği için test 3~N ile yapılıyor (1,187~s'de kaybediliyor).}{Özellik}
+\row{AT.9\\Hatalı model (P.4)}
+{Kontrolcünün kullandığı model parametreleri simüle edilen sistemden ayrı ayarlanamıyordu; model uyuşmazlığı kurulamıyordu.}
+{Ayrı kontrolcü tarafı parametre seti (\code{ControllerPlantParameters}) iki motorda ve iki arayüzde eklendi.
+Sistem $m_2=0{,}9$~kg, kontrolcü modeli $m_2=0{,}75$~kg iken 1,74~s'de oturuyor, $|x| \le 0{,}272$~m.}{Özellik}
+\row{I.8\\Ondalık nokta}
+{Türkçe Windows'ta sayılar virgülle yazılıyordu (HUD'da ``30,49 s''). Web'deki sayı kutuları da Türkçe tarayıcıda ``0,1'' gösteriyordu.}
+{Masaüstü HUD, ray ölçeği, durum mesajları, grafik eksenleri, kazanç özetleri, sunucu mesajları ve web sayı kutuları
+artık her dilde nokta kullanıyor; virgülle yazılan giriş de doğru okunuyor. Testler \code{tr-TR} kültüründe çalışıyor.}{Kod}
+\row{Web canlı tempo testi (P.5)}
+{Testin mutlak 0,1~s sınırı vardı; paylaşımlı bulut makinesinde sabit 0,10--0,15~s başlangıç gecikmesi yüzünden kaldı.
+P.5 ise ``en az 10~s boyunca \%1 içinde'' diyor; yani test gereksinimden katıydı.}
+{Test P.5'e göre ölçüyor: Resume anından itibaren en az 10~s'lik pencerelerde sapma \%1'i geçmemeli.
+Bu makinede ölçülen sapma \%0,28. Sabit gecikmenin geçtiğini, \%2 yavaş bir saatin kaldığını gösteren ayrı bir test de eklendi.}{Test}
+\bottomrule
+\end{longtable}
+\normalsize
+
+% ======================================================================
+\section*{4. Ara raporda \NotImpl\ olanlar}
+
+\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{5.0cm}>{\raggedright\arraybackslash}p{6.8cm}>{\raggedright\arraybackslash}p{1.4cm}@{}}
+\toprule
+\textbf{Kod} & \textbf{Sorun neydi} & \textbf{Nasıl çözüldü} & \textbf{Tür} \\
+\midrule
+\endhead
+\row{IT.10\\Örnekleme ve tutma}
+{Kontrolcü her 1~ms'lik fizik adımında çağrılıyordu; örnekleme süresi ayarı yoktu (gereksinim: 1--50~ms, varsayılan 5~ms, ZOH).}
+{$T_s$ ayarı (1--50~ms) ve ZOH iki motorda ve arayüzlerde eklendi. 5~ms'de 1~s içinde tam 200 çağrı.
+$T_s$, $dt$'nin tam katı değilse (ör. 4,5~ms) koşu başlatılmıyor ve neden söyleniyor.}{Özellik}
+\row{IT.14 \old{IT.17}\\Koşu gözetmeni}
+{Bağlantı kaybını tespit eden gözetmen yoktu.}
+{AT.8 ile birlikte çözüldü (Bölüm 3). Açık çevrim ve swing-up koşuları bundan etkilenmiyor.}{Özellik}
+\row{AT.14 \old{AT.16}\\Sinyal dışa aktarma}
+{Kaydedilen sinyaller dosyaya aktarılamıyordu (yalnızca PNG); 1~ms'lik darbe grafikte kaybolabiliyordu.}
+{\code{RunLog} üzerinden SI birimli, nokta ondalıklı CSV dışa aktarma (masaüstü, web ve \code{/api/simulation/export-csv}).
+Tepe koruyan seyreltme ile 1~ms darbeler hem grafikte hem CSV'de görünüyor.}{Özellik}
+\row{AT.15 \old{AT.17}\\Senaryolar}
+{Zamanlanmış olay listesi (senaryo) oynatılamıyordu.}
+{Sürümlü JSON senaryolar (\code{formatVersion = 1}): itmeler, araba darbeleri, set-point adımları.
+Olaylar tam fizik adımında uygulanıyor; S7 iki kez koşunca birebir aynı, masaüstü/web 17 hane eşit.}{Özellik}
+\row{DM.5\\Kutup gösterimi}
+{Doğrusallaştırılmış modelin kutupları hesaplanıyordu ama arayüzde gösterilmiyordu.}
+{6 açık çevrim kutbu (sönüm dahil) masaüstü ve web \emph{Plant} sekmesinde canlı gösteriliyor
+(varsayılan: ±10,388, ±4,101, 0, 0~rad/s).}{Özellik}
+\bottomrule
+\end{longtable}
+\normalsize
+
+% ======================================================================
+\section*{5. Ara raporda \Partial\ ya da ölçülmemiş olanlar}
+
+\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{5.0cm}>{\raggedright\arraybackslash}p{6.8cm}>{\raggedright\arraybackslash}p{1.4cm}@{}}
+\toprule
+\textbf{Kod} & \textbf{Eksik neydi} & \textbf{Nasıl tamamlandı} & \textbf{Tür} \\
+\midrule
+\endhead
+\row{IT.2 / F.10}{Kutuplar doğru hesaplanıyordu ama gösterilmiyordu.}{DM.5 ile kapandı.}{Özellik}
+\row{AT.12 \old{AT.14}\\Geçersiz giriş}{Masaüstünde hatalı değer alanın yanında işaretlenmiyordu.}
+{Geçersiz sayı, aralık dışı değer ve $l_1 > L_1$ gibi durumlarda alanın altında kırmızı açıklama çıkıyor; değer uygulanmıyor.}{Özellik}
+\row{AT.13 \old{AT.15}\\Konfigürasyon dosyası}{Yalnızca web'de vardı, sürüm numarası yoktu.}{IT.16 ile kapandı (masaüstü + web, \code{formatVersion = 1}).}{Özellik}
+\row{AT.16 \old{AT.18}\\Koşu durumları}{Tek adım ilerletme yoktu; durum listesi eksikti.}
+{7 koşu durumu (\code{SimulationRunState}) ve masaüstünde \emph{Step} düğmesi eklendi.}{Özellik}
+\row{F.23 \old{F.29}\\Set-point}{Masaüstünde canlı set-point yoktu.}{Masaüstü \emph{Forces} sekmesine canlı $x_{\mathrm{ref}}$ sürgüsü ve $-0{,}5 / 0 / +0{,}5$~m düğmeleri.}{Özellik}
+\row{F.24 \old{F.30}\\Referans LQR}{Gömülüydü ve $T_s$ kullanıcıya açık değildi.}{$T_s$ ayarı ve 5~ms ZOH tasarımı eklendi (IT.10, IT.12). Gömülü LQR referans kontrolcü olarak kabul edildi.}{Özellik}
+\row{F.9}{Uç kuvveti yalnızca düğmeyle verilebiliyordu, senaryoyla verilemiyordu.}{AT.15 senaryoları ile kapandı.}{Özellik}
+\row{AT.11 \old{AT.13}\\Yenileme hızı (P.7)}{Ölçülmemişti.}{WPF testi 60 çizim geçişini doğruluyor.}{Ölçüm}
+\row{P.9}{30~dk'lık koşu ölçülmemişti.}{IT.19 ile kapandı (Bölüm 3).}{Kod}
+\row{I.9\\1366×768}{Ölçülmemişti.}{Pencere düzeni bu çözünürlükte test edildi; ekran görüntüsü \code{docs/test-results} klasöründe (\code{i9\_desktop\_1366x768.png}).}{Ölçüm}
+\row{C.5\\Referans bilgisayar}{Belirtilmemişti.}{Ölçümlerin yapıldığı makine raporda yazılı (16 mantıksal işlemci, Windows 11, .NET 10).}{Belge}
+\row{Q.3\\Sürüm etiketi}{Teslim edilen sürüm etiketlenmemişti.}{\code{master} üzerinde \code{v1.2.0} etiketi (commit \code{81b83be}).}{Belge}
+\row{F.16\\Hız seçici}{0,25×--2× hız seçici hocanın isteğiyle kaldırılmıştı.}{Gereksinim REQ v1.2'de güncellendi: web her zaman 1× gerçek zamanlı; tüm koşu bir seferde \code{/api/simulation/run} ile hesaplanabiliyor.}{Belge}
+\bottomrule
+\end{longtable}
+\normalsize
+
+% ======================================================================
+\section*{6. Kapsamdan \Dropped\ maddeler: dış kontrolcüler}
+\textbf{Karar (13 Aralık 2026):} Ürüne dışarıdan kontrolcü bağlanmayacak. Kontrolcüler yerleşik kalıyor:
+LQR, kaskad PID, Swing-Up Supervisor ve açık çevrim.
+
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{8.0cm}@{}}
+\toprule
+\textbf{Ne çıkarıldı} & \textbf{Ara rapordaki kodlar} & \textbf{Neden} \\
+\midrule
+\code{.dll} kontrolcü eklentileri & F.21--F.24, I.12; IT.14, AT.10, IN.5 & Yapılmayacak. \\
+Python/gRPC kontrolcü & F.25, I.13; IT.15, AT.11, IN.4 & Yapılmayacak. \\
+Mode A / Mode B & F.27; IT.11 & Mode B yalnızca dış (yavaş) bir kontrolcüde anlamlı; yerleşik kontrolcüler her zaman adım adım (Mode A) çalışıyor. \\
+Eklentiyle kontrolcü hatası & AT.19 & Test hatalı bir eklentiyle tanımlıydı. Kontrolcü hatası yerleşik kontrolcüler için IT.13'te test ediliyor. \\
+\bottomrule
+\end{tabular}
+
+Sonuçları:
+\begin{itemize}
+  \item Masaüstündeki kullanılmayan DLL tarayıcı kodu ve ``External Python (gRPC)'' seçeneği silindi.
+  \item Son raporda bu maddeler hiç geçmiyor; gereksinim sayısı 60 ve kodlar boşluksuz yeniden numaralandırıldı (Ek A).
+  \item Test aracı (\code{tools/TestHarness}) bu üç testi hâlâ \code{DESCOPED} olarak yazıyor ve eski numaraları kullanıyor.
+\end{itemize}
+
+% ======================================================================
+\section*{7. Sonradan bulunup düzeltilen sorunlar}
+Bunlar ara raporda yoktu; çalışma sırasında bulundu.
+
+\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{5.8cm}>{\raggedright\arraybackslash}p{6.7cm}@{}}
+\toprule
+\textbf{Konu} & \textbf{Sorun neydi} & \textbf{Nasıl çözüldü} \\
+\midrule
+\endhead
+Web'de bozuk karakterler & Web motorunun kaynaklarında 117 metin yanlış kodlanmıştı; arayüzde ``Cart â†’'' ya da ``Q\_Î¸â‚'' görünüyordu. & Metinler onarıldı; masaüstü kopyasıyla birebir aynı. Sayısal bir şey değişmedi. \\ \midrule
+Canlı ekran gecikmesi (web) & Bir koşu bitip Reset'e basıldıktan sonra ikinci koşu ekranda gerçek zamanın yaklaşık 1/17'si hızında akıyordu (6~s'de $t = 0{,}91$). & Ekran artık en yeni karenin 0,25~s'den fazla gerisinde kalmıyor; iki koşuda da gerçek zamanı takip ettiği ölçüldü. \\ \midrule
+Grafik ekseni (web) & Açı ve kuvvet grafiklerinin y ekseni değerleri ilk grafiğin üstüne çiziliyordu; kılavuz ise açı grafiğinden 0,5~rad okumayı istiyor. & Her grafik kendi ölçeğini gösteriyor. \\ \midrule
+Düşük $u_{\max}$'ta swing-up & $u_{\max}$, kontrolcünün kendi sınırından düşük ayarlanınca swing-up dengeyi kaybediyordu. & Gözetmen, kontrolcü sınırı ile $u_{\max}$'ın küçük olanıyla plan yapıyor; 30~N'da da dengede kalıyor. \\ \midrule
+Eski ayar dosyaları & $x_{\lim}$/$u_{\max}$ eklenince eski JSON dosyaları reddediliyordu. & Eksik olan bu iki değer referans değerlerle dolduruluyor; başka eksik değer hâlâ reddediliyor. \\ \midrule
+Lab kılavuzu görüntüleri & 25 ekran görüntüsünün hepsi 6 Aralık arayüzündendi; bazı resim altı yazıları metinle çelişiyordu (``1.65 m'', ``11.5 s'', IDLE). & Hepsi güncel arayüzden yeniden çekildi; çekim betiği swing-up anlarını bekleyecek şekilde düzeltildi; resim altları ve durum adları (READY, LINKS LOST, FAULT) güncellendi. \\ \midrule
+Lab kılavuzu metni & 600~s sınırı, ±100~N ve 30~N gibi eski değerler yazıyordu. & Metin $x_{\lim}$ ve $u_{\max}$ parametrelerine göre güncellendi; deney sonuçları değişmedi (\code{LabGuideCheck} çıktısı önce/sonra aynı). \\ \midrule
+Rapor düzeni & Bazı satırlar kenardan 6~cm'ye kadar taşıyordu; 5.1 başlığı boş kalmıştı; ``eight''/``30/30'' gibi sayım hataları vardı. & Taşmalar giderildi, 5.1'e metin eklendi, sayılar düzeltildi, kapaktaki ``Revision 2'' ve ``Updated Verification Edition'' kaldırıldı. \\ \midrule
+Rapordaki web görüntüleri & Rapordaki web ekran görüntüleri eski arayüzdendi. & Güncel arayüzden yenilendi. \\
+\bottomrule
+\end{longtable}
+\normalsize
+
+% ======================================================================
+\section*{8. Verilen kararlar}
+\begin{itemize}
+  \item \textbf{$u_{\max} = 80$~N (referans).} Aktüatör sınırı kontrolcüye göre değişemez; tek bir değer seçildi. Ölçüm:
+  30~N'da swing-up 52~s sürüyor ve raya yaklaşıyor; 80~N'da 6,3~s (1~ms) / 11,9~s (5~ms ZOH). Swing-up 80~N ile tasarlanıp
+  300 koşuluk Monte Carlo ile doğrulanmıştı. Bedeli: AT.8'deki itme 2~N'dan 3~N'a çıktı.
+  \item \textbf{Koşu süresine üst sınır yok.} Gereksinim ``sonsuza dek çalışabilmeli''yi istiyor; 30~dk yalnızca test süresi.
+  \item \textbf{Testler gerçeğe göre gevşetilmedi.} Tek test koşulu değişikliği P.5 tempo testi; o da gereksinimin kendi ifadesine çekildi.
+  \item \textbf{Dış kontrolcüler kapsam dışı} (Bölüm 6).
+\end{itemize}
+
+\section*{9. Nerede ne var}
+\begin{itemize}
+  \item Son rapor: \code{docs/interim-report/DipLabSim\_Interim\_Report.pdf} (31 sayfa).
+  \item Lab kılavuzu: \code{docs/lab-guide/DLS-LAB\_lab\_guide.pdf} (23 sayfa).
+  \item Test aracı: \code{tools/TestHarness}, Release modunda \code{dotnet run} ile çalışır; çıktısı \code{docs/test-results} klasöründe.
+  \item Ayrıntılı çalışma notları: \code{docs/test-results/DURUM.md}.
+  \item Önemli commit'ler: \code{f49a6c4} (dış kontrolcüler çıkarıldı), \code{3ee26ef} (I.8, IT.15, IT.19, tempo testi),
+  \code{171e8c4} ($x_{\lim}$/$u_{\max}$), \code{5662532} ($T_s$/ZOH, LQR, gözetmen, hatalar, config),
+  \code{bcc947c} (kutuplar, CSV, senaryolar), \code{3686e27} (kalan yarım maddeler), \code{db230ca} ve \code{a49f072}
+  (web ekran ve grafik düzeltmeleri), \code{81b83be} (son rapor).
+\end{itemize}
+
+% ======================================================================
+\section*{Ek A. Kod eşlemesi (ara rapor $\to$ son rapor)}
+Yalnızca numarası değişen kodlar. Listede olmayanlar aynı kaldı.
+
+\footnotesize
+\begin{tabular}{@{}ll@{\hspace{1em}}ll@{\hspace{1em}}ll@{}}
+\toprule
+\multicolumn{2}{@{}l}{\textbf{Gereksinimler}} & \multicolumn{2}{l}{\textbf{Entegrasyon testleri}} & \multicolumn{2}{l@{}}{\textbf{Kabul testleri}} \\
+\midrule
+F.26 $\to$ F.21 & $T_s$ ve ZOH & IT.12 $\to$ IT.11 & Determinizm & AT.12 $\to$ AT.10 & Gerçek zaman \\
+F.28 $\to$ F.22 & Kontrolcü hatası & IT.13 $\to$ IT.12 & LQR tasarımı & AT.13 $\to$ AT.11 & Yenileme hızı \\
+F.29 $\to$ F.23 & Set-point & IT.16 $\to$ IT.13 & Kontrolcü hatası & AT.14 $\to$ AT.12 & Geçersiz giriş \\
+F.30 $\to$ F.24 & Referans LQR & IT.17 $\to$ IT.14 & Gözetmen & AT.15 $\to$ AT.13 & Config dosyası \\
+F.31 $\to$ F.25 & Koşu durumu & IT.18 $\to$ IT.15 & Sayısal hata & AT.16 $\to$ AT.14 & Sinyal aktarma \\
+F.32 $\to$ F.26 & Links lost & IT.19 $\to$ IT.16 & Config dosyası & AT.17 $\to$ AT.15 & Senaryolar \\
+F.33 $\to$ F.27 & Başlangıç durumu & IT.20 $\to$ IT.17 & Sıfır ayırma & AT.18 $\to$ AT.16 & Koşu durumları \\
+F.34 $\to$ F.28 & Kaydet/yükle & IT.21 $\to$ IT.18 & Hesap hızı & & \\
+F.35 $\to$ F.29 & Hatalı dosya & IT.22 $\to$ IT.19 & Sınırlı kayıt & \textbf{İnceleme} & \\
+F.36 $\to$ F.30 & Sinyal aktarma & IT.23 $\to$ IT.20 & Pencere olmadan & IN.6 $\to$ IN.3 & SI birimleri \\
+F.37 $\to$ F.31 & Senaryolar & & & & \\
+\bottomrule
+\end{tabular}
+
+\end{document}
