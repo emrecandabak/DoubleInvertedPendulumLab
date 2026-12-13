@@ -1,7 +1,8 @@
 """Crops and annotates the lab-guide screenshots (numbered orange callouts)."""
 from PIL import Image, ImageDraw, ImageFont
-import pathlib
-SRC = pathlib.Path('shots/lab'); OUT = pathlib.Path('../img')
+import pathlib, sys
+# Usage: python prep_img.py [shots_dir]   (default shots/lab, written by shoot_lab.mjs)
+SRC = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else 'shots/lab'); OUT = pathlib.Path('../img')
 F = ImageFont.truetype('C:/Windows/Fonts/arialbd.ttf', 34)
 OR = (255, 122, 0)
 
@@ -25,13 +26,14 @@ def save(im, name, w=None):
 
 def load(n): return Image.open(SRC / (n + '.png')).convert('RGB')
 
-# overview with numbered areas
+# overview with numbered areas (layout of 13 Dec 2026: three header rows, Ts field and CSV button)
 im = load('g01_overview')
-boxes(im, [(1, (262, 10, 534, 62), 'br'), (2, (676, 10, 1038, 62), 'br'), (3, (1148, 10, 1428, 62), 'br'), (4, (1530, 10, 1648, 62), 'br'),
-           (5, (1786, 10, 1888, 62), 'br'), (6, (1942, 10, 2200, 62), 'br'), (7, (180, 72, 394, 118), 'tr'), (8, (4, 134, 436, 182), 'tr'),
-           (9, (8, 196, 562, 1296), 'tr'), (10, (604, 155, 1010, 402), 'tr'), (11, (1070, 190, 1910, 600), 'tr'),
-           (12, (592, 912, 2390, 1292), 'tl'), (13, (14, 1310, 462, 1347), 'tr'), (14, (1760, 1310, 2392, 1347), 'tl'),
-           (15, (1430, 874, 1550, 898), 'tr')])
+boxes(im, [(1, (262, 10, 534, 62), 'br'), (2, (676, 10, 1038, 62), 'br'), (3, (1148, 10, 1428, 62), 'br'),
+           (4, (1470, 10, 1888, 62), 'br'), (5, (1898, 10, 2096, 62), 'br'), (6, (20, 66, 282, 118), 'bl'),
+           (7, (180, 126, 500, 174), 'tl'), (8, (4, 186, 436, 236), 'tr'), (9, (8, 250, 562, 1298), 'tr'),
+           (10, (604, 208, 1010, 456), 'tr'), (11, (1090, 240, 1900, 622), 'tr'),
+           (12, (592, 930, 2390, 1292), 'tl'), (13, (14, 1310, 480, 1347), 'tr'), (14, (1700, 1310, 2392, 1347), 'tl'),
+           (15, (1440, 894, 1540, 918), 'tr')])
 save(im, 'overview', 2000)
 # header strip
 im = load('g02_header'); save(im, 'header', 2000)
@@ -39,14 +41,15 @@ im = load('g02_header'); save(im, 'header', 2000)
 for n, h in [('g03_tab_plant', 1100), ('g04_tab_controller', 1100), ('g05_tab_initial', 720), ('g06_tab_forces', 1116)]:
     im = load(n); save(im.crop((0, 0, im.width, min(h, im.height))), n[4:])
 # tooltip
-save(load('g07_help').crop((0, 0, 1180, 420)), 'help')
+save(load('g07_help').crop((560, 0, 1700, 980)), 'help')
 save(load('g08_footer'), 'footer', 2000)
 # no server and error banner
-save(Image.open('shots/g_noserver.png').convert('RGB').crop((232, 152, 768, 408)), 'noserver')
-save(load('g09_error').crop((0, 0, 2400, 210)), 'error', 2000)
+if (SRC.parent / 'g_noserver.png').exists():  # shoot_err.mjs, run with the API server stopped
+    save(Image.open(SRC.parent / 'g_noserver.png').convert('RGB').crop((232, 152, 768, 408)), 'noserver')
+save(load('g09_error').crop((0, 0, 2400, 240)), 'error', 2000)
 # experiment shots, full window, slightly reduced
 for n in ['e1_setup', 'e1_falling', 'e1_fallen', 'e2_balanced', 'e2_push', 'e2_recovered', 'e2_reference', 'e2_paused', 'e3_offset', 'e4_setup', 'e4_swingup', 'e4_capture']:
     save(load(n), n, 1600)
-im = load('e4_balance'); boxes(im, [('A', (1936, 155, 2376, 352), 'tl'), ('B', (16, 376, 514, 448), 'tr')]); save(im, 'e4_balance', 1600)
+im = load('e4_balance'); boxes(im, [('A', (1936, 208, 2376, 406), 'tl'), ('B', (16, 430, 514, 502), 'tr')]); save(im, 'e4_balance', 1600)
 im = load('e3_tab_pid'); save(im.crop((0, 0, im.width, 1150)), 'tab_pid')
 im = load('e2_forces_running'); save(im, 'forces_running')

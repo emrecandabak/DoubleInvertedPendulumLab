@@ -3,28 +3,35 @@ import { spawn } from 'node:child_process';
 import { writeFileSync, mkdirSync } from 'node:fs';
 const out = process.argv[2]; mkdirSync(out, { recursive: true });
 const edge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const proc = spawn(edge, ['--headless=new', '--remote-debugging-port=9335', `--user-data-dir=${out}/profile3`, '--window-size=1600,900', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
+const proc = spawn(edge, ['--headless=new', '--remote-debugging-port=9335', `--user-data-dir=${out}/profile3`, '--window-size=1600,900', '--hide-scrollbars', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let targets; for (let i = 0; i < 60; i++) { try { targets = await (await fetch('http://127.0.0.1:9335/json/list')).json(); break; } catch { await sleep(200); } }
 const ws = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.addEventListener('open', r));
 let id = 0; const pending = new Map(); ws.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } });
 const send = (method, params = {}) => new Promise(r => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 const js = async expr => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) console.log('JS ERR', expr, JSON.stringify(r.result.exceptionDetails).slice(0, 300)); return r.result?.result?.value; };
+// Waits until the page shows a text (e.g. a supervisor status), so shots follow the run, not a fixed delay.
+const waitFor = async (text, timeoutMs) => { const t0 = Date.now(); while (Date.now() - t0 < timeoutMs) { if (await js(`__has(${JSON.stringify(text)})`)) return true; await sleep(50); } console.log('timeout waiting for', text); return false; };
 const shot = async (name, clipExpr) => {
   const p = { format: 'png' };
   if (clipExpr) { const c = await js(`(()=>{const r=(${clipExpr}).getBoundingClientRect();return {x:r.left,y:r.top,width:r.width,height:r.height,scale:1}})()`); if (c) p.clip = c; }
-  const r = await send('Page.captureScreenshot', p); writeFileSync(`${out}/${name}.png`, Buffer.from(r.result.data, 'base64')); console.log('saved', name);
+  const shown = await js(`(document.querySelector('footer')?.textContent.match(/t = ([0-9.]+)/)||[])[1]`);
+  const r = await send('Page.captureScreenshot', p); writeFileSync(`${out}/${name}.png`, Buffer.from(r.result.data, 'base64')); console.log('saved', name, 'at shown t =', shown);
 };
 const helpers = `
 window.__btn = t => [...document.querySelectorAll('button')].find(b => b.textContent.trim().includes(t));
 window.__click = t => { const b = __btn(t); if (!b) throw new Error('no button ' + t); b.click(); };
 window.__sel = (i, v) => { const el = document.querySelectorAll('header select')[i]; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(el, v); el.dispatchEvent(new Event('change', {bubbles:true})); };
-window.__tf = v => { const el=document.querySelector('header input[type=number]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,String(v)); el.dispatchEvent(new Event('input',{bubbles:true})); };
+window.__setInput = (el, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,String(v)); el.dispatchEvent(new Event('input',{bubbles:true})); };
+// T_final is the header text field with the "∞" placeholder; Ts is the other header text field.
+window.__tf = v => __setInput(document.querySelector('header input[placeholder]'), v);
+window.__ts = v => __setInput([...document.querySelectorAll('header input[type=text]')].find(i => !i.placeholder), v);
+window.__has = t => document.body.textContent.includes(t);
 window.__exact = t => { const b=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===t); if(!b) throw new Error('no exact '+t); b.click(); };
 window.__hover = (i) => { const b = [...document.querySelectorAll('span.cursor-help')][i]; b.dispatchEvent(new MouseEvent('mouseover', {bubbles:true})); return b.parentElement.textContent; };
 window.__unhover = (i) => { const b = [...document.querySelectorAll('span.cursor-help')][i]; b.dispatchEvent(new MouseEvent('mouseout', {bubbles:true, relatedTarget: document.body})); };
 `;
-await send('Page.enable'); await send('Runtime.enable');
+await send('Page.enable'); await send('Runtime.enable'); await send('Emulation.setFocusEmulationEnabled', { enabled: true });
 await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1.5, mobile: false });
 await send('Page.navigate', { url: 'http://localhost:5173' }); await sleep(5000);
 await js(helpers);
@@ -90,22 +97,27 @@ await js(`__click('Stop')`); await sleep(300);
 await js(`__click('Reset')`); await sleep(1500);
 // ---------- Experiment 4: swing-up
 await js(`__sel(1, '2')`); await sleep(800);
-await js(`__tf(15)`); await sleep(400);
+await js(`__tf(20)`); await sleep(400);
 await js(`__click('Initial State')`); await sleep(300);
 await js(`__click('Hanging')`); await sleep(1200);
 await shot('e4_setup');
 await js(`__click('Controller')`); await sleep(300);
-await js(`__click('Play')`); await sleep(1500);
+await js(`__click('Play')`); const tPlay = Date.now(); await sleep(1500);
 await shot('e4_swingup');
-await sleep(2200);
-await shot('e4_capture');
-await sleep(8000);
-await shot('e4_balance');
+// At Ts = 5 ms the capture test finds its LQR window at about 11.6 s and hands over at about 12.0 s.
+await waitFor('LQR Window in', 16000); await sleep(80);
+await shot('e4_capture'); console.log('capture shot at', (Date.now() - tPlay) / 1000, 's');
+await waitFor('LQR Locked', 6000);
+await sleep(Math.max(0, 15000 - (Date.now() - tPlay)));
+await shot('e4_balance'); console.log('balance shot at', (Date.now() - tPlay) / 1000, 's');
 await js(`__click('Reset')`); await sleep(1200);
-// ---------- error example: run longer than the server allows
+// ---------- error example: a controller sample time that is not a whole number of steps
 await js(`__sel(1, '0')`); await sleep(500);
 await js(`__click('Initial State')`); await sleep(300); await js(`__click('Perturbed')`); await sleep(500);
-await js(`(()=>{const el=document.querySelector('header input[type=number]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'900'); el.dispatchEvent(new Event('input',{bubbles:true})); })()`); await sleep(500);
+await js(`__ts(0.0045)`); await sleep(500);
 await js(`__click('Play')`); await sleep(1500);
 await shot('g09_error');
-ws.close(); proc.kill(); process.exit(0);
+ws.close();
+// proc.kill() leaves Edge's child processes (and the debugging port) alive on Windows: end the whole tree.
+await new Promise(r => spawn('taskkill', ['/PID', String(proc.pid), '/T', '/F'], { stdio: 'ignore' }).on('exit', r));
+process.exit(0);

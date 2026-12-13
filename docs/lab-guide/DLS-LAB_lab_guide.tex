@@ -580,7 +580,7 @@ the push.
 \begin{figure}[H]\centering
 \begin{minipage}{0.49\linewidth}\includegraphics[width=\linewidth]{e2_push}\end{minipage}\hfill
 \begin{minipage}{0.49\linewidth}\includegraphics[width=\linewidth]{e2_recovered}\end{minipage}
-\caption{Left: 0.6 s after a 2 N push to the right on the upper tip; the controller drives the cart to the right to get
+\caption{Left: about 0.7 s after a 2 N push to the right on the upper tip; the controller drives the cart to the right to get
 under the links. Right: 4 s later the pendulum is upright again.}\label{fig:e2push}
 \end{figure}
 
@@ -793,13 +793,13 @@ from upright, $V/c_{\mathrm{sat}}$ is huge.}
 \begin{figure}[H]\centering
 \begin{minipage}{0.49\linewidth}\includegraphics[width=\linewidth]{e4_swingup}\end{minipage}\hfill
 \begin{minipage}{0.49\linewidth}\includegraphics[width=\linewidth]{e4_capture}\end{minipage}
-\caption{SwingUp mode. Left: 1.4 s after Play the cart has started to pump. Right: a few seconds later the links go over the top; the
-panel shows \emph{Scanning} with the next predicted window in 0.40 s.}\label{fig:e4run}
+\caption{SwingUp mode. Left: 1.4 s after Play the cart has started to pump. Right: about 11.7 s after Play, after several turns over the top, the
+capture test has found a window: mode \textsf{CAPTURE}, \emph{LQR Window in 0.26 s}.}\label{fig:e4run}
 \end{figure}
 
 \begin{figure}[H]\centering
 \includegraphics[width=\linewidth]{e4_balance}
-\caption{After the hand-over to the LQR the links are balanced. \callno{A} The Swing-Up Switch panel: mode \textsf{BALANCE},
+\caption{15 s after Play the links are balanced (the hand-over to the LQR came at about 12 s). \callno{A} The Swing-Up Switch panel: mode \textsf{BALANCE},
 \emph{LQR-Locked}. \callno{B} The summary line in the \tabname{Controller}: mode, $V/c_{\mathrm{sat}}$, $c_{\mathrm{sat}}$
 and the LQR gain $K$.}\label{fig:e4_balance}
 \end{figure}
@@ -810,7 +810,7 @@ and the LQR gain $K$.}\label{fig:e4_balance}
 \textbf{11.9 s} and keeps it (at $T_s=1$ ms it balances after about 6.3 s).
 \item During the swing-up at $T_s=5$ ms the cart travels up to about \textbf{1.37 m} from the centre, and the force reaches the 80 N limit during the
 swing.
-\item The angles in the telemetry box may show several turns (e.g. $-18.8$ rad): the links went over the top. In the
+\item The angles in the telemetry box may show several turns (e.g. $-12.6$ rad): the links went over the top. In the
 plots the angles are shown as they are; $\theta=\pm2\pi$ is upright too.
 \item A 2 N push is rejected in Balance; the 25 N, 0.3 s push sends the supervisor back to SwingUp.
 \end{itemize}
@@ -851,7 +851,7 @@ the questions; plus the \texttt{.json} files of the runs you report.
 \section{If something does not work}\label{sec:trouble}
 
 \begin{figure}[H]\centering\includegraphics[width=\linewidth]{error}
-\caption{A refused input: \field{T\_final} was set to 900 s, longer than the server allows. The red bar under the top
+\caption{A refused input: \field{Ts} was set to 0.0045 s, which is not a whole number of 1 ms steps. The red bar under the top
 bar says why; press \btn{Dismiss}.}\label{fig:error}
 \end{figure}
 
@@ -865,7 +865,7 @@ Start it, wait for \texttt{Now listening on}, press \btn{Retry Connection to Ser
 Browser: \emph{this site can't be reached} & The page (Terminal 2) is not running. & Start Terminal 2.\\
 Selectors and sliders are grey & A run exists (\textsf{RUNNING} or \textsf{PAUSED}). & Press \reset.\\
 \btn{Push} and \btn{Cart} buttons do nothing & The run is not \textsf{RUNNING}. & Press \play\ or \btn{Resume} first.\\
-Red \emph{Server Alert}, e.g. \emph{The step size dt must be between 0.0001 s and 0.01 s} & A setting is outside its allowed range. & Read the
+Red \emph{Server Alert}, e.g. \emph{The controller sample time Ts must be a whole number of steps} & A setting is outside its allowed range. & Read the
 message, correct the value, press \btn{Dismiss}.\\
 The run stops with \textsf{ERROR} and a message about numerical limits & The solver diverged: large $dt$, or an
 extreme plant or force. & \reset, choose RK4 and $dt=0.001$.\\
