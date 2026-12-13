@@ -24,6 +24,9 @@ interface SidebarPanelProps {
   onUpdateControllerParam: (key: string, value: number) => void;
   onAutoCalculateController: () => void;
   onResetControllerDefaults: () => void;
+  onToggleSeparateControllerPlant: (enabled: boolean) => void;
+  onUpdateControllerPlantParam: (key: string, value: number) => void;
+  onCopyPlantToControllerModel: () => void;
   onUpdateInitialState: (x: number, theta1: number, theta2: number) => void;
   onUpdateReference: (xRef: number) => void;
   onSetManualCartForce: (force: number) => void;
@@ -59,6 +62,9 @@ export const SidebarPanel = memo(function SidebarPanel({
   onUpdateControllerParam,
   onAutoCalculateController,
   onResetControllerDefaults,
+  onToggleSeparateControllerPlant,
+  onUpdateControllerPlantParam,
+  onCopyPlantToControllerModel,
   onUpdateInitialState,
   onUpdateReference,
   onSetManualCartForce,
@@ -263,6 +269,59 @@ export const SidebarPanel = memo(function SidebarPanel({
                 ))}
               </div>
             ))}
+
+            {/* Separate Controller-Side Plant Model (DLS.F.11, AT.9) */}
+            <div className="mt-3 mb-2 p-2 rounded border border-[#2A2F45] bg-[#11131E]">
+              <label className="flex items-center gap-2 text-[11px] font-semibold text-[#F1F5F9] cursor-pointer">
+                <input
+                  type="checkbox"
+                  disabled={isConfigLocked}
+                  checked={parameters.controllerPlantParameters !== null}
+                  onChange={(e) => onToggleSeparateControllerPlant(e.target.checked)}
+                />
+                <span>Separate controller plant model (mismatch)</span>
+              </label>
+              {parameters.controllerPlantParameters !== null && (
+                <button
+                  type="button"
+                  disabled={isConfigLocked}
+                  onClick={onCopyPlantToControllerModel}
+                  className="mt-2 px-2 py-1 text-[11px] font-semibold rounded border border-[#2A2F45] bg-[#22273D] text-[#F1F5F9] hover:border-[#00D2FF] disabled:opacity-45 cursor-pointer"
+                >
+                  Copy from Simulated Plant
+                </button>
+              )}
+            </div>
+
+            {parameters.controllerPlantParameters !== null &&
+              plantGroups.map(([category, items]) => (
+                <div key={`ctrl-plant-${category}`} className="mb-1">
+                  <div className="bg-[#1C2032] px-2 py-1 mt-2 mb-1 rounded border border-[#2A2F45]">
+                    <span className="text-[11px] font-bold text-[#00D2FF]">
+                      Controller Model — {category}
+                    </span>
+                  </div>
+                  {items.map((desc) => {
+                    const cp = parameters.controllerPlantParameters!;
+                    const maxOverride =
+                      desc.key === 'l1'
+                        ? cp['L1']
+                        : desc.key === 'l2'
+                          ? cp['L2']
+                          : undefined;
+                    return (
+                      <ParameterRow
+                        key={`ctrl-plant-${desc.key}`}
+                        descriptor={desc}
+                        value={cp[desc.key] ?? desc.defaultValue}
+                        maxOverride={maxOverride}
+                        disabled={isConfigLocked}
+                        onChange={onUpdateControllerPlantParam}
+                      />
+                    );
+                  })}
+                </div>
+              ))}
           </div>
         </div>
       )}

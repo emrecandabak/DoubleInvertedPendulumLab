@@ -30,6 +30,9 @@ public enum ControllerKind
 /// </summary>
 public sealed class LabParameters : IJsonOnDeserialized
 {
+    /// <summary>Current configuration file schema version (DLS.F.34, I.10).</summary>
+    public const int CurrentFormatVersion = 1;
+
     /// <summary>
     /// Plant parameters added after files were first saved (the rig limits x_lim and u_max, DLS-REQ
     /// Table 2). A file without them is read with their reference values, so older saved experiments
@@ -39,9 +42,15 @@ public sealed class LabParameters : IJsonOnDeserialized
 
     void IJsonOnDeserialized.OnDeserialized()
     {
-        if (PlantParameters is null) return;
+        BackfillRigLimits(PlantParameters);
+        BackfillRigLimits(ControllerPlantParameters);
+    }
+
+    private static void BackfillRigLimits(Dictionary<string, double>? dict)
+    {
+        if (dict is null) return;
         foreach (var key in RigKeysAddedLater)
-            if (!PlantParameters.ContainsKey(key)) PlantParameters[key] = ReferencePlant.GetParameter(key);
+            if (!dict.ContainsKey(key)) dict[key] = ReferencePlant.GetParameter(key);
     }
 
     private static readonly DoublePendulumPlant ReferencePlant = new NonlinearEulerLagrangePlant();
@@ -49,8 +58,14 @@ public sealed class LabParameters : IJsonOnDeserialized
     private static readonly CascadePidController ReferencePid = new();
     private static readonly SwingUpSupervisorController ReferenceSupervisor = new();
 
+    /// <summary>Configuration file format version (DLS.I.10).</summary>
+    public int FormatVersion { get; set; } = CurrentFormatVersion;
+
     /// <summary>Fixed integration step (s).</summary>
     public double StepSize { get; set; } = 0.001;
+
+    /// <summary>Controller sample time Ts (s), 0.001 to 0.05 s, default 0.005 s (DLS.F.26, F.19).</summary>
+    public double SampleTime { get; set; } = DpcLinearizer.DefaultSampleTime;
 
     /// <summary>
     /// Time at which the run stops (s), default 120 s, no upper limit. 0 means a live run that
@@ -85,6 +100,12 @@ public sealed class LabParameters : IJsonOnDeserialized
     /// <summary>Physical parameters of the cart and two links, in SI units.</summary>
     public Dictionary<string, double> PlantParameters { get; set; } = CreateDefaultDictionary(ReferencePlant);
 
+    /// <summary>
+    /// Optional separate plant parameter set assumed by the controller (DLS.F.11, P.4).
+    /// Null means the controller uses <see cref="PlantParameters"/> (no model mismatch).
+    /// </summary>
+    public Dictionary<string, double>? ControllerPlantParameters { get; set; }
+
     /// <summary>Tuning parameters for the LQR controller.</summary>
     public Dictionary<string, double> LqrParameters { get; set; } = CreateDefaultDictionary(ReferenceLqr);
 
@@ -102,10 +123,18 @@ public sealed class LabParameters : IJsonOnDeserialized
     {
         var problems = new List<string>();
 
+        if (FormatVersion != CurrentFormatVersion)
+            problems.Add(string.Create(CultureInfo.InvariantCulture, $"Unsupported configuration formatVersion {FormatVersion} (supported: {CurrentFormatVersion})."));
+
         if (!double.IsFinite(StepSize) || !(StepSize > 0))
             problems.Add("The step must be positive.");
         else if (StepSize < 1e-4 || StepSize > 0.01)
             problems.Add("The step size dt must be between 0.0001 s and 0.01 s.");
+
+        if (!double.IsFinite(SampleTime) || SampleTime < 0.001 - 1e-12 || SampleTime > 0.05 + 1e-12)
+            problems.Add("The controller sample time Ts must be between 0.001 s and 0.05 s.");
+        else if (double.IsFinite(StepSize) && StepSize > 0 && !IsWholeMultiple(SampleTime, StepSize))
+            problems.Add("The controller sample time Ts must be a whole number of steps.");
 
         if (!double.IsFinite(FinalTime) || FinalTime < 0)
             problems.Add("The final time must be 0 (run until stopped) or a positive finite number.");
@@ -149,6 +178,21 @@ public sealed class LabParameters : IJsonOnDeserialized
                 && double.IsFinite(l2) && double.IsFinite(r2) && r2 > l2 + 1e-12)
             {
                 problems.Add("Upper link COM distance l2 cannot exceed link length L2.");
+            }
+        }
+
+        if (ControllerPlantParameters is not null)
+        {
+            ValidateComponentParameters(ControllerPlantParameters, ReferencePlant.GetParameterDescriptors(), "Controller Plant", problems);
+            if (ControllerPlantParameters.TryGetValue("L1", out double cl1) && ControllerPlantParameters.TryGetValue("l1", out double cr1)
+                && double.IsFinite(cl1) && double.IsFinite(cr1) && cr1 > cl1 + 1e-12)
+            {
+                problems.Add("Controller plant lower link COM distance l1 cannot exceed link length L1.");
+            }
+            if (ControllerPlantParameters.TryGetValue("L2", out double cl2) && ControllerPlantParameters.TryGetValue("l2", out double cr2)
+                && double.IsFinite(cl2) && double.IsFinite(cr2) && cr2 > cl2 + 1e-12)
+            {
+                problems.Add("Controller plant upper link COM distance l2 cannot exceed link length L2.");
             }
         }
 

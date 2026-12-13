@@ -47,6 +47,9 @@
                                     <DataTrigger Binding="{Binding IsRunning}" Value="True">
                                         <Setter Property="Fill" Value="{StaticResource AccentGreenBrush}" />
                                     </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsFaultOrLinksLost}" Value="True">
+                                        <Setter Property="Fill" Value="#EF4444" />
+                                    </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Ellipse.Style>
@@ -58,7 +61,7 @@
                     </StackPanel>
                 </StackPanel>
 
-                <!-- Right Controls: Speed Selector -->
+                <!-- Right Controls: Speed Selector & Save/Load -->
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                     <TextBlock Text="Speed:" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="12" />
                     <ComboBox ItemsSource="{Binding AvailableSpeeds}" SelectedItem="{Binding SelectedSpeed}"
@@ -69,7 +72,10 @@
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
-                    <Label Style="{StaticResource HelpBadge}" ToolTip="{x:Static help:HelpTexts.Speed}" />
+                    <Label Style="{StaticResource HelpBadge}" ToolTip="{x:Static help:HelpTexts.Speed}" Margin="4,0,10,0" />
+                    <Button Content="💾 Save" Command="{Binding SaveConfigurationCommand}" Style="{StaticResource LabButton}" Padding="8,4" Margin="0,0,4,0" ToolTip="Save configuration JSON (formatVersion 1)" />
+                    <Button Content="📂 Load" Command="{Binding LoadConfigurationCommand}" IsEnabled="{Binding IsPaused}" Style="{StaticResource LabButton}" Padding="8,4" ToolTip="Load and validate configuration JSON" />
+                    <Label Style="{StaticResource HelpBadge}" ToolTip="{x:Static help:HelpTexts.SaveLoad}" />
                 </StackPanel>
 
                 <!-- Center Section: Plant Selector, Controller Selector, Solver & Transport Buttons -->
@@ -100,9 +106,13 @@
                         <ComboBox ItemsSource="{Binding AvailableSteps}" SelectedItem="{Binding SelectedStep}"
                                   IsEnabled="{Binding IsPaused}" Width="75" Style="{StaticResource LabComboBox}" />
                         <Label Style="{StaticResource HelpBadge}" ToolTip="{x:Static help:HelpTexts.TimeStep}" />
+                        <TextBlock Text="Ts [s]:" VerticalAlignment="Center" Margin="10,0,6,0" />
+                        <ComboBox ItemsSource="{Binding AvailableSampleTimes}" SelectedItem="{Binding SelectedSampleTime}"
+                                  IsEnabled="{Binding IsPaused}" Width="75" Style="{StaticResource LabComboBox}" />
+                        <Label Style="{StaticResource HelpBadge}" ToolTip="{x:Static help:HelpTexts.SampleTime}" />
                     </StackPanel>
 
-                    <!-- Simulation Transport: Play/Pause and Reset -->
+                    <!-- Simulation Transport: Play/Pause, Step and Reset -->
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
                         <Button Command="{Binding TogglePlayPauseCommand}" Margin="0,0,6,0" MinWidth="85">
                             <Button.Style>
@@ -119,6 +129,7 @@
                                 </Style>
                             </Button.Style>
                         </Button>
+                        <Button Content="⏭ Step" Command="{Binding StepOnceCommand}" IsEnabled="{Binding IsPaused}" Style="{StaticResource LabButton}" Margin="0,0,6,0" MinWidth="65" ToolTip="Advance one fixed step dt while paused" />
                         <Button Content="⏮ Reset" Command="{Binding ResetSimulationCommand}" Style="{StaticResource LabButton}" MinWidth="75" ToolTip="Reset to the initial state with zero velocities" />
                         <Label Style="{StaticResource HelpBadge}" ToolTip="{x:Static help:HelpTexts.PlayReset}" />
                     </StackPanel>
@@ -254,47 +265,103 @@
                                 </Grid>
                             </Border>
 
-                            <!-- Controller Parameter Items List (Grouped by Category) -->
+                            <!-- Controller Parameter Items List (Grouped by Category) + Optional Separate Controller Plant Model -->
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="8,4">
-                                <ItemsControl ItemsSource="{Binding ControllerParameterItemsView}">
-                                    <ItemsControl.GroupStyle>
-                                        <GroupStyle>
-                                            <GroupStyle.HeaderTemplate>
-                                                <DataTemplate>
-                                                    <Border Background="#1C2032" Padding="8,4" Margin="0,8,0,3" CornerRadius="3" BorderBrush="{StaticResource BorderDarkBrush}" BorderThickness="1">
-                                                        <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="{StaticResource AccentAmberBrush}" FontSize="11" />
-                                                    </Border>
-                                                </DataTemplate>
-                                            </GroupStyle.HeaderTemplate>
-                                        </GroupStyle>
-                                    </ItemsControl.GroupStyle>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Margin="0,2" Padding="6,4" Background="#141724" CornerRadius="3" BorderBrush="#1F2436" BorderThickness="1">
-                                                <Grid>
-                                                    <Grid.RowDefinitions>
-                                                        <RowDefinition Height="Auto" />
-                                                        <RowDefinition Height="Auto" />
-                                                    </Grid.RowDefinitions>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                    </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <ItemsControl ItemsSource="{Binding ControllerParameterItemsView}">
+                                        <ItemsControl.GroupStyle>
+                                            <GroupStyle>
+                                                <GroupStyle.HeaderTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="#1C2032" Padding="8,4" Margin="0,8,0,3" CornerRadius="3" BorderBrush="{StaticResource BorderDarkBrush}" BorderThickness="1">
+                                                            <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="{StaticResource AccentAmberBrush}" FontSize="11" />
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </GroupStyle.HeaderTemplate>
+                                            </GroupStyle>
+                                        </ItemsControl.GroupStyle>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Margin="0,2" Padding="6,4" Background="#141724" CornerRadius="3" BorderBrush="#1F2436" BorderThickness="1">
+                                                    <Grid>
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="Auto" />
+                                                            <RowDefinition Height="Auto" />
+                                                        </Grid.RowDefinitions>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
 
-                                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding HeaderLabel}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                                    <Label Grid.Row="0" Grid.Column="1" Style="{StaticResource HelpBadge}" Margin="6,0,8,0"
-                                                           ToolTip="{Binding HelpToolTip}" Visibility="{Binding HasHelp, Converter={StaticResource BoolToVisibility}}" />
-                                                    <TextBox Grid.Row="0" Grid.Column="2" Text="{Binding ValueString, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource LabTextBox}" Width="75" TextAlignment="Right" Height="22" Padding="4,2" />
+                                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding HeaderLabel}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                        <Label Grid.Row="0" Grid.Column="1" Style="{StaticResource HelpBadge}" Margin="6,0,8,0"
+                                                               ToolTip="{Binding HelpToolTip}" Visibility="{Binding HasHelp, Converter={StaticResource BoolToVisibility}}" />
+                                                        <TextBox Grid.Row="0" Grid.Column="2" Text="{Binding ValueString, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource LabTextBox}" Width="75" TextAlignment="Right" Height="22" Padding="4,2" />
 
-                                                    <Slider Grid.Row="1" Grid.ColumnSpan="3" Minimum="{Binding MinValue}" Maximum="{Binding MaxValue}"
-                                                            SmallChange="{Binding Step}" LargeChange="{Binding Step}" Value="{Binding Value}"
-                                                            Margin="0,4,0,0" Style="{StaticResource LabSlider}" />
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                                        <Slider Grid.Row="1" Grid.ColumnSpan="3" Minimum="{Binding MinValue}" Maximum="{Binding MaxValue}"
+                                                                SmallChange="{Binding Step}" LargeChange="{Binding Step}" Value="{Binding Value}"
+                                                                Margin="0,4,0,0" Style="{StaticResource LabSlider}" />
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <!-- Separate Controller-Side Plant Model (DLS.F.11, AT.9) -->
+                                    <Border Background="#11131E" Padding="8,6" Margin="0,12,0,4" CornerRadius="3" BorderBrush="{StaticResource BorderDarkBrush}" BorderThickness="1">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <CheckBox Content="Separate controller plant model (mismatch)" IsChecked="{Binding UseSeparateControllerPlant}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                <Label Style="{StaticResource HelpBadge}" ToolTip="{x:Static help:HelpTexts.SeparateControllerPlant}" />
+                                            </StackPanel>
+                                            <Button Content="Copy from Simulated Plant" Command="{Binding CopyPlantToControllerModelCommand}"
+                                                    Visibility="{Binding UseSeparateControllerPlant, Converter={StaticResource BoolToVisibility}}"
+                                                    Style="{StaticResource LabButton}" Padding="8,3" FontSize="11" Margin="0,6,0,0" HorizontalAlignment="Left" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <ItemsControl ItemsSource="{Binding ControllerPlantParameterItemsView}"
+                                                  Visibility="{Binding UseSeparateControllerPlant, Converter={StaticResource BoolToVisibility}}">
+                                        <ItemsControl.GroupStyle>
+                                            <GroupStyle>
+                                                <GroupStyle.HeaderTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="#1C2032" Padding="8,4" Margin="0,6,0,3" CornerRadius="3" BorderBrush="{StaticResource BorderDarkBrush}" BorderThickness="1">
+                                                            <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="{StaticResource AccentCyanBrush}" FontSize="11" />
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </GroupStyle.HeaderTemplate>
+                                            </GroupStyle>
+                                        </ItemsControl.GroupStyle>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Margin="0,2" Padding="6,4" Background="#141724" CornerRadius="3" BorderBrush="#1F2436" BorderThickness="1">
+                                                    <Grid>
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="Auto" />
+                                                            <RowDefinition Height="Auto" />
+                                                        </Grid.RowDefinitions>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+
+                                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding HeaderLabel}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                        <Label Grid.Row="0" Grid.Column="1" Style="{StaticResource HelpBadge}" Margin="6,0,8,0"
+                                                               ToolTip="{Binding HelpToolTip}" Visibility="{Binding HasHelp, Converter={StaticResource BoolToVisibility}}" />
+                                                        <TextBox Grid.Row="0" Grid.Column="2" Text="{Binding ValueString, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource LabTextBox}" Width="75" TextAlignment="Right" Height="22" Padding="4,2" />
+
+                                                        <Slider Grid.Row="1" Grid.ColumnSpan="3" Minimum="{Binding MinValue}" Maximum="{Binding MaxValue}"
+                                                                SmallChange="{Binding Step}" LargeChange="{Binding Step}" Value="{Binding Value}"
+                                                                Margin="0,4,0,0" Style="{StaticResource LabSlider}" />
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
                             </ScrollViewer>
                         </DockPanel>
                     </TabItem>
@@ -523,18 +590,22 @@
                                     <DataTrigger Binding="{Binding IsRunning}" Value="True">
                                         <Setter Property="Background" Value="#0A3C2A" />
                                     </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsFaultOrLinksLost}" Value="True">
+                                        <Setter Property="Background" Value="#3B1219" />
+                                    </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Border.Style>
-                        <TextBlock FontSize="10" FontWeight="Bold">
+                        <TextBlock Text="{Binding RunStateBadgeText}" FontSize="10" FontWeight="Bold">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
-                                    <Setter Property="Text" Value="⏸ PAUSED" />
                                     <Setter Property="Foreground" Value="{StaticResource AccentAmberBrush}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsRunning}" Value="True">
-                                            <Setter Property="Text" Value="▶ RUNNING" />
                                             <Setter Property="Foreground" Value="{StaticResource AccentGreenBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsFaultOrLinksLost}" Value="True">
+                                            <Setter Property="Foreground" Value="#EF4444" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>

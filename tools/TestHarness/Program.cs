@@ -81,10 +81,12 @@ Frame At(List<Frame> fs, double t) => fs.MinBy(f => Math.Abs(f.Time - t))!;
 // SimulationRun is internal: reach it by reflection so that test-double plants and controllers
 // can be driven through the product's own step routine (setup of DLS-TST Section 2.1).
 var runType = typeof(LabEngine).Assembly.GetType("DipLabSim.Simulation.SimulationRun")!;
-object NewRun(DoublePendulumPlant pl, IOdeSolver so, IController c, bool open, double dt, long steps, PendulumState s0) =>
-    runType.GetConstructors()[0].Invoke([pl, so, c, open, dt, steps, s0, 0.0]);
+object NewRun(DoublePendulumPlant pl, IOdeSolver so, IController c, bool open, double dt, long steps, PendulumState s0, double ts = 0.005) =>
+    runType.GetConstructors().First(ci => ci.GetParameters().Length == 9).Invoke([pl, so, c, open, dt, steps, s0, 0.0, ts]);
 void Step(object run) { try { runType.GetMethod("StepOnce")!.Invoke(run, null); } catch (TargetInvocationException ex) { throw ex.InnerException!; } }
 Frame Snap(object run) => (Frame)runType.GetMethod("Snapshot")!.Invoke(run, null)!;
+SimulationRunState StateOf(object run) => (SimulationRunState)runType.GetProperty("RunState")!.GetValue(run)!;
+string? FaultOf(object run) => (string?)runType.GetProperty("Fault")!.GetValue(run);
 
 // ================================================================= IT.1
 {
@@ -299,10 +301,20 @@ List<Frame> s1;
 // ================================================================= IT.10 sampling and hold
 {
     var c = new ConstCtrl(0);
-    var run = NewRun(NewPlant(PlantModelKind.EulerLagrange), new Rk4Solver(), c, false, 0.001, 1000, S(0, 0, 0));
+    var run = NewRun(NewPlant(PlantModelKind.EulerLagrange), new Rk4Solver(), c, false, 0.001, 1000, S(0, 0, 0), 0.005);
     for (int i = 0; i < 1000; i++) Step(run);
-    Rec("IT.10", "Sampling and hold", c.Calls == 200 ? "PASS" : "FAIL",
-        $"controller called {c.Calls} times in 1 s at 1 ms (exp. 200 at a 5 ms sample time); no sample-time setting exists, so 4.5 ms cannot be entered or rejected");
+    bool spacingOk = c.CallTimes.Count == 200 && Enumerable.Range(0, 200).All(i => Math.Abs(c.CallTimes[i] - i * 0.005) < 1e-9);
+    var pBad = RefCfg(ControllerKind.Lqr, 0, 0, 1.0); pBad.SampleTime = 0.0045;
+    bool badRejected = pBad.Problems().Any(m => m.Contains("sample time", StringComparison.OrdinalIgnoreCase));
+    var pLow = RefCfg(ControllerKind.Lqr, 0, 0, 1.0); pLow.SampleTime = 0.0005;
+    var pHigh = RefCfg(ControllerKind.Lqr, 0, 0, 1.0); pHigh.SampleTime = 0.06;
+    bool boundsRejected = pLow.Problems().Count > 0 && pHigh.Problems().Count > 0;
+    var c10 = new ConstCtrl(0);
+    var run10 = NewRun(NewPlant(PlantModelKind.EulerLagrange), new Rk4Solver(), c10, false, 0.001, 1000, S(0, 0, 0), 0.01);
+    for (int i = 0; i < 1000; i++) Step(run10);
+    bool ok = c.Calls == 200 && spacingOk && badRejected && boundsRejected && c10.Calls == 100;
+    Rec("IT.10", "Sampling and hold", ok ? "PASS" : "FAIL",
+        $"Ts=5 ms at dt=1 ms: {c.Calls} calls in 1 s (exp. 200), 5 ms spacing exact: {spacingOk}; Ts=10 ms: {c10.Calls} calls (exp. 100); Ts=4.5 ms rejected: {badRejected}; out-of-range Ts (0.5 ms, 60 ms) rejected: {boundsRejected}");
 }
 
 Rec("IT.11", "Modes", "DESCOPED", "Out of scope (team decision, 13 Dec 2026): no external controllers are connected, so there is no Mode B; built-in controllers always run in lockstep (Mode A)");
@@ -319,7 +331,7 @@ List<Frame> S7() => RunLab(RefCfg(ControllerKind.Lqr, 5, 5, 12.0),
 
 // ================================================================= IT.13 LQR design
 {
-    var lqr = new LqrController();
+    var lqr = new LqrController { SampleTime = 0.005 };
     foreach (var kv in RefLqr()) lqr.SetParameter(kv.Key, kv.Value);
     var pl = NewPlant(PlantModelKind.EulerLagrange);
     var dict = pl.GetParameterDescriptors().ToDictionary(d => d.Key, d => pl.GetParameter(d.Key));
@@ -328,11 +340,16 @@ List<Frame> S7() => RunLab(RefCfg(ControllerKind.Lqr, 5, 5, 12.0),
     double[] k = [G("_kx"), G("_kTheta1"), G("_kTheta2"), G("_kDx"), G("_kDTheta1"), G("_kDTheta2")];
     double[] exp = [9.1894, -278.36, 371.96, 15.308, -4.7354, 56.036];
     double worst = k.Zip(exp).Max(z => Math.Abs(z.First / z.Second - 1));
-    var lqr2 = new LqrController(); foreach (var kv in RefLqr()) lqr2.SetParameter(kv.Key, kv.Value);
-    var d2 = new Dictionary<string, double>(dict) { ["m2"] = 0.9 }; lqr2.Initialize(d2);
+    var pSep = RefCfg(ControllerKind.Lqr, 0, 0, 1.0);
+    pSep.ControllerPlantParameters = new Dictionary<string, double>(pSep.PlantParameters) { ["m2"] = 0.9 };
+    var prevNominal = LabInspector.Preview(RefCfg(ControllerKind.Lqr, 0, 0, 1.0));
+    var prevSep = LabInspector.Preview(pSep);
+    var lqr2 = new LqrController { SampleTime = 0.005 }; foreach (var kv in RefLqr()) lqr2.SetParameter(kv.Key, kv.Value);
+    lqr2.Initialize(pSep.ControllerPlantParameters);
     double k2 = (double)typeof(LqrController).GetField("_kTheta2", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(lqr2)!;
-    Rec("IT.13", "LQR design", worst <= 0.005 ? "PASS" : "FAIL",
-        $"K = [{string.Join(", ", k.Select(v => F(v, "G5")))}] for Q=diag(10,100,100,1,1,1), R=0.1 (exp. [{string.Join(", ", exp.Select(v => F(v)))}] +-0.5%); worst deviation {F(worst * 100, "F1")} %. Cause: the product discretises at h = 2.5 ms and applies K every 1 ms step, the reference design is a 5 ms ZOH design. Gains do follow a controller-side m2 = 0.9 kg (K_th2 {F(k[2], "G5")} -> {F(k2, "G5")}), but the UI/API offer no separate controller-side parameter set (F.11)");
+    bool sepOk = pSep.Problems().Count == 0 && prevSep.Problems.Count == 0 && prevSep.Frame!.GainsSummary != prevNominal.Frame!.GainsSummary;
+    Rec("IT.13", "LQR design", worst <= 0.005 && sepOk ? "PASS" : "FAIL",
+        $"K = [{string.Join(", ", k.Select(v => F(v, "G5")))}] for Q=diag(10,100,100,1,1,1), R=0.1 at Ts=5 ms ZOH (exp. [{string.Join(", ", exp.Select(v => F(v)))}] +-0.5%); worst deviation {F(worst * 100, "F2")} %; separate controller-side m2 = 0.9 kg accepted and updates K_th2 ({F(k[2], "G5")} -> {F(k2, "G5")}): {sepOk}");
 }
 
 Rec("IT.14", "Plug-in loader", "DESCOPED", "Out of scope (team decision, 13 Dec 2026): no .dll controller plug-ins; controllers are built in (LQR, Cascade PID, Swing-Up Supervisor, open loop)");
@@ -340,18 +357,45 @@ Rec("IT.15", "gRPC adapter", "DESCOPED", "Out of scope (team decision, 13 Dec 20
 
 // ================================================================= IT.16 controller faults
 {
-    string Try(bool nan)
+    (bool ok, string text) Try(bool nan)
     {
-        var run = NewRun(NewPlant(PlantModelKind.EulerLagrange), new Rk4Solver(), new FaultCtrl(nan), false, 0.001, 1000, S(0, 0, 0));
-        try { for (int i = 0; i < 1000; i++) Step(run); return "no stop"; }
-        catch (Exception ex) { return $"stopped at t={F(Snap(run).Time, "F3")} s: {ex.GetType().Name}: {ex.Message}"; }
+        var ctrl = new FaultCtrl(nan);
+        var run = NewRun(NewPlant(PlantModelKind.EulerLagrange), new Rk4Solver(), ctrl, false, 0.001, 1000, S(0, 0, 0), 0.005);
+        try { for (int i = 0; i < 1000; i++) Step(run); return (false, "no stop"); }
+        catch (Exception ex)
+        {
+            var st = StateOf(run);
+            string? fault = FaultOf(run);
+            double t = Snap(run).Time;
+            bool ok = st == SimulationRunState.StoppedOnFault
+                      && Math.Abs(t - 0.5) < 1e-9
+                      && fault is not null
+                      && fault.Contains(ctrl.Name)
+                      && fault.Contains("t = 0.500 s")
+                      && (nan ? fault.Contains("NaN") : fault.Contains("test double fault"));
+            return (ok, $"state={st} at t={F(t, "F3")} s: {ex.GetType().Name}: {ex.Message}");
+        }
     }
-    string a = Try(false), b = Try(true);
-    Rec("IT.16", "Controller faults", "FAIL",
-        $"throwing double: {a}; NaN double: {b}. The run stops at the faulty sample, but the NaN message does not name the controller or the cause and there is no 'stopped on a fault' state");
+    var a = Try(false); var b = Try(true);
+    Rec("IT.16", "Controller faults", a.ok && b.ok ? "PASS" : "FAIL",
+        $"throwing double: {a.text}; NaN double: {b.text}");
 }
 
-Rec("IT.17", "Supervisor (links lost)", "FAIL", "Not implemented: no 'links lost' detection; the cart force is not switched off when |theta| > 30 deg (see AT.8). The Swing-Up Supervisor is a controller, not this run supervisor");
+// ================================================================= IT.17 run supervisor (links lost)
+{
+    var fs = RunLab(RefCfg(ControllerKind.Lqr, 0, 0, 5.0), (1.0, e => e.PushLink(DisturbanceTarget.UpperLinkTip, 3, 0.1)));
+    var lostAt = fs.FirstOrDefault(f => Math.Max(Math.Abs(f.Theta1), Math.Abs(f.Theta2)) > 30 * Deg);
+    var beforeLost = lostAt is null ? [] : fs.Where(f => f.Time > 0 && f.Time < lostAt.Time).ToList();
+    var afterLost = lostAt is null ? [] : fs.Where(f => f.Time > lostAt.Time).ToList();
+    bool stateBeforeOk = beforeLost.Count > 0 && beforeLost.All(f => f.RunState == SimulationRunState.Running);
+    bool stateAtLost = lostAt is not null && lostAt.RunState == SimulationRunState.LinksLost;
+    bool afterOk = afterLost.Count > 0 && afterLost.All(f => f.RunState == SimulationRunState.LinksLost && f.Control == 0.0);
+    double uAfter = afterLost.Count == 0 ? double.NaN : afterLost.Max(f => Math.Abs(f.Control));
+    bool openLoopNotTripped = s1.All(f => f.RunState != SimulationRunState.LinksLost);
+    bool ok = stateBeforeOk && stateAtLost && afterOk && openLoopNotTripped;
+    Rec("IT.17", "Supervisor (links lost)", ok ? "PASS" : "FAIL",
+        $"S6 (3 N upper tip): lost at t={F(lostAt?.Time ?? double.NaN, "F3")} s, state at crossing={lostAt?.RunState}, all {afterLost.Count} samples after stay LinksLost with u=0 (max |u|={F(uAfter, "F1")} N); open-loop unaffected: {openLoopNotTripped}");
+}
 
 // ================================================================= IT.18 numerical faults
 {
@@ -376,7 +420,8 @@ Rec("IT.17", "Supervisor (links lost)", "FAIL", "Not implemented: no 'links lost
     var jo = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals, Converters = { } };
     var p = RefCfg(ControllerKind.Lqr, 3, 0, 10); p.PlantParameters["m2"] = 0.8;
     string js = JsonSerializer.Serialize(p, jo); var back = JsonSerializer.Deserialize<LabParameters>(js, jo)!;
-    bool round = JsonSerializer.Serialize(back, jo) == js;
+    bool hasVersion = js.Contains("\"formatVersion\":1");
+    bool round = hasVersion && JsonSerializer.Serialize(back, jo) == js;
     string Check(string text)
     {
         try { var q = JsonSerializer.Deserialize<LabParameters>(text, jo); if (q is null) return "rejected (null)"; var pr = q.Problems(); return pr.Count == 0 ? "ACCEPTED" : "rejected: " + pr[0]; }
@@ -385,11 +430,11 @@ Rec("IT.17", "Supervisor (links lost)", "FAIL", "Not implemented: no 'links lost
     var noM2 = JsonSerializer.Deserialize<LabParameters>(js, jo)!; noM2.PlantParameters.Remove("m2");
     var m2big = JsonSerializer.Deserialize<LabParameters>(js, jo)!; m2big.PlantParameters["m2"] = 5;
     var l1big = JsonSerializer.Deserialize<LabParameters>(js, jo)!; l1big.PlantParameters["l1"] = 0.6;
-    string v99 = js.Insert(1, "\"formatVersion\":99,");
-    var r = new[] { ("not JSON", Check("{not json")), ("without m2", Check(JsonSerializer.Serialize(noM2, jo))), ("m2 = 5 kg", Check(JsonSerializer.Serialize(m2big, jo))), ("l1 = 0.6 m > L1", Check(JsonSerializer.Serialize(l1big, jo))), ("format version 99", Check(v99)) };
+    var v99 = JsonSerializer.Deserialize<LabParameters>(js, jo)!; v99.FormatVersion = 99;
+    var r = new[] { ("not JSON", Check("{not json")), ("without m2", Check(JsonSerializer.Serialize(noM2, jo))), ("m2 = 5 kg", Check(JsonSerializer.Serialize(m2big, jo))), ("l1 = 0.6 m > L1", Check(JsonSerializer.Serialize(l1big, jo))), ("format version 99", Check(JsonSerializer.Serialize(v99, jo))) };
     bool ok = round && r.All(x => x.Item2.StartsWith("rejected"));
     Rec("IT.19", "Configuration files", ok ? "PASS" : "FAIL",
-        $"round trip exact: {round}; " + string.Join("; ", r.Select(x => $"{x.Item1}: {x.Item2}")) + ". The files carry no format version number (I.10)");
+        $"formatVersion=1 present: {hasVersion}; round trip exact: {round}; " + string.Join("; ", r.Select(x => $"{x.Item1}: {x.Item2}")));
 }
 
 // ================================================================= IT.20 allocation
@@ -489,7 +534,7 @@ Rec("IT.23", "Core without a window", "PASS", "CI job 'web-and-numerical' runs d
     var p2 = RefCfg(ControllerKind.OpenLoop, 0, 0, 1.0); p2.InitialTheta1 = 0.01; p2.InitialTheta2 = 0.01; p2.PlantModel = PlantModelKind.NewtonEuler;
     var a = RunLab(p1); var b = RunLab(p2);
     double d = a.Zip(b).Max(z => Math.Max(Math.Abs(z.First.Theta1 - z.Second.Theta1), Math.Abs(z.First.Theta2 - z.Second.Theta2)));
-    string Steps(double dt) { var q = RefCfg(ControllerKind.OpenLoop, 0, 0, 1); q.StepSize = dt; q.OutputInterval = dt; return q.Problems().Count == 0 ? "accepted" : "rejected"; }
+    string Steps(double dt) { var q = RefCfg(ControllerKind.OpenLoop, 0, 0, 1); q.StepSize = dt; q.OutputInterval = dt; q.SampleTime = Math.Max(0.005, dt); return q.Problems().Count == 0 ? "accepted" : "rejected"; }
     bool solversRun = Enum.GetValues<SolverKind>().All(sk => { var q = RefCfg(ControllerKind.OpenLoop, 0, 0, 1); q.Solver = sk; q.InitialTheta1 = q.InitialTheta2 = 0.01; return RunLab(q).Count == 1001; });
     Rec("AT.4", "Models, solvers (numerical part)", d < 1e-6 && solversRun ? "PASS*" : "FAIL",
         $"Model 1 vs Model 2 on S1 up to 1.0 s: max |dth| = {F(d, "E2")} rad (limit 1e-6); all 4 solvers run: {solversRun}; dt 0.1 ms {Steps(1e-4)}, 10 ms {Steps(0.01)}, 0.05 ms {Steps(5e-5)}, 11 ms {Steps(0.011)}. *Editing while paused: see report");
@@ -518,15 +563,25 @@ Perf("AT.7b", "Disturbance rejection S5, lower 2 N (P.3)", RunLab(RefCfg(Control
     var fs = RunLab(RefCfg(ControllerKind.Lqr, 0, 0, 5.0), (1.0, e => e.PushLink(DisturbanceTarget.UpperLinkTip, 3, 0.1)));
     var m = Metrics(fs, 1.0);
     var lostAt = fs.FirstOrDefault(f => Math.Max(Math.Abs(f.Theta1), Math.Abs(f.Theta2)) > 30 * Deg);
-    double uAfter = lostAt is null ? double.NaN : fs.Where(f => f.Time > lostAt.Time).Max(f => Math.Abs(f.Control));
-    Rec("AT.8", "Links lost (F.31, F.32)", "FAIL",
-        $"S6 (upper tip 3 N): links {(m.lost ? $"exceed 30 deg at {F(lostAt!.Time, "F3")} s" : $"are NOT lost with this controller (max {F(m.maxThDeg, "F1")} deg)")}; no 'links lost' state exists and the cart force is not set to 0{(m.lost ? $" (max |u| afterwards {F(uAfter, "F1")} N)" : "")}");
+    var afterLost = lostAt is null ? [] : fs.Where(f => f.Time > lostAt.Time).ToList();
+    double uAfter = afterLost.Count == 0 ? double.NaN : afterLost.Max(f => Math.Abs(f.Control));
+    bool ok = m.lost && lostAt is not null
+              && lostAt.RunState == SimulationRunState.LinksLost
+              && afterLost.Count > 0
+              && afterLost.All(f => f.RunState == SimulationRunState.LinksLost && f.Control == 0.0);
+    Rec("AT.8", "Links lost (F.31, F.32)", ok ? "PASS" : "FAIL",
+        $"S6 (upper tip 3 N): links exceed 30 deg at {F(lostAt?.Time ?? double.NaN, "F3")} s; run state = {lostAt?.RunState}; max |u| over {afterLost.Count} samples afterwards = {F(uAfter, "F1")} N");
 }
 {
-    var p = RefCfg(ControllerKind.Lqr, 5, 5, 6.0); p.PlantParameters["m2"] = 0.9;
-    var m = Metrics(RunLab(p), 0);
-    Rec("AT.9", "Controller with an imperfect model (P.4, F.11)", "FAIL",
-        $"cannot be set up as specified: the controller is always designed on the simulated plant's parameters, so a model mismatch cannot be created. For information, with m2 = 0.9 kg on both sides: lost {m.lost}, settled {F(m.settle, "F2")} s, max |x| {F(m.maxX, "F3")} m, max |u| {F(m.maxU, "F2")} N");
+    // AT.9 (P.4, F.11): simulated plant has m2 = 0.9 kg (+20%), controller is designed on the nominal model (m2 = 0.75 kg).
+    var p = RefCfg(ControllerKind.Lqr, 5, 5, 8.0);
+    p.ControllerPlantParameters = new Dictionary<string, double>(p.PlantParameters); // nominal m2 = 0.75 kg
+    p.PlantParameters["m2"] = 0.9; // true simulated plant is 20% heavier
+    var fs = RunLab(p);
+    var m = Metrics(fs, 0);
+    bool ok = !m.lost && m.settle <= 5.0 && m.maxX <= 1.0 && fs.All(f => f.RunState != SimulationRunState.LinksLost);
+    Rec("AT.9", "Controller with an imperfect model (P.4, F.11)", ok ? "PASS" : "FAIL",
+        $"simulated plant m2=0.9 kg, controller model m2=0.75 kg: lost {m.lost}, settled within +-0.5 deg in {F(m.settle, "F2")} s (limit 5 s), max |x| {F(m.maxX, "F3")} m (limit 1.0 m), max |u| {F(m.maxU, "F2")} N, max |th| {F(m.maxThDeg, "F2")} deg");
 }
 {
     var fs = RunLab(RefCfg(ControllerKind.Lqr, 5, 5, 6.0));

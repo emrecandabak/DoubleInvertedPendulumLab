@@ -99,52 +99,68 @@ internal static class DpcLinearizer
         bVec[5] = a13 * invDet;
     }
 
-    /// <summary>Solves the discrete Riccati equation for K. When <paramref name="pOut"/> holds at
-    /// least 36 elements, the converged row-major 6x6 Riccati matrix P is copied into it.</summary>
+    /// <summary>Default controller sample time Ts (s), DLS.F.26 / F.30.</summary>
+    public const double DefaultSampleTime = 0.005;
+
+    /// <summary>Solves the discrete Riccati equation for K at ZOH sample time <paramref name="sampleTime"/>.
+    /// When <paramref name="pOut"/> holds at least 36 elements, the converged row-major 6x6 Riccati matrix P is copied into it.</summary>
     public static void SolveLqrGains(
         IReadOnlyDictionary<string, double> plantParameters,
         ReadOnlySpan<double> qDiag,
         double rWeight,
         Span<double> kOut,
-        Span<double> pOut = default)
+        Span<double> pOut = default,
+        double sampleTime = DefaultSampleTime)
     {
         Span<double> a = stackalloc double[36];
         Span<double> b = stackalloc double[6];
         ComputeLinearModel(plantParameters, a, b);
 
-        // Discretize (A, B) with 4th-order Taylor expansion at h = 0.0025 s
-        const double h = 0.0025;
-        Span<double> a2 = stackalloc double[36];
-        Span<double> a3 = stackalloc double[36];
-        Span<double> a4 = stackalloc double[36];
-        Multiply6x6(a, a, a2);
-        Multiply6x6(a2, a, a3);
-        Multiply6x6(a3, a, a4);
-
+        // Exact ZOH discretization of (A, B) at h = Ts via 12-term Taylor series:
+        // Ad = I + sum_{k=1..12} (A*h)^k / k!, Bd = sum_{k=0..11} A^k * B * h^(k+1) / (k+1)!
+        double h = Math.Clamp(sampleTime, 0.001, 0.05);
         Span<double> ad = stackalloc double[36];
-        for (int i = 0; i < 36; i++)
-        {
-            ad[i] = h * a[i]
-                + (0.5 * h * h) * a2[i]
-                + (h * h * h / 6.0) * a3[i]
-                + (h * h * h * h / 24.0) * a4[i];
-        }
-        for (int i = 0; i < 6; i++) ad[i * 6 + i] += 1.0;
-
-        Span<double> ab = stackalloc double[6];
-        Span<double> a2b = stackalloc double[6];
-        Span<double> a3b = stackalloc double[6];
-        Multiply6x1(a, b, ab);
-        Multiply6x1(a2, b, a2b);
-        Multiply6x1(a3, b, a3b);
-
-        Span<double> bd = stackalloc double[6];
+        Span<double> aPow = stackalloc double[36];
+        Span<double> aNext = stackalloc double[36];
+        ad.Clear();
+        aPow.Clear();
         for (int i = 0; i < 6; i++)
         {
-            bd[i] = h * b[i]
-                + (0.5 * h * h) * ab[i]
-                + (h * h * h / 6.0) * a2b[i]
-                + (h * h * h * h / 24.0) * a3b[i];
+            ad[i * 6 + i] = 1.0;
+            aPow[i * 6 + i] = 1.0;
+        }
+
+        Span<double> bd = stackalloc double[6];
+        Span<double> bTerm = stackalloc double[6];
+        Span<double> bNext = stackalloc double[6];
+        for (int i = 0; i < 6; i++)
+        {
+            bTerm[i] = b[i] * h;
+            bd[i] = bTerm[i];
+        }
+
+        for (int k = 1; k <= 12; k++)
+        {
+            Multiply6x6(aPow, a, aNext);
+            double scale = h / k;
+            for (int i = 0; i < 36; i++)
+            {
+                double v = aNext[i] * scale;
+                aPow[i] = v;
+                ad[i] += v;
+            }
+
+            if (k < 12)
+            {
+                Multiply6x1(a, bTerm, bNext);
+                double bScale = h / (k + 1);
+                for (int i = 0; i < 6; i++)
+                {
+                    double v = bNext[i] * bScale;
+                    bTerm[i] = v;
+                    bd[i] += v;
+                }
+            }
         }
 
         double rd = Math.Max(1e-6, rWeight) * h;
@@ -159,7 +175,7 @@ internal static class DpcLinearizer
             p[i * 6 + i] = Math.Max(0.0, qDiag[i]);
 
         kOut.Clear();
-        const int maxIterations = 12000;
+        const int maxIterations = 20000;
         for (int iter = 0; iter < maxIterations; iter++)
         {
             // pb = P * bd
@@ -187,7 +203,7 @@ internal static class DpcLinearizer
             }
             kNew.CopyTo(kOut);
 
-            if (iter > 1000 && maxDiff < 1e-8)
+            if (iter > 200 && maxDiff < 1e-10)
                 break;
 
             // m = P - pb * pb^T / s
@@ -248,8 +264,9 @@ internal static class DpcLinearizer
         dict.TryGetValue(key, out double val) && double.IsFinite(val) ? val : fallback;
 }
 
-public sealed class OpenLoopController : IController
+public sealed class OpenLoopController : IRunSupervisedController
 {
+    public bool EnableLinksLostSupervisor => false;
     public string Name => "None (Open-Loop)";
     public string Description =>
         "No feedback: the controller force is always u = 0. Use it to see the natural dynamics: from a slightly "
@@ -269,7 +286,7 @@ public sealed class OpenLoopController : IController
 /// Full-state Linear Quadratic Regulator (LQR) that linearizes the DIPC plant around the
 /// upright equilibrium and solves the Algebraic Riccati Equation for optimal state-feedback gains.
 /// </summary>
-public sealed class LqrController : IController
+public sealed class LqrController : ISampledController
 {
     private const string QNote = " Every change re-solves the Riccati equation; the new gains K appear in the summary above.";
 
@@ -324,6 +341,23 @@ public sealed class LqrController : IController
     private readonly Dictionary<string, double> _plantParameters = new(DpcLinearizer.DefaultPlantParameters, StringComparer.Ordinal);
     private double _kx, _kTheta1, _kTheta2, _kDx, _kDTheta1, _kDTheta2;
     private double _maxForce = 80.0;
+    private double _sampleTime = DpcLinearizer.DefaultSampleTime;
+
+    public double SampleTime
+    {
+        get => _sampleTime;
+        set
+        {
+            if (!double.IsFinite(value) || value < 0.001 - 1e-12 || value > 0.05 + 1e-12)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            double clamped = Math.Clamp(value, 0.001, 0.05);
+            if (Math.Abs(_sampleTime - clamped) > 1e-12)
+            {
+                _sampleTime = clamped;
+                RecomputeGains();
+            }
+        }
+    }
 
     public string Name => "LQR (Linear Quadratic Regulator)";
     public string Description =>
@@ -433,7 +467,7 @@ public sealed class LqrController : IController
         _maxForce = _parameters["MaxForce"];
 
         Span<double> k = stackalloc double[6];
-        DpcLinearizer.SolveLqrGains(_plantParameters, q, r, k);
+        DpcLinearizer.SolveLqrGains(_plantParameters, q, r, k, sampleTime: _sampleTime);
         _kx = k[0];
         _kTheta1 = k[1];
         _kTheta2 = k[2];
@@ -472,7 +506,7 @@ public sealed class LqrController : IController
 /// Middle loop (Upper Link θ₂ -> Virtual Target Lower Angle θ₁_ref) ->
 /// Inner loop (Lower Link θ₁ -> Cart Force u).
 /// </summary>
-public sealed class CascadePidController : IController
+public sealed class CascadePidController : ISampledController
 {
     private readonly record struct CascadeDecomposition(
         double KpX, double KdX,
@@ -552,6 +586,18 @@ public sealed class CascadePidController : IController
     private double _sign2 = DefaultBaseline.Sign2;
     private double _sign1 = DefaultBaseline.Sign1;
     private double _maxForce = 80.0;
+    private double _sampleTime = DpcLinearizer.DefaultSampleTime;
+
+    public double SampleTime
+    {
+        get => _sampleTime;
+        set
+        {
+            if (!double.IsFinite(value) || value < 0.001 - 1e-12 || value > 0.05 + 1e-12)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            _sampleTime = Math.Clamp(value, 0.001, 0.05);
+        }
+    }
 
     private double _integralX;
     private double _integralTheta2;
@@ -611,7 +657,7 @@ public sealed class CascadePidController : IController
         foreach (var kvp in plantParameters)
             _plantParameters[kvp.Key] = kvp.Value;
 
-        var optimal = ComputeOptimalCascade(_plantParameters);
+        var optimal = ComputeOptimalCascade(_plantParameters, _sampleTime);
         _signX = optimal.SignX;
         _sign2 = optimal.Sign2;
         _sign1 = optimal.Sign1;
@@ -666,7 +712,9 @@ public sealed class CascadePidController : IController
         }
     }
 
-    private static CascadeDecomposition ComputeOptimalCascade(IReadOnlyDictionary<string, double> plantParameters)
+    private static CascadeDecomposition ComputeOptimalCascade(
+        IReadOnlyDictionary<string, double> plantParameters,
+        double sampleTime = DpcLinearizer.DefaultSampleTime)
     {
         // Factor stabilizing state-feedback into exact 3-stage cascaded PID gains:
         // Stage 1 (Outer): theta2_ref = signX * (KpX * ex + KiX * Ix + KdX * edx)
@@ -674,7 +722,7 @@ public sealed class CascadePidController : IController
         // Stage 3 (Inner): u = sign1 * (Kp1 * (theta1 - theta1_ref) + Ki1 * I1 + Kd1 * dtheta1)
         ReadOnlySpan<double> qCascade = [10.0, 50.0, 100.0, 7.0, 5.0, 10.0];
         Span<double> k = stackalloc double[6];
-        DpcLinearizer.SolveLqrGains(plantParameters, qCascade, 1.0, k);
+        DpcLinearizer.SolveLqrGains(plantParameters, qCascade, 1.0, k, sampleTime: sampleTime);
 
         // u = -k0*ex - k1*theta1 - k2*theta2 - k3*edx - k4*dtheta1 - k5*dtheta2
         double c1 = -k[1];

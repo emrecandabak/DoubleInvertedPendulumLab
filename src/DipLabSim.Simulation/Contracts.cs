@@ -85,6 +85,38 @@ public interface IController : IConfigurableComponent, IDisposable
     void Reset();
 }
 
+/// <summary>
+/// Optional interface for controllers whose design depends on the control sample time Ts (DLS.F.26, F.30).
+/// </summary>
+public interface ISampledController : IController
+{
+    double SampleTime { get; set; }
+}
+
+/// <summary>
+/// Optional interface for controllers that specify whether the upright run supervisor
+/// (links-lost cutoff at |theta| > 30 deg, DLS.F.32) applies. Controllers not implementing
+/// this interface default to upright stabilization (supervisor enabled).
+/// </summary>
+public interface IRunSupervisedController : IController
+{
+    bool EnableLinksLostSupervisor { get; }
+}
+
+/// <summary>
+/// Run states of a simulation (DLS.F.31, F.32, F.28).
+/// </summary>
+public enum SimulationRunState
+{
+    Ready = 0,
+    Running = 1,
+    Paused = 2,
+    Completed = 3,
+    Stopped = 4,
+    LinksLost = 5,
+    StoppedOnFault = 6
+}
+
 public readonly record struct SimulationFrame(
     PendulumState State,
     PendulumState Reference,
@@ -92,4 +124,5 @@ public readonly record struct SimulationFrame(
     double DisturbanceForce)
 {
     public DisturbanceTarget DisturbanceTarget { get; init; }
+    public SimulationRunState RunState { get; init; }
 }

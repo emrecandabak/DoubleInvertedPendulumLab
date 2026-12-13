@@ -339,6 +339,7 @@ public class WebPortVerificationTests(ITestOutputHelper output)
         var badEngineParams = new LabParameters
         {
             StepSize = 0.01,
+            SampleTime = 0.01,
             OutputInterval = 0.01,
             FinalTime = 10.0,
             Solver = SolverKind.BackwardEuler,
@@ -462,6 +463,77 @@ public class WebPortVerificationTests(ITestOutputHelper output)
         p.PlantParameters.Remove("m2");
         var noM2 = JsonSerializer.Deserialize<LabParameters>(JsonSerializer.Serialize(p, WebJsonOptions), WebJsonOptions)!;
         Assert.Contains(noM2.Problems(), m => m.Contains("m2"));
+
+        // Format version 99 and non-multiple Ts are rejected (IT.19, IT.10)
+        var v99 = new LabParameters { FormatVersion = 99 };
+        Assert.Contains(v99.Problems(), m => m.Contains("formatVersion"));
+        var badTs = new LabParameters { StepSize = 0.001, SampleTime = 0.0045 };
+        Assert.Contains(badTs.Problems(), m => m.Contains("sample time"));
+    }
+
+    // 17-digit parity between WPF engine and Web LabEngine with model mismatch (AT.9) and LinksLost (AT.8).
+    [Fact]
+    public void DesktopAndWebEnginesMatchDigitForDigitWithModelMismatchAndLinksLost()
+    {
+        // Case 1: Model mismatch (m2 = 0.9 plant, m2 = 0.75 controller) at Ts = 5 ms
+        var wpfPlant = new DipLabSim.Physics.NonlinearEulerLagrangePlant();
+        var nominal = wpfPlant.GetParameterDescriptors().ToDictionary(d => d.Key, d => wpfPlant.GetParameter(d.Key));
+        wpfPlant.SetParameter("m2", 0.9);
+        var wpfLqr = new DipLabSim.Physics.LqrController { SampleTime = 0.005 };
+        using var wpfLoop = new DipLabSim.Engine.SimulationLoop(wpfPlant, new DipLabSim.Physics.Rk4Solver(), wpfLqr);
+        wpfLoop.Configure(wpfPlant, new DipLabSim.Physics.Rk4Solver(), wpfLqr, 0.001, 0.005, nominal);
+        wpfLoop.SetState(new DipLabSim.Core.PendulumState(0, 0, 0.08, -0.05, 0, 0, 0));
+        for (int i = 0; i < 4000; i++) wpfLoop.StepOnce();
+        var wpfEnd = wpfLoop.PausedState;
+
+        var webParams = new LabParameters
+        {
+            StepSize = 0.001,
+            SampleTime = 0.005,
+            FinalTime = 4.0,
+            OutputInterval = 0.01,
+            Controller = ControllerKind.Lqr,
+            InitialTheta1 = 0.08,
+            InitialTheta2 = -0.05
+        };
+        webParams.ControllerPlantParameters = new Dictionary<string, double>(webParams.PlantParameters);
+        webParams.PlantParameters["m2"] = 0.9;
+        var webEnd = new LabEngine(webParams).Run().Last();
+
+        Assert.Equal(wpfEnd.X, webEnd.X);
+        Assert.Equal(wpfEnd.Theta1, webEnd.Theta1);
+        Assert.Equal(wpfEnd.Theta2, webEnd.Theta2);
+        Assert.Equal(wpfEnd.Dx, webEnd.Dx);
+        Assert.Equal(wpfEnd.DTheta1, webEnd.DTheta1);
+        Assert.Equal(wpfEnd.DTheta2, webEnd.DTheta2);
+
+        // Case 2: LinksLost cutoff (AT.8): 3 N upper-tip push at t = 1 s
+        var wpfPlant2 = new DipLabSim.Physics.NonlinearEulerLagrangePlant();
+        var wpfLqr2 = new DipLabSim.Physics.LqrController { SampleTime = 0.005 };
+        using var wpfLoop2 = new DipLabSim.Engine.SimulationLoop(wpfPlant2, new DipLabSim.Physics.Rk4Solver(), wpfLqr2);
+        wpfLoop2.SetState(DipLabSim.Core.PendulumState.Zero);
+        for (int i = 0; i < 3000; i++)
+        {
+            if (i == 1000) wpfLoop2.Push(DipLabSim.Core.DisturbanceTarget.UpperLinkTip, 3.0, 0.1);
+            wpfLoop2.StepOnce();
+        }
+        var wpfLost = wpfLoop2.PausedState;
+        Assert.Equal(DipLabSim.Core.SimulationRunState.LinksLost, wpfLoop2.RunState);
+
+        var webParams2 = new LabParameters { StepSize = 0.001, SampleTime = 0.005, FinalTime = 3.0, OutputInterval = 0.001, Controller = ControllerKind.Lqr, InitialTheta1 = 0, InitialTheta2 = 0 };
+        var webEng2 = new LabEngine(webParams2);
+        bool pushed = false;
+        Frame? webLost = null;
+        foreach (var fr in webEng2.Run())
+        {
+            webLost = fr;
+            if (!pushed && fr.Time >= 1.0 - 1e-9) { webEng2.PushLink(DisturbanceTarget.UpperLinkTip, 3.0, 0.1); pushed = true; }
+        }
+        Assert.Equal(SimulationRunState.LinksLost, webLost!.RunState);
+        Assert.Equal(0.0, webLost.Control);
+        Assert.Equal(wpfLost.X, webLost.X);
+        Assert.Equal(wpfLost.Theta1, webLost.Theta1);
+        Assert.Equal(wpfLost.Theta2, webLost.Theta2);
     }
 
     /// <summary>

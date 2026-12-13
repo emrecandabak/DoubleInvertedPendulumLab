@@ -27,9 +27,20 @@ public static class HelpTexts
         + "with each solver, especially at dt = 5 ms.";
 
     public const string TimeStep =
-        "Physics step size dt. Smaller: more accurate but more computation. Larger: less accurate and, with "
-        + "explicit solvers, possibly unstable. The controller is also evaluated every step, so dt is its sample "
-        + "time as well.";
+        "Physics step size dt [s]. Smaller: more accurate but more computation. Larger: less accurate and, with "
+        + "explicit solvers, possibly unstable. Must divide the controller sample time Ts evenly.";
+
+    public const string SampleTime =
+        "Controller sample time Ts [s] (0.001 to 0.05 s, default 0.005 s = 200 Hz). The controller output is held "
+        + "constant (zero-order hold) between samples, and LQR is discretized at Ts. Must be a whole multiple of dt.";
+
+    public const string SaveLoad =
+        "Save exports the current versioned JSON configuration (formatVersion 1). Load validates and imports a "
+        + "configuration file (compatible with both desktop and web versions).";
+
+    public const string SeparateControllerPlant =
+        "When enabled, the controller is designed using its own separate plant parameter set instead of the "
+        + "simulated plant's parameters, allowing model-mismatch experiments (DLS.F.11, P.4).";
 
     public const string Speed =
         "Playback speed relative to real time. It changes only how fast the motion is shown; the physics uses "

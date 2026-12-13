@@ -3,10 +3,10 @@
 Kaynaklar: ara rapor (`DipLabSim_Interim_Report_son.pdf`, Bölüm 11 ve Ek A), DLS-REQ v1.0, DLS-TST v1.0.
 Bu makinede 13 Aralık 2026'da yeniden çalıştırılanlar:
 
-- `tools/TestHarness`
-- `DipLabSim.Numerics.Tests`: 55/55
-- `DipLabSim.Tests`: 8/8
-- `DipLabSim.WebVerification.Tests`: 3/3
+- `tools/TestHarness`: 0 FAIL (tüm aktif testler PASS / PASS*, 3 kapsam dışı DESCOPED)
+- `DipLabSim.Numerics.Tests`: 71/71
+- `DipLabSim.Tests`: 14/14
+- `DipLabSim.WebVerification.Tests`: 10/10
 
 PDF'te iki katman birbirinden farklı olduğunda (eski "Pass/Partial" ile üstüne basılmış "Fail"), daha katı olan esas alındı.
 Harness PASS, PASS*, FAIL, INFO ve DESCOPED yazar. "Not impl." maddeleri harness'te FAIL görünür.
@@ -51,13 +51,13 @@ Aksiyon türleri:
 | Test | Gereksinim | Neden | Aksiyon |
 |---|---|---|---|
 | IT.9 Ray / aktüatör sınırı ✅ | F.6, F.7 | Kuvvet ±100 N'da kırpılıyor; umax ve xlim parametre değil (Tablo 2'de parametre olarak geçiyorlar) | **H**: umax (referans 80 N, aşağıdaki karara bakın) ve xlim plant/rig parametresi oldu |
-| IT.13 LQR tasarımı | F.30, F.11 | K %4,3 sapıyor: tasarım h = 2,5 ms'de yapılıyor, oysa 5 ms ZOH olmalı | **Ö** (IT.10'a bağlı): tasarım Ts ile yapılır. Tolerans gevşetilmez |
-| IT.16 Kontrolcü hatası (yerleşik/test-double kontrolcü) | F.28, F.31 | Koşu duruyor ama "fault" durumu yok; NaN mesajı kontrolcüyü adlandırmıyor | **H/Ö**: koşu durumu "stopped on a fault" olur; mesajda kontrolcü adı ve neden yer alır |
+| IT.13 LQR tasarımı ✅ | F.30, F.11 | K %4,3 sapıyor: tasarım h = 2,5 ms'de yapılıyor, oysa 5 ms ZOH olmalı | **Ö**: LQR 12 terimli Taylor ZOH ile Ts'de (varsayılan 5 ms) tasarlanıyor; referans K ile sapma %0,00. Kontrolcü tarafı parametre seti eklendi |
+| IT.16 Kontrolcü hatası (yerleşik/test-double kontrolcü) ✅ | F.28, F.31 | Koşu duruyor ama "fault" durumu yok; NaN mesajı kontrolcüyü adlandırmıyor | **H/Ö**: `SimulationRunState.StoppedOnFault` eklendi; hem istisna hem NaN/Inf durumunda mesaj kontrolcü adını, zamanı ve nedeni verir |
 | IT.18 Sayısal hata ✅ | F.18, F.14 | Mesaj bozulan değişkeni söylemiyor | **H**: mesaj zamanı ve değişkenin adını verir |
-| IT.19 Konfigürasyon dosyası | F.34, F.35, I.10 | Format sürümü yok; `version 99` kabul ediliyor; masaüstünde kaydet/yükle yok | **H + Ö**: `formatVersion` eklenir ve kontrol edilir; masaüstüne kaydet/yükle eklenir |
+| IT.19 Konfigürasyon dosyası ✅ | F.34, F.35, I.10 | Format sürümü yok; `version 99` kabul ediliyor; masaüstünde kaydet/yükle yok | **H + Ö**: `formatVersion = 1` eklendi ve doğrulanıyor (`version 99` reddediliyor); masaüstüne web ile uyumlu JSON Kaydet/Yükle eklendi |
 | IT.22 Sınırlı log ✅ | P.9 | 30 dk'lık koşu reddediliyor (en fazla 600 s) | **H**: canlı koşuda süre sınırı kalkar (kullanıcı durdurana kadar sürer). Yalnızca tüm yörüngeyi döndüren toplu hesap çağrısında cevap boyutu için tavan kalır. Test: 30 dk'lık koşuda bellek 5. ve 30. dakikada ölçülür, artış olmamalı |
-| AT.8 Links lost | F.31, F.32 | "links lost" durumu yok; kuvvet sıfırlanmıyor | **Ö**: koşu gözetmeni eklenir (IT.17'yi de kapatır) |
-| AT.9 Hatalı model | P.4, F.11 | Kontrolcü tarafında ayrı parametre seti yok | **Ö**: kontrolcü tarafı parametreler eklenir. m2 = 0,9 kg ile zaten 1,64 s'de oturuyor |
+| AT.8 Links lost ✅ | F.31, F.32 | "links lost" durumu yok; kuvvet sıfırlanmıyor | **Ö**: koşu gözetmeni iki motorda da eklendi; |θ₁| veya |θ₂| > 30° olduğunda `LinksLost` durumuna geçer ve kuvveti 0 N'a çeker (S6: 1,187 s'de lost, sonraki 3813 örnekte max |u| = 0,0 N) |
+| AT.9 Hatalı model ✅ | P.4, F.11 | Kontrolcü tarafında ayrı parametre seti yok | **Ö**: `ControllerPlantParameters` (iki motor + masaüstü + web) eklendi; simüle edilen tesis m2 = 0,9 kg, kontrolcü modeli m2 = 0,75 kg iken 1,74 s'de oturuyor, max |x| = 0,272 m |
 | I.8 (AT.15/AT.16'nın parçası) ✅ | I.8 | HUD sayıları sistemin kültürüyle yazılıyor ("30,49 s") | **H**: InvariantCulture kullanılır |
 | WebVerification canlı 30 s tempo testi ✅ | P.5 | Bulutta fail, burada pass. Mutlak 0,1 s sınırı P.5'in "%1, ≥ 10 s" ifadesinden daha katı | **K**: test, P.5'e uygun olarak geçen sürenin %1'i şeklinde sürüklenme ölçer |
 
@@ -65,8 +65,8 @@ Aksiyon türleri:
 
 | Test | Gereksinim | Aksiyon |
 |---|---|---|
-| IT.10 Örnekleme ve tutma | F.26, F.19, I.6 | **Ö**: Ts 1-50 ms (varsayılan 5 ms), ZOH; Ts adımın tam katı değilse başlatma reddedilir |
-| IT.17 Gözetmen | F.32 | **Ö**: AT.8 ile aynı iş |
+| IT.10 Örnekleme ve tutma ✅ | F.26, F.19, I.6 | **Ö**: Ts 1-50 ms (varsayılan 5 ms), ZOH iki motorda ve arayüzlerde eklendi; 1 s / 1 ms'de tam 200 çağrı; Ts adımın tam katı değilse (örn. 4,5 ms) başlatma reddedilir |
+| IT.17 Gözetmen ✅ | F.32 | **Ö**: AT.8 ile kapandı (açık çevrim ve swing-up etkilenmez) |
 | AT.16 Sinyal dışa aktarma | F.36, I.4, I.11 | **Ö**: CSV dışa aktarma; 1 ms darbe grafikte görünür (min/max seyreltme). Kaynak: küme 1'de iki motora eklenen `RunLog` (şimdilik onu yalnızca testler okuyor) |
 | AT.17 Senaryolar | F.37, F.9, F.17 | **Ö**: JSON senaryo oynatma |
 | DM.5 Kutupların gösterimi | F.10 | **Ö**: kutuplar arayüzde gösterilir (IT.2 zaten hesaplıyor) |
@@ -91,8 +91,8 @@ Testler rapordan çıkarılır; harness'te FAIL yerine DESCOPED yazar.
 |---|---|---|
 | IT.2 / F.10 | Kutuplar doğru, ama arayüzde gösterilmiyor | DM.5 ile kapanır |
 | AT.14 / F.5, I.6 | Masaüstünde alan başına hata mesajı yok | **Ö** |
-| AT.15 / F.34, F.35, I.10 | Yalnızca web'de var, format sürümü yok | IT.19 ile kapanır |
-| AT.18 / F.15, F.31 | Tek adım ilerletme yok; durum kümesi eksik | **Ö**: Step düğmesi ve 7 koşu durumu |
+| AT.15 / F.34, F.35, I.10 ✅ | Yalnızca web'de var, format sürümü yok | IT.19 ile kapandı (masaüstü + web uyumlu JSON, `formatVersion = 1`) |
+| AT.18 / F.15, F.31 ✅ | Tek adım ilerletme yok; durum kümesi eksik | 7 koşu durumu (`SimulationRunState`) ve masaüstünde `⏭ Step` düğmesi eklendi |
 | F.16 Hızlar | 0,25-2× hocanın isteğiyle kaldırıldı | **K**: REQ v1.2'ye değişiklik kaydı; kod numarası korunur |
 | F.29 Set-point | Masaüstünde canlı set-point yok | **Ö** |
 | F.30 Referans LQR | Gömülü; plug-in değil; Ts kullanıcıya açık değil | **K + Ö**: "plug-in" şartı kaldırılır, gömülü LQR kabul edilir. Ts ayarı IT.10 ile gelir |
@@ -135,9 +135,9 @@ Sonuçlar:
 
 1. ✅ Hızlı hatalar: I.8, IT.18, IT.22, tempo testi (K)
 2. ✅ umax / xlim parametreleri: IT.9
-3. Konfigürasyon dosyası sürümü ve masaüstünde kaydet/yükle: IT.19, AT.15
-4. Örnekleme süresi ve ZOH, F.19 kontrolü, kontrolcü tarafı parametreler: IT.10, IT.13, AT.9
-5. Koşu gözetmeni ve durumlar: AT.8, IT.17, IT.16, AT.18 (tek adım)
+3. ✅ Konfigürasyon dosyası sürümü ve masaüstünde kaydet/yükle: IT.19, AT.15
+4. ✅ Örnekleme süresi ve ZOH, F.19 kontrolü, kontrolcü tarafı parametreler: IT.10, IT.13, AT.9
+5. ✅ Koşu gözetmeni ve durumlar: AT.8, IT.17, IT.16, AT.18 (tek adım)
 6. CSV dışa aktarma, kısa darbelerin görünmesi, senaryolar: AT.16, AT.17
 7. Kutup gösterimi, alan mesajları, masaüstünde set-point, ölçümler, sürüm etiketi: DM.5, AT.14, F.29, AT.13, I.9, C.5, Q.3
 8. Yalnızca belge işi (REQ v1.2 / TST v1.1 değişiklik kaydı):

@@ -10,6 +10,7 @@ public sealed record LabHelpCatalog(
     string ControllerOverview,
     string Solver,
     string TimeStep,
+    string SampleTime,
     string FinalTime,
     string OutputInterval,
     string PlayReset,
@@ -39,6 +40,7 @@ public sealed record LabMetadata(
     IReadOnlyList<SelectOption> Controllers,
     IReadOnlyList<SelectOption> DisturbanceTargets,
     IReadOnlyList<double> AvailableSteps,
+    IReadOnlyList<double> AvailableSampleTimes,
     IReadOnlyList<ParameterDescriptor> PlantDescriptors,
     IReadOnlyList<ParameterDescriptor> LqrDescriptors,
     IReadOnlyList<ParameterDescriptor> CascadePidDescriptors,
@@ -83,6 +85,7 @@ public sealed record LabMetadata(
         ];
 
         double[] steps = [0.0001, 0.0005, 0.001, 0.002, 0.005, 0.01];
+        double[] sampleTimes = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05];
 
         string plantIntro =
             "Which set of equations of motion is simulated. Model 1 (Euler–Lagrange, energy method) and Model 2 "
@@ -106,7 +109,9 @@ public sealed record LabMetadata(
                 + "• Backward Euler (implicit, 1st order): very stable, adds slight numerical damping.",
             TimeStep:
                 "Physics step size dt [s]. Smaller: more accurate but more server computation per frame. "
-                + "Must divide OutputInterval evenly.",
+                + "Must divide SampleTime Ts and OutputInterval evenly.",
+            SampleTime:
+                "Controller sample time Ts [s] (0.001 to 0.05 s, default 0.005 s = 200 Hz). The controller output is held constant (ZOH) between samples, and LQR is discretized at Ts. Must be a whole multiple of dt.",
             FinalTime:
                 "Total simulated duration T_final [s] (default 120 s, no upper limit). Leave it empty or 0 to run until you press Stop. The live run paces at 1.0x real-time wall clock.",
             OutputInterval:
@@ -161,6 +166,7 @@ public sealed record LabMetadata(
             controllers,
             targets,
             steps,
+            sampleTimes,
             model1.GetParameterDescriptors(),
             lqr.GetParameterDescriptors(),
             pid.GetParameterDescriptors(),
@@ -231,44 +237,45 @@ public static class LabInspector
         var plantDict = new Dictionary<string, double>(StringComparer.Ordinal);
         foreach (var d in plant.GetParameterDescriptors())
             plantDict[d.Key] = plant.GetParameter(d.Key);
+        var controllerPlantDict = LabEngine.BuildControllerPlantDictionary(parameters, plantDict);
 
         switch (parameters.Controller)
         {
             case ControllerKind.Lqr:
             {
-                using var lqr = new LqrController();
+                using var lqr = new LqrController { SampleTime = parameters.SampleTime };
                 foreach (var d in lqr.GetParameterDescriptors())
                 {
                     if (parameters.LqrParameters.TryGetValue(d.Key, out double v))
                         lqr.SetParameter(d.Key, v);
                 }
-                lqr.AutoCalculateOptimalParameters(plantDict);
+                lqr.AutoCalculateOptimalParameters(controllerPlantDict);
                 foreach (var d in lqr.GetParameterDescriptors())
                     parameters.LqrParameters[d.Key] = lqr.GetParameter(d.Key);
                 break;
             }
             case ControllerKind.CascadePid:
             {
-                using var pid = new CascadePidController();
+                using var pid = new CascadePidController { SampleTime = parameters.SampleTime };
                 foreach (var d in pid.GetParameterDescriptors())
                 {
                     if (parameters.CascadePidParameters.TryGetValue(d.Key, out double v))
                         pid.SetParameter(d.Key, v);
                 }
-                pid.AutoCalculateOptimalParameters(plantDict);
+                pid.AutoCalculateOptimalParameters(controllerPlantDict);
                 foreach (var d in pid.GetParameterDescriptors())
                     parameters.CascadePidParameters[d.Key] = pid.GetParameter(d.Key);
                 break;
             }
             case ControllerKind.SwingUpSupervisor:
             {
-                using var sup = new SwingUpSupervisorController();
+                using var sup = new SwingUpSupervisorController { SampleTime = parameters.SampleTime };
                 foreach (var d in sup.GetParameterDescriptors())
                 {
                     if (parameters.SwingUpParameters.TryGetValue(d.Key, out double v))
                         sup.SetParameter(d.Key, v);
                 }
-                sup.AutoCalculateOptimalParameters(plantDict);
+                sup.AutoCalculateOptimalParameters(controllerPlantDict);
                 foreach (var d in sup.GetParameterDescriptors())
                     parameters.SwingUpParameters[d.Key] = sup.GetParameter(d.Key);
                 break;

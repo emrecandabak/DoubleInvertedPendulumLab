@@ -236,8 +236,141 @@ public class EngineTests
         Assert.Equal(30.0, loop.ForceLimit);
     }
 
-    private sealed class ConstantForceController(double force) : IController
+    // DLS.IT.10 / F.26 / F.19: controller runs at Ts (default 5 ms) with ZOH and rejects non-multiple Ts.
+    [Fact]
+    public void ControllerSamplesAtSampleTimeWithZeroOrderHoldAndRejectsInvalidSampleTime()
     {
+        var plant = new NonlinearEulerLagrangePlant();
+        var counter = new CountingController();
+        using var loop = new SimulationLoop(plant, new Rk4Solver(), counter);
+        Assert.Equal(0.005, loop.SampleTime);
+        loop.SetState(PendulumState.Zero);
+        while (loop.Frames.TryRead(out _)) { }
+
+        for (int i = 0; i < 1000; i++)
+        {
+            loop.StepOnce();
+            Assert.True(loop.Frames.TryRead(out var f));
+            // Held value changes only on sample ticks (0, 5, 10, ...)
+            double expected = (i / 5 + 1) * 0.01;
+            Assert.Equal(expected, f.ControlForceU, 12);
+        }
+        Assert.Equal(200, counter.Calls);
+        Assert.Equal(0.005, counter.LastDt);
+
+        Assert.Throws<ArgumentException>(() => loop.Configure(plant, new Rk4Solver(), counter, 0.001, 0.0045));
+        Assert.Throws<ArgumentOutOfRangeException>(() => loop.Configure(plant, new Rk4Solver(), counter, 0.001, 0.0005));
+        Assert.Throws<ArgumentOutOfRangeException>(() => loop.Configure(plant, new Rk4Solver(), counter, 0.001, 0.06));
+
+        counter.Reset();
+        loop.Configure(plant, new Rk4Solver(), counter, 0.001, 0.01);
+        loop.SetState(PendulumState.Zero);
+        for (int i = 0; i < 1000; i++) loop.StepOnce();
+        Assert.Equal(100, counter.Calls);
+        Assert.Equal(0.01, counter.LastDt);
+    }
+
+    // DLS.IT.13 / AT.9 / F.11: LQR is designed at Ts = 5 ms ZOH and supports a separate controller plant model.
+    [Fact]
+    public void LqrDesignMatches5msZohReferenceAndStabilizesImperfectPlantModel()
+    {
+        var plant = new NonlinearEulerLagrangePlant();
+        var lqr = new LqrController { SampleTime = 0.005 };
+        lqr.SetParameter("Qx", 10); lqr.SetParameter("QTheta1", 100); lqr.SetParameter("QTheta2", 100);
+        lqr.SetParameter("QDx", 1); lqr.SetParameter("QDTheta1", 1); lqr.SetParameter("QDTheta2", 1);
+        lqr.SetParameter("R", 0.1); lqr.SetParameter("MaxForce", 80);
+
+        var nominal = plant.GetParameterDescriptors().ToDictionary(d => d.Key, d => plant.GetParameter(d.Key));
+        lqr.Initialize(nominal);
+        double[] expected = [9.1894, -278.36, 371.96, 15.308, -4.7354, 56.036];
+        var gains = lqr.Gains;
+        for (int i = 0; i < 6; i++)
+            Assert.True(Math.Abs(gains[i] / expected[i] - 1.0) <= 0.005, $"K[{i}]={gains[i]} exp={expected[i]}");
+
+        // Model mismatch (AT.9): true plant has m2 = 0.9 kg, controller designed on nominal m2 = 0.75 kg
+        plant.SetParameter("m2", 0.9);
+        using var loop = new SimulationLoop(plant, new Rk4Solver(), lqr);
+        loop.Configure(plant, new Rk4Solver(), lqr, 0.001, 0.005, nominal);
+        loop.SetState(new PendulumState(0, 0, 5.0 * Math.PI / 180.0, 5.0 * Math.PI / 180.0, 0, 0, 0));
+        for (int i = 0; i < 6000; i++)
+        {
+            loop.StepOnce();
+            Assert.NotEqual(SimulationRunState.LinksLost, loop.RunState);
+        }
+        Assert.InRange(Math.Abs(loop.PausedState.Theta1), 0, 0.5 * Math.PI / 180.0);
+        Assert.InRange(Math.Abs(loop.PausedState.Theta2), 0, 0.5 * Math.PI / 180.0);
+    }
+
+    // DLS.IT.16 / F.28 / F.31: throwing or NaN controller enters StoppedOnFault naming controller, time, and cause.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ControllerFaultEntersStoppedOnFaultWithControllerNameTimeAndCause(bool returnNaN)
+    {
+        var ctrl = new FaultingController(returnNaN);
+        using var loop = new SimulationLoop(new NonlinearEulerLagrangePlant(), new Rk4Solver(), ctrl);
+        loop.SetState(PendulumState.Zero);
+        Exception ex = returnNaN
+            ? Assert.Throws<ArithmeticException>(() => { for (int i = 0; i < 1000; i++) loop.StepOnce(); })
+            : Assert.Throws<InvalidOperationException>(() => { for (int i = 0; i < 1000; i++) loop.StepOnce(); });
+
+        Assert.Equal(SimulationRunState.StoppedOnFault, loop.RunState);
+        Assert.NotNull(loop.Fault);
+        Assert.Contains(ctrl.Name, loop.Fault);
+        Assert.Contains("t = 0.500 s", loop.Fault);
+        Assert.Contains(returnNaN ? "NaN" : "boom", loop.Fault);
+        Assert.Equal(0.5, loop.PausedState.Time, 9);
+        Assert.Throws<InvalidOperationException>(() => loop.StepOnce());
+
+        // Reset restores Ready state
+        loop.SetState(PendulumState.Zero);
+        Assert.Equal(SimulationRunState.Ready, loop.RunState);
+        Assert.Null(loop.Fault);
+    }
+
+    // DLS.IT.17 / AT.8 / F.31 / F.32: run supervisor latches LinksLost at |theta| > 30 deg and cuts cart force to 0.
+    [Fact]
+    public void RunSupervisorLatchesLinksLostAndZeroesCartForce()
+    {
+        var plant = new NonlinearEulerLagrangePlant();
+        var lqr = new LqrController { SampleTime = 0.005 };
+        lqr.SetParameter("Qx", 10); lqr.SetParameter("QTheta1", 100); lqr.SetParameter("QTheta2", 100);
+        lqr.SetParameter("QDx", 1); lqr.SetParameter("QDTheta1", 1); lqr.SetParameter("QDTheta2", 1);
+        lqr.SetParameter("R", 0.1); lqr.SetParameter("MaxForce", 80);
+
+        using var loop = new SimulationLoop(plant, new Rk4Solver(), lqr);
+        loop.SetState(PendulumState.Zero);
+        while (loop.Frames.TryRead(out _)) { }
+
+        double lostTime = -1;
+        double maxUAfterLost = 0;
+        int stepsAfterLost = 0;
+        for (int i = 0; i < 3000; i++)
+        {
+            if (i == 1000) loop.Push(DisturbanceTarget.UpperLinkTip, 3.0, 0.1);
+            loop.StepOnce();
+            Assert.True(loop.Frames.TryRead(out var f));
+            if (lostTime < 0 && f.RunState == SimulationRunState.LinksLost)
+            {
+                lostTime = f.State.Time;
+            }
+            else if (lostTime >= 0)
+            {
+                Assert.Equal(SimulationRunState.LinksLost, f.RunState);
+                maxUAfterLost = Math.Max(maxUAfterLost, Math.Abs(f.ControlForceU));
+                stepsAfterLost++;
+            }
+        }
+
+        Assert.InRange(lostTime, 1.0, 2.0);
+        Assert.True(stepsAfterLost > 500);
+        Assert.Equal(0.0, maxUAfterLost);
+        Assert.Equal(SimulationRunState.LinksLost, loop.RunState);
+    }
+
+    private sealed class ConstantForceController(double force) : IRunSupervisedController
+    {
+        public bool EnableLinksLostSupervisor => false;
         public string Name => "Constant force";
         public string Description => "";
         public IReadOnlyList<ParameterDescriptor> GetParameterDescriptors() => [];
@@ -245,6 +378,41 @@ public class EngineTests
         public void SetParameter(string key, double value) => throw new ArgumentException(key);
         public void Initialize(IReadOnlyDictionary<string, double> plantParameters) { }
         public double ComputeControlInput(in PendulumState state, in PendulumState reference, double dt) => force;
+        public void Reset() { }
+        public void Dispose() { }
+    }
+
+    private sealed class CountingController : IRunSupervisedController
+    {
+        public bool EnableLinksLostSupervisor => false;
+        public int Calls { get; private set; }
+        public double LastDt { get; private set; }
+        public string Name => "Counting double";
+        public string Description => "";
+        public IReadOnlyList<ParameterDescriptor> GetParameterDescriptors() => [];
+        public double GetParameter(string key) => throw new ArgumentException(key);
+        public void SetParameter(string key, double value) => throw new ArgumentException(key);
+        public void Initialize(IReadOnlyDictionary<string, double> plantParameters) { }
+        public double ComputeControlInput(in PendulumState state, in PendulumState reference, double dt)
+        {
+            Calls++;
+            LastDt = dt;
+            return Calls * 0.01;
+        }
+        public void Reset() { Calls = 0; LastDt = 0; }
+        public void Dispose() { }
+    }
+
+    private sealed class FaultingController(bool returnNaN) : IController
+    {
+        public string Name => returnNaN ? "NaN double" : "Throwing double";
+        public string Description => "";
+        public IReadOnlyList<ParameterDescriptor> GetParameterDescriptors() => [];
+        public double GetParameter(string key) => throw new ArgumentException(key);
+        public void SetParameter(string key, double value) => throw new ArgumentException(key);
+        public void Initialize(IReadOnlyDictionary<string, double> plantParameters) { }
+        public double ComputeControlInput(in PendulumState state, in PendulumState reference, double dt)
+            => state.Time >= 0.5 - 1e-9 ? (returnNaN ? double.NaN : throw new InvalidOperationException("boom")) : 0.0;
         public void Reset() { }
         public void Dispose() { }
     }

@@ -17,6 +17,7 @@ import type {
   SolverKind,
 } from './types/lab';
 import { HelpBadge } from './components/params/HelpBadge';
+import { DecimalInput } from './components/params/DecimalInput';
 import { SidebarPanel } from './components/params/SidebarPanel';
 import { PendulumCanvas } from './components/animation/PendulumCanvas';
 import { TelemetryScope } from './components/charts/TelemetryScope';
@@ -150,13 +151,63 @@ export default function App() {
           const minInterval = Math.max(0.01, stepSize);
           const multiples = Math.max(1, Math.round(minInterval / stepSize));
           const outputInterval = Number((multiples * stepSize).toFixed(6));
-          return { ...p, stepSize, outputInterval };
+          const tsTarget = Math.min(0.05, Math.max(0.001, Math.max(p.sampleTime, stepSize)));
+          const tsMultiples = Math.max(1, Math.round(tsTarget / stepSize));
+          const sampleTime = Number(Math.min(0.05, tsMultiples * stepSize).toFixed(6));
+          return { ...p, stepSize, sampleTime, outputInterval };
         },
         `Updated physics step dt = ${stepSize} s`,
       );
     },
     [applyEditedParameters],
   );
+
+  const handleSampleTimeChange = useCallback(
+    (sampleTime: number) => {
+      applyEditedParameters(
+        (p) => ({ ...p, sampleTime }),
+        `Updated controller sample time Ts = ${sampleTime} s`,
+      );
+    },
+    [applyEditedParameters],
+  );
+
+  const handleToggleSeparateControllerPlant = useCallback(
+    (enabled: boolean) => {
+      applyEditedParameters(
+        (p) => ({
+          ...p,
+          controllerPlantParameters: enabled ? { ...p.plantParameters } : null,
+        }),
+        enabled
+          ? 'Enabled separate controller plant model (model mismatch)'
+          : 'Controller now uses simulated plant parameters',
+      );
+    },
+    [applyEditedParameters],
+  );
+
+  const handleUpdateControllerPlantParam = useCallback(
+    (key: string, value: number) => {
+      applyEditedParameters((p) => {
+        const base = p.controllerPlantParameters ?? { ...p.plantParameters };
+        const nextPlant = { ...base, [key]: value };
+        if (key === 'L1' && nextPlant['l1'] > value) nextPlant['l1'] = value;
+        if (key === 'L2' && nextPlant['l2'] > value) nextPlant['l2'] = value;
+        if (key === 'l1' && value > nextPlant['L1']) nextPlant['l1'] = nextPlant['L1'];
+        if (key === 'l2' && value > nextPlant['L2']) nextPlant['l2'] = nextPlant['L2'];
+        return { ...p, controllerPlantParameters: nextPlant };
+      });
+    },
+    [applyEditedParameters],
+  );
+
+  const handleCopyPlantToControllerModel = useCallback(() => {
+    applyEditedParameters(
+      (p) => ({ ...p, controllerPlantParameters: { ...p.plantParameters } }),
+      'Copied simulated plant parameters into controller model',
+    );
+  }, [applyEditedParameters]);
 
   // An empty T_final (or 0) means a live run that goes on until Stop (DLS.P.9).
   const commitFinalTime = (raw: string) => {
@@ -449,22 +500,27 @@ export default function App() {
     metadata.controllers.find((c) => c.value === parameters.controller) ?? metadata.controllers[0];
 
   const activeError = uiError ?? sim.error;
+  const isLinksLost = !isIdlePreview && displayFrame?.runState === 5;
 
-  const badgeConfig = isRunning
-    ? { bg: '#0A3C2A', fg: '#10B981', text: '▶ RUNNING' }
-    : isPaused
-      ? { bg: '#382800', fg: '#FF9E00', text: '⏸ PAUSED' }
-      : sim.status === 'finished'
-        ? { bg: '#0A3C55', fg: '#00D2FF', text: '✓ COMPLETE' }
-        : activeError
-          ? { bg: '#3B1219', fg: '#EF4444', text: '⚠ ERROR' }
-          : { bg: '#382800', fg: '#FF9E00', text: '⏹ IDLE' };
+  const badgeConfig = activeError
+    ? { bg: '#3B1219', fg: '#EF4444', text: '⚠ FAULT' }
+    : isLinksLost
+      ? { bg: '#3B1219', fg: '#EF4444', text: '⚠ LINKS LOST' }
+      : isRunning
+        ? { bg: '#0A3C2A', fg: '#10B981', text: '▶ RUNNING' }
+        : isPaused
+          ? { bg: '#382800', fg: '#FF9E00', text: '⏸ PAUSED' }
+          : sim.status === 'finished'
+            ? { bg: '#0A3C55', fg: '#00D2FF', text: '✓ COMPLETE' }
+            : { bg: '#382800', fg: '#FF9E00', text: '⏹ READY' };
 
   const bottomStatusText = activeError
     ? activeError
-    : sim.status === 'finished'
-      ? `Simulation completed at t = ${shownTime.toFixed(2)} s`
-      : statusNote;
+    : isLinksLost
+      ? 'Links lost (|θ| > 30°) — cart force switched off (u = 0 N). Press Reset to restart.'
+      : sim.status === 'finished'
+        ? `Simulation completed at t = ${shownTime.toFixed(2)} s`
+        : statusNote;
 
   return (
     <div className="h-screen w-screen flex flex-col bg-[#0D0E15] text-[#F1F5F9] overflow-hidden">
@@ -555,6 +611,17 @@ export default function App() {
               ))}
             </select>
             <HelpBadge text={metadata.help.timeStep} />
+          </div>
+
+          <div className="flex items-center">
+            <span className="text-xs text-[#94A3B8] mr-1.5">Ts [s]:</span>
+            <DecimalInput
+              disabled={isConfigLocked}
+              value={parameters.sampleTime}
+              onChange={handleSampleTimeChange}
+              className="w-[68px] px-2 py-1 text-right text-xs font-mono bg-[#202438] text-[#F1F5F9] border border-[#2A2F45] rounded focus:outline-none focus:border-[#00D2FF] disabled:opacity-50"
+            />
+            <HelpBadge text={metadata.help.sampleTime} />
           </div>
 
           <div className="flex items-center">
@@ -665,6 +732,9 @@ export default function App() {
             onUpdateControllerParam={handleUpdateControllerParam}
             onAutoCalculateController={handleAutoCalculateController}
             onResetControllerDefaults={handleResetControllerDefaults}
+            onToggleSeparateControllerPlant={handleToggleSeparateControllerPlant}
+            onUpdateControllerPlantParam={handleUpdateControllerPlantParam}
+            onCopyPlantToControllerModel={handleCopyPlantToControllerModel}
             onUpdateInitialState={handleUpdateInitialState}
             onUpdateReference={handleUpdateReference}
             onSetManualCartForce={handleSetManualCartForce}

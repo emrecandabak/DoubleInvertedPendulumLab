@@ -176,7 +176,7 @@ public class SwingUpSupervisorTests
         double balanceEnteredAt = -1;
         double maxAbsX = 0;
 
-        for (int i = 0; i < 15000; i++)
+        for (int i = 0; i < 20000; i++)
         {
             loop.StepOnce();
             var s = loop.PausedState;
@@ -196,7 +196,7 @@ public class SwingUpSupervisorTests
 
         Assert.True(sawPredictedWindowBeforeBalance, "Lookahead rollout never predicted an upcoming LQR window before Balance.");
         Assert.True(maxPredictedLeadTime > 0.02, $"Expected predictive lead time > 20 ms, got {maxPredictedLeadTime:F3} s.");
-        Assert.InRange(balanceEnteredAt, 0.5, 12.0);
+        Assert.InRange(balanceEnteredAt, 0.5, 13.0);
         Assert.Equal(SupervisorMode.Balance, supervisor.Mode);
         Assert.True(maxAbsX < SimulationLoop.DefaultTrackHalfLength - 1e-3, $"Cart touched rail during swing-up (max |x| = {maxAbsX:F3} m).");
 

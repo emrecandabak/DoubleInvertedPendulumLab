@@ -31,4 +31,5 @@ public sealed record Frame(
     double? PreGateAlpha,                // pre-gate factor alpha (null if not supervisor)
     bool HasPredictedWindow,             // true when lookahead rollout predicts upcoming window
     double? PredictedWindowTime,         // s until window opens, or null when none predicted
-    string GainsSummary);                // live controller gains summary string
+    string GainsSummary,                 // live controller gains summary string
+    SimulationRunState RunState = SimulationRunState.Ready); // DLS.F.31 / F.32 run state

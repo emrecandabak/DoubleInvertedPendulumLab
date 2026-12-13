@@ -237,4 +237,68 @@ public class UiAcceptanceTests
         vm.ManualX = 1.5;
         Assert.Equal(1.0, vm.ManualX);
     });
+
+    // DLS.IT.10 / F.19: sample time Ts must be a whole multiple of dt; invalid combinations refuse to start.
+    [Fact]
+    public void SampleTimeNotMultipleOfStepRefusesToStart() => Sta(() =>
+    {
+        using var vm = new MainViewModel();
+        Assert.Equal(0.005, vm.SelectedSampleTime);
+        vm.SelectedStep = 0.002; // 0.005 is not a multiple of 0.002
+        Assert.Contains("whole multiple", vm.StatusMessage);
+        vm.TogglePlayPauseCommand.Execute(null);
+        Assert.False(vm.IsRunning);
+
+        vm.SelectedSampleTime = 0.01; // 5 x 0.002 -> valid
+        vm.StepOnceCommand.Execute(null);
+        Assert.Equal(0.002, vm.CurrentState.Time, 9);
+        Assert.Equal(SimulationRunState.Paused, vm.RunState);
+    });
+
+    // DLS.AT.9 / F.11: separate controller plant model lets model mismatch be edited without changing simulated plant.
+    [Fact]
+    public void SeparateControllerPlantModelAllowsMismatchWithoutChangingSimulatedPlant() => Sta(() =>
+    {
+        using var vm = new MainViewModel();
+        string nominalSummary = vm.ControllerGainsSummary;
+        vm.UseSeparateControllerPlant = true;
+        var ctrlM2 = vm.ControllerPlantParameterItems.First(p => p.Key == "m2");
+        ctrlM2.Value = 0.9;
+        Assert.Equal(0.75, vm.CurrentPlant.GetParameter("m2"));
+        Assert.NotEqual(nominalSummary, vm.ControllerGainsSummary);
+    });
+
+    // DLS.IT.19 / AT.15 / F.34 / F.35 / I.10: desktop save/load round-trips versioned JSON and refuses bad files.
+    [Fact]
+    public void DesktopConfigurationSaveLoadRoundTripsAndRejectsInvalidFiles() => Sta(() =>
+    {
+        using var vm = new MainViewModel();
+        vm.CurrentPlant.SetParameter("m2", 0.9);
+        vm.UseSeparateControllerPlant = true;
+        vm.ControllerPlantParameterItems.First(p => p.Key == "m2").Value = 0.75;
+        vm.SelectedStep = 0.001;
+        vm.SelectedSampleTime = 0.01;
+        vm.ManualTheta1 = 0.08;
+        string saved = vm.ExportConfigurationJson();
+        Assert.Contains("\"formatVersion\": 1", saved);
+
+        // Mutate state, then restore from JSON
+        vm.CurrentPlant.SetParameter("m2", 0.5);
+        vm.UseSeparateControllerPlant = false;
+        vm.SelectedSampleTime = 0.005;
+        Assert.True(vm.TryImportConfigurationJson(saved, out var problems));
+        Assert.Empty(problems);
+        Assert.Equal(0.9, vm.CurrentPlant.GetParameter("m2"));
+        Assert.True(vm.UseSeparateControllerPlant);
+        Assert.Equal(0.75, vm.ControllerPlantParameterItems.First(p => p.Key == "m2").Value);
+        Assert.Equal(0.01, vm.SelectedSampleTime);
+        Assert.Equal(0.08, vm.ManualTheta1, 9);
+
+        // Bad files are rejected without corrupting current settings
+        Assert.False(vm.TryImportConfigurationJson("{not json", out _));
+        string v99 = saved.Replace("\"formatVersion\": 1", "\"formatVersion\": 99");
+        Assert.False(vm.TryImportConfigurationJson(v99, out var v99Problems));
+        Assert.Contains(v99Problems, p => p.Contains("formatVersion"));
+        Assert.Equal(0.9, vm.CurrentPlant.GetParameter("m2")); // unchanged
+    });
 }

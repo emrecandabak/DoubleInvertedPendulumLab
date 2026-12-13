@@ -10,11 +10,16 @@ namespace DipLabSim.Simulation;
 /// </summary>
 internal sealed class SimulationRun
 {
+    public const double LinksLostAngleLimit = 30.0 * Math.PI / 180.0;
+
     private readonly DoublePendulumPlant _plant;
     private readonly IOdeSolver _solver;
     private readonly IController _controller;
     private readonly bool _isOpenLoop;
     private readonly double _dt;
+    private readonly double _sampleTime;
+    private readonly int _stepsPerControlSample;
+    private readonly bool _supervisorEnabled;
     private readonly long _totalSteps;
     private readonly double _xlim; // track half length x_lim (m), DLS.F.6
     private readonly double _umax; // actuator force limit u_max (N), DLS.F.7
@@ -28,6 +33,11 @@ internal sealed class SimulationRun
     private double _disturbanceForce;
     private double _disturbanceUntil;
     private DisturbanceTarget _disturbanceTarget = DisturbanceTarget.UpperLinkTip;
+
+    private double _heldControllerForce;
+    private bool _linksLost;
+    private SimulationRunState _runState = SimulationRunState.Ready;
+    private string? _fault;
 
     private double _lastAppliedControlU;
     private double _lastControllerForce;
@@ -43,12 +53,29 @@ internal sealed class SimulationRun
         long totalSteps,
         PendulumState initialState,
         double initialReference)
+        : this(plant, solver, controller, isOpenLoop, stepSize, totalSteps, initialState, initialReference, DpcLinearizer.DefaultSampleTime)
+    {
+    }
+
+    public SimulationRun(
+        DoublePendulumPlant plant,
+        IOdeSolver solver,
+        IController controller,
+        bool isOpenLoop,
+        double stepSize,
+        long totalSteps,
+        PendulumState initialState,
+        double initialReference,
+        double sampleTime)
     {
         _plant = plant;
         _solver = solver;
         _controller = controller;
         _isOpenLoop = isOpenLoop;
         _dt = stepSize;
+        _sampleTime = sampleTime;
+        _stepsPerControlSample = Math.Max(1, (int)Math.Round(sampleTime / stepSize));
+        _supervisorEnabled = !isOpenLoop && (controller is not IRunSupervisedController supervised || supervised.EnableLinksLostSupervisor);
         _totalSteps = totalSteps;
         _xlim = plant.TrackHalfLength;
         _umax = plant.ForceLimit;
@@ -57,9 +84,25 @@ internal sealed class SimulationRun
     }
 
     public double StepSize => _dt;
+    public double SampleTime => _sampleTime;
     public double TrackHalfLength => _xlim;
     public double ForceLimit => _umax;
-    public bool Finished => _completedSteps >= _totalSteps;
+    public bool Finished => _completedSteps >= _totalSteps || _runState == SimulationRunState.StoppedOnFault;
+    public SimulationRunState RunState => _runState;
+    public string? Fault => _fault;
+    public bool IsLinksLost => _linksLost;
+
+    public void MarkCompleted()
+    {
+        if (_runState != SimulationRunState.LinksLost && _runState != SimulationRunState.StoppedOnFault)
+            _runState = SimulationRunState.Completed;
+    }
+
+    public void MarkStopped()
+    {
+        if (_runState != SimulationRunState.LinksLost && _runState != SimulationRunState.StoppedOnFault && _runState != SimulationRunState.Completed)
+            _runState = SimulationRunState.Stopped;
+    }
 
     public void SetReference(double value)
     {
@@ -90,22 +133,93 @@ internal sealed class SimulationRun
 
     public void StepOnce()
     {
+        if (_runState == SimulationRunState.StoppedOnFault)
+            throw new InvalidOperationException(_fault ?? "Simulation stopped on a fault.");
+
         double force = _state.Time < _disturbanceUntil - _dt * 1e-6 ? _disturbanceForce : 0.0;
         _plant.DisturbanceTarget = _disturbanceTarget;
         double cartPulse = _state.Time < _cartPulseUntil - _dt * 1e-6 ? _cartPulseForce : 0.0;
-        double controllerForce = _controller.ComputeControlInput(in _state, in _reference, _dt);
         double activeManual = _manualForce + cartPulse;
-        double u = Math.Clamp(controllerForce + activeManual, -_umax, _umax);
 
-        var next = _solver.Step(_plant, _state, u, force, _dt);
+        if (_supervisorEnabled && !_linksLost && ExceedsLinksLostLimit(in _state))
+        {
+            _linksLost = true;
+            _runState = SimulationRunState.LinksLost;
+        }
+
+        double controllerForce;
+        double u;
+        if (_linksLost)
+        {
+            _heldControllerForce = 0.0;
+            controllerForce = 0.0;
+            u = 0.0;
+        }
+        else
+        {
+            if (_isOpenLoop)
+            {
+                _heldControllerForce = 0.0;
+            }
+            else if (_completedSteps % _stepsPerControlSample == 0)
+            {
+                double sampledForce;
+                try
+                {
+                    sampledForce = _controller.ComputeControlInput(in _state, in _reference, _sampleTime);
+                }
+                catch (Exception ex)
+                {
+                    string msg = FormatControllerFault(_controller.Name, _state.Time, $"{ex.GetType().Name}: {ex.Message}");
+                    RecordFault(msg);
+                    throw new InvalidOperationException(msg, ex);
+                }
+
+                if (!double.IsFinite(sampledForce))
+                {
+                    string cause = double.IsNaN(sampledForce) ? "returned not a number (NaN)" : "returned infinity";
+                    string msg = FormatControllerFault(_controller.Name, _state.Time, cause);
+                    RecordFault(msg);
+                    throw new ArithmeticException(msg);
+                }
+                _heldControllerForce = sampledForce;
+            }
+            controllerForce = _heldControllerForce;
+            u = Math.Clamp(controllerForce + activeManual, -_umax, _umax);
+        }
+
+        PendulumState next;
+        try
+        {
+            next = _solver.Step(_plant, _state, u, force, _dt);
+        }
+        catch (Exception ex)
+        {
+            RecordFault(ex.Message);
+            throw;
+        }
+
         string? numericalFault = DescribeNumericalFault(in next, _state.Time + _dt);
         if (numericalFault is not null)
+        {
+            RecordFault(numericalFault);
             throw new ArithmeticException(numericalFault);
+        }
 
         if (next.X >= _xlim)
             next = next with { X = _xlim, Dx = next.Dx > 0 ? 0.0 : next.Dx };
         else if (next.X <= -_xlim)
             next = next with { X = -_xlim, Dx = next.Dx < 0 ? 0.0 : next.Dx };
+
+        if (_supervisorEnabled && !_linksLost && ExceedsLinksLostLimit(in next))
+        {
+            _linksLost = true;
+            _runState = SimulationRunState.LinksLost;
+        }
+        else if (!_linksLost)
+        {
+            _runState = SimulationRunState.Running;
+        }
 
         _state = next;
         _lastAppliedControlU = u;
@@ -114,6 +228,18 @@ internal sealed class SimulationRun
         _lastActiveDisturbance = force;
         _completedSteps++;
     }
+
+    private void RecordFault(string message)
+    {
+        _fault = message;
+        _runState = SimulationRunState.StoppedOnFault;
+    }
+
+    private static bool ExceedsLinksLostLimit(in PendulumState s) =>
+        Math.Abs(s.Theta1) > LinksLostAngleLimit || Math.Abs(s.Theta2) > LinksLostAngleLimit;
+
+    internal static string FormatControllerFault(string controllerName, double time, string cause) =>
+        string.Create(CultureInfo.InvariantCulture, $"Controller fault ({controllerName}) at t = {time:0.000######} s: {cause}");
 
     public Frame Snapshot() => CreateFrame(
         in _state,
@@ -124,7 +250,8 @@ internal sealed class SimulationRun
         _lastActiveDisturbance,
         _disturbanceTarget,
         _plant,
-        _controller);
+        _controller,
+        _runState);
 
     internal static Frame CreateFrame(
         in PendulumState s,
@@ -135,7 +262,8 @@ internal sealed class SimulationRun
         double disturbanceForce,
         DisturbanceTarget disturbanceTarget,
         DoublePendulumPlant plant,
-        IController controller)
+        IController controller,
+        SimulationRunState runState = SimulationRunState.Ready)
     {
         double l1 = plant.GetParameter("L1");
         double l2 = plant.GetParameter("L2");
@@ -197,7 +325,8 @@ internal sealed class SimulationRun
             PreGateAlpha: preGateAlpha,
             HasPredictedWindow: hasPredWin,
             PredictedWindowTime: predWinTime,
-            GainsSummary: gainsSummary);
+            GainsSummary: gainsSummary,
+            RunState: runState);
     }
 
     /// <summary>
@@ -267,6 +396,15 @@ public sealed class LabEngine
     /// <summary>Actuator force limit u_max (N) of this run.</summary>
     public double ForceLimit => _simulation.ForceLimit;
 
+    /// <summary>Controller sample time Ts (s) of this run.</summary>
+    public double SampleTime => _simulation.SampleTime;
+
+    /// <summary>Current run state (DLS.F.31, F.32, F.28).</summary>
+    public SimulationRunState RunState => _simulation.RunState;
+
+    /// <summary>Fault message if the run stopped on a fault; otherwise null.</summary>
+    public string? Fault => _simulation.Fault;
+
     /// <summary>True when the run has no final time and goes on until it is stopped.</summary>
     public bool RunsUntilStopped => _parameters.FinalTime == 0;
 
@@ -299,8 +437,13 @@ public sealed class LabEngine
             for (int k = 0; k < stepsPerFrame && !_simulation.Finished; k++)
                 _simulation.StepOnce();
 
+            if (_simulation.Finished)
+                _simulation.MarkCompleted();
+
             yield return Logged(Snapshot());
         }
+        if (cancel.IsCancellationRequested)
+            _simulation.MarkStopped();
     }
 
     private Frame Logged(Frame f)
@@ -343,14 +486,16 @@ public sealed class LabEngine
         foreach (var d in plant.GetParameterDescriptors())
             plantDict[d.Key] = plant.GetParameter(d.Key);
 
+        var controllerPlantDict = BuildControllerPlantDictionary(parameters, plantDict);
+
         IController controller;
         bool isOpenLoop = false;
         switch (parameters.Controller)
         {
             case ControllerKind.CascadePid:
             {
-                var pid = new CascadePidController();
-                pid.Initialize(plantDict);
+                var pid = new CascadePidController { SampleTime = parameters.SampleTime };
+                pid.Initialize(controllerPlantDict);
                 foreach (var d in pid.GetParameterDescriptors())
                 {
                     if (parameters.CascadePidParameters.TryGetValue(d.Key, out double v))
@@ -362,8 +507,8 @@ public sealed class LabEngine
             }
             case ControllerKind.SwingUpSupervisor:
             {
-                var sup = new SwingUpSupervisorController();
-                sup.Initialize(plantDict);
+                var sup = new SwingUpSupervisorController { SampleTime = parameters.SampleTime };
+                sup.Initialize(controllerPlantDict);
                 foreach (var d in sup.GetParameterDescriptors())
                 {
                     if (parameters.SwingUpParameters.TryGetValue(d.Key, out double v))
@@ -376,7 +521,7 @@ public sealed class LabEngine
             case ControllerKind.OpenLoop:
             {
                 var open = new OpenLoopController();
-                open.Initialize(plantDict);
+                open.Initialize(controllerPlantDict);
                 open.Reset();
                 controller = open;
                 isOpenLoop = true;
@@ -384,13 +529,13 @@ public sealed class LabEngine
             }
             default:
             {
-                var lqr = new LqrController();
+                var lqr = new LqrController { SampleTime = parameters.SampleTime };
                 foreach (var d in lqr.GetParameterDescriptors())
                 {
                     if (parameters.LqrParameters.TryGetValue(d.Key, out double v))
                         lqr.SetParameter(d.Key, Math.Clamp(v, d.MinValue, d.MaxValue));
                 }
-                lqr.Initialize(plantDict);
+                lqr.Initialize(controllerPlantDict);
                 lqr.Reset();
                 controller = lqr;
                 break;
@@ -398,6 +543,23 @@ public sealed class LabEngine
         }
 
         return (plant, solver, controller, isOpenLoop);
+    }
+
+    internal static Dictionary<string, double> BuildControllerPlantDictionary(
+        LabParameters parameters,
+        Dictionary<string, double> simulatedPlantDict)
+    {
+        if (parameters.ControllerPlantParameters is null)
+            return simulatedPlantDict;
+
+        var dict = new Dictionary<string, double>(simulatedPlantDict, StringComparer.Ordinal);
+        foreach (var kvp in parameters.ControllerPlantParameters)
+            dict[kvp.Key] = kvp.Value;
+        if (dict.TryGetValue("L1", out double l1) && dict.TryGetValue("l1", out double r1))
+            dict["l1"] = Math.Min(r1, l1);
+        if (dict.TryGetValue("L2", out double l2) && dict.TryGetValue("l2", out double r2))
+            dict["l2"] = Math.Min(r2, l2);
+        return dict;
     }
 
     private static SimulationRun BuildRun(LabParameters parameters)
@@ -427,7 +589,8 @@ public sealed class LabEngine
             parameters.StepSize,
             totalSteps,
             initialState,
-            parameters.Reference);
+            parameters.Reference,
+            parameters.SampleTime);
     }
 
     private void ApplyReference(double value) => _simulation.SetReference(value);

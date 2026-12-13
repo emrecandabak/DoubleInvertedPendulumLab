@@ -19,8 +19,9 @@ namespace DipLabSim.Physics;
 /// All buffers are allocated in <see cref="Initialize"/>; <see cref="ComputeControlInput"/> does not
 /// allocate. The swing-up stage is any <see cref="IController"/>; the supervisor owns and disposes it.
 /// </summary>
-public sealed class SwingUpSupervisorController : IController
+public sealed class SwingUpSupervisorController : ISampledController, IRunSupervisedController
 {
+    public bool EnableLinksLostSupervisor => false;
     private const string Category = "Swing-Up Supervisor";
 
     // β's range starts above α's, so the exit level is always above the entry level (hysteresis).
@@ -176,6 +177,18 @@ public sealed class SwingUpSupervisorController : IController
     public int LookaheadRolloutCount => Volatile.Read(ref _lookaheadRolloutCount);
     public LqrController BalanceController => _lqr;
     public IController SwingUpController => _swingUp;
+
+    public double SampleTime
+    {
+        get => _lqr.SampleTime;
+        set
+        {
+            double before = _lqr.SampleTime;
+            _lqr.SampleTime = value;
+            if (Math.Abs(_lqr.SampleTime - before) > 1e-12 && _p is not null)
+                RecomputeLyapunovFunction();
+        }
+    }
 
     /// <summary>Concise live status text describing the supervisor's predictive LQR switch state.</summary>
     public string SwitchStatusSummary
@@ -597,7 +610,7 @@ public sealed class SwingUpSupervisorController : IController
             _lqr.GetParameter("QDTheta1"),
             _lqr.GetParameter("QDTheta2")
         ];
-        DpcLinearizer.SolveLqrGains(_plantParameters, q, _lqr.GetParameter("R"), _k, _p);
+        DpcLinearizer.SolveLqrGains(_plantParameters, q, _lqr.GetParameter("R"), _k, _p, _lqr.SampleTime);
         RecomputeSaturationLevel();
     }
 

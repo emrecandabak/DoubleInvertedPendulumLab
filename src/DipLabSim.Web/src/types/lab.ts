@@ -8,6 +8,7 @@ export type SolverKind = 0 | 1 | 2 | 3;
 export type ControllerKind = 0 | 1 | 2 | 3;
 export type DisturbanceTarget = 0 | 1;
 export type SupervisorMode = 0 | 1 | 2;
+export type SimulationRunState = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 export interface ParameterDescriptor {
   key: string;
@@ -33,6 +34,7 @@ export interface LabHelpCatalog {
   controllerOverview: string;
   solver: string;
   timeStep: string;
+  sampleTime: string;
   finalTime: string;
   outputInterval: string;
   playReset: string;
@@ -63,6 +65,7 @@ export interface LabMetadata {
   controllers: SelectOption[];
   disturbanceTargets: SelectOption[];
   availableSteps: number[];
+  availableSampleTimes: number[];
   plantDescriptors: ParameterDescriptor[];
   lqrDescriptors: ParameterDescriptor[];
   cascadePidDescriptors: ParameterDescriptor[];
@@ -71,7 +74,9 @@ export interface LabMetadata {
 }
 
 export interface LabParameters {
+  formatVersion: number;
   stepSize: number;
+  sampleTime: number;
   finalTime: number;
   outputInterval: number;
   reference: number;
@@ -82,6 +87,7 @@ export interface LabParameters {
   initialTheta1: number;
   initialTheta2: number;
   plantParameters: Record<string, number>;
+  controllerPlantParameters: Record<string, number> | null;
   lqrParameters: Record<string, number>;
   cascadePidParameters: Record<string, number>;
   swingUpParameters: Record<string, number>;
@@ -114,6 +120,7 @@ export interface Frame {
   hasPredictedWindow: boolean;
   predictedWindowTime: number | null;
   gainsSummary: string;
+  runState: SimulationRunState;
 }
 
 export interface AutoCalculateResponse {
