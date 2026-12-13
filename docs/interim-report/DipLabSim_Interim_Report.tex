@@ -6,6 +6,7 @@
 \usepackage[a4paper,margin=2.5cm,headheight=14pt]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs,longtable,array,tabularx}
+\usepackage[table]{xcolor}
 \usepackage{graphicx}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,calc}
@@ -14,6 +15,21 @@
 \usepackage{fancyhdr}
 \usepackage{caption}
 \usepackage[hidelinks]{hyperref}
+
+\definecolor{passgreen}{RGB}{27,127,58}
+\definecolor{descgray}{RGB}{90,100,112}
+\definecolor{link1blue}{RGB}{43,140,190}
+\definecolor{link2orange}{RGB}{240,90,40}
+\definecolor{forcepink}{RGB}{217,83,102}
+\definecolor{boxblue}{RGB}{232,241,250}
+\definecolor{boxcream}{RGB}{253,242,230}
+\definecolor{boxgreen}{RGB}{232,246,236}
+\definecolor{boxgray}{RGB}{242,242,242}
+\definecolor{codebg}{RGB}{247,247,247}
+\definecolor{codekw}{RGB}{0,68,170}
+\definecolor{codecmt}{RGB}{46,125,50}
+\definecolor{streamviolet}{RGB}{91,94,166}
+\definecolor{sigblue}{RGB}{60,120,168}
 
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0.5em}
@@ -35,9 +51,11 @@
 \lstset{
   language=CSharp,
   basicstyle=\ttfamily\footnotesize,
-  keywordstyle=\bfseries,
-  commentstyle=\itshape,
+  backgroundcolor=\color{codebg},
+  keywordstyle=\color{codekw}\bfseries,
+  commentstyle=\color{codecmt}\itshape,
   frame=single,
+  rulecolor=\color{gray!45},
   columns=fullflexible,
   keepspaces=true,
   breaklines=true,
@@ -47,9 +65,9 @@
   belowskip=0.5em
 }
 
-\newcommand{\Pass}{\textbf{Pass}}
-\newcommand{\Impl}{\textbf{Impl.}}
-\newcommand{\Descoped}{\textit{Descoped}}
+\newcommand{\Pass}{\textcolor{passgreen}{\textbf{Pass}}}
+\newcommand{\Impl}{\textcolor{passgreen}{\textbf{Impl.}}}
+\newcommand{\Descoped}{\textcolor{descgray}{Descoped}}
 
 \begin{document}
 
@@ -100,30 +118,30 @@ The setup (Figure~\ref{fig:setup}) is a cart of mass $M$ on a horizontal track, 
 \begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[scale=0.95,>=Latex,line cap=round,line join=round]
-  \draw[thick] (-3.2,0) -- (3.6,0);
-  \draw[thick] (-3.2,-0.12) -- (-3.2,0.22) (3.6,-0.12) -- (3.6,0.22);
-  \node[below,font=\small] at (-3.2,-0.14) {$-x_{\lim}$};
-  \node[below,font=\small] at (3.6,-0.14) {$+x_{\lim}$};
-  \draw[dashed] (0,0.6) -- (0,3.8);
-  \draw[very thick,rounded corners=2pt,fill=white] (-0.7,0.18) rectangle (0.7,0.72);
-  \draw[thick,fill=white] (-0.42,0.12) circle (0.11) (0.42,0.12) circle (0.11);
+  \draw[gray!70,thick] (-3.2,0) -- (3.6,0);
+  \draw[gray!70,thick] (-3.2,-0.12) -- (-3.2,0.22) (3.6,-0.12) -- (3.6,0.22);
+  \node[below,font=\small,gray] at (-3.2,-0.14) {$-x_{\lim}$};
+  \node[below,font=\small,gray] at (3.6,-0.14) {$+x_{\lim}$};
+  \draw[gray!55,dashed] (0,0.6) -- (0,3.8);
+  \draw[thick,rounded corners=2pt,fill=boxgray,draw=gray!75!black] (-0.7,0.18) rectangle (0.7,0.72);
+  \draw[thick,fill=white,draw=gray!75!black] (-0.42,0.12) circle (0.11) (0.42,0.12) circle (0.11);
   \node[font=\small] at (0,0.45) {$M$};
   \coordinate (O) at (0,0.72);
   \coordinate (J) at (0.85,2.45);
   \coordinate (T) at (0.25,4.15);
-  \draw[line width=3.5pt] (O)--(J);
-  \draw[line width=3.5pt,black!65] (J)--(T);
+  \draw[line width=3.8pt,color=link1blue] (O)--(J);
+  \draw[line width=3.8pt,color=link2orange] (J)--(T);
   \fill[white,draw=black,thick] (O) circle (0.075) (J) circle (0.075);
-  \fill[black!65] (T) circle (0.075);
-  \draw[densely dashed] (J) -- ++(0,1.75);
+  \fill[link2orange] (T) circle (0.075);
+  \draw[densely dashed,gray!55] (J) -- ++(0,1.75);
   \draw[->,thick] (0,1.5) arc[start angle=90,end angle=63.8,radius=0.78];
   \node[font=\footnotesize] at (0.28,1.72) {$\theta_1$};
   \draw[->,thick] (0.85,3.25) arc[start angle=90,end angle=109.4,radius=0.8];
   \node[font=\footnotesize] at (0.64,3.45) {$\theta_2$};
   \node[right,font=\small] at (0.62,1.65) {$m_1, J_1, L_1$};
   \node[left,font=\small] at (0.45,3.35) {$m_2, J_2, L_2$};
-  \draw[->,very thick] (-1.6,0.45) -- (-0.8,0.45) node[midway,above] {$u$};
-  \draw[->,very thick] (-0.65,4.15) -- (0.15,4.15) node[midway,above] {$F$};
+  \draw[->,very thick,black] (-1.6,0.45) -- (-0.8,0.45) node[midway,above] {$u$};
+  \draw[->,very thick,forcepink] (-0.65,4.15) -- (0.15,4.15) node[midway,above,text=forcepink] {$F$};
   \draw[->,thick] (1.4,-0.32) -- (2.3,-0.32) node[right,font=\small] {$+x$};
 \end{tikzpicture}
 \caption{The simulated system. Both angles are absolute, measured from the upward vertical and positive towards $+x$; $l_1, l_2$ are the distances from each joint to the centre of mass (COM) of its link.}
@@ -352,18 +370,18 @@ Tests & xUnit (74 Numerics + 20 WPF STA + 11 WebVerification) and \texttt{tools/
 \begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[font=\small,
-  box/.style={draw,rounded corners=2pt,align=center,minimum width=3.5cm,minimum height=1.15cm,fill=white},
+  box/.style={draw=black!65,rounded corners=3pt,align=center,minimum width=3.5cm,minimum height=1.15cm,fill=boxblue},
   arr/.style={-{Stealth[length=2.2mm]},thick}]
   \node[box] (ui) at (0,2.5) {\textbf{DipLabSim.UI}\\WPF, MVVM\\composition root};
-  \node[box] (phy) at (-3.1,0.5) {\textbf{DipLabSim.Physics}\\2 models, 4 solvers,\\LQR, PID, supervisor};
-  \node[box] (eng) at (3.1,0.5) {\textbf{DipLabSim.Engine}\\background fixed-step\\loop, ZOH $T_s$, RunLog};
-  \node[box] (core) at (0,-1.5) {\textbf{DipLabSim.Core}\\contracts, scenarios,\\no dependencies};
+  \node[box,fill=boxcream] (phy) at (-3.1,0.5) {\textbf{DipLabSim.Physics}\\2 models, 4 solvers,\\LQR, PID, supervisor};
+  \node[box,fill=boxcream] (eng) at (3.1,0.5) {\textbf{DipLabSim.Engine}\\background fixed-step\\loop, ZOH $T_s$, RunLog};
+  \node[box,fill=boxgray] (core) at (0,-1.5) {\textbf{DipLabSim.Core}\\contracts, scenarios,\\no dependencies};
   \draw[arr] (ui) -- (phy);
   \draw[arr] (ui) -- (eng);
   \draw[arr] (ui) -- (core);
   \draw[arr] (phy) -- (core);
   \draw[arr] (eng) -- (core);
-  \draw[arr,dashed] (eng.north east) to[bend right=25] node[right,font=\footnotesize,align=left]{latest\\\texttt{SimulationFrame}} (ui.east);
+  \draw[arr,dashed,streamviolet] (eng.north east) to[bend right=25] node[right,font=\footnotesize,align=left,text=streamviolet]{latest\\\texttt{SimulationFrame}} (ui.east);
 \end{tikzpicture}
 \caption{Project references of the desktop application. Arrows are compile-time references; the dashed arrow is the run-time data flow. Only the WPF project references the others [REQ, DLS.Q.1].}
 \label{fig:desktop_arch}
@@ -377,13 +395,13 @@ Tests & xUnit (74 Numerics + 20 WPF STA + 11 WebVerification) and \texttt{tools/
 \begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[font=\small,
-  box/.style={draw,rounded corners=2pt,align=center,minimum width=4.0cm,minimum height=1.55cm,fill=white},
+  box/.style={draw=black!65,rounded corners=3pt,align=center,minimum width=4.0cm,minimum height=1.55cm},
   arr/.style={-{Stealth[length=2.2mm]},thick}]
-  \node[box] (web) at (0,0) {\textbf{Browser}\\\textbf{DipLabSim.Web}\\React + TypeScript\\SVG rig, Plotly scopes\\4-tab side panel};
-  \node[box] (api) at (7.6,0) {\textbf{Server}\\\textbf{DipLabSim.Api}\\ASP.NET Core\\REST + CSV + SignalR\\one \texttt{RunSession}/client};
-  \node[box,minimum height=1.15cm] (sim) at (7.6,-2.6) {\textbf{DipLabSim.Simulation}\\\texttt{LabEngine}: same models,\\solvers, ZOH controllers, \texttt{RunLog}};
+  \node[box,fill=boxblue] (web) at (0,0) {\textbf{Browser}\\\textbf{DipLabSim.Web}\\React + TypeScript\\SVG rig, Plotly scopes\\4-tab side panel};
+  \node[box,fill=boxcream] (api) at (7.6,0) {\textbf{Server}\\\textbf{DipLabSim.Api}\\ASP.NET Core\\REST + CSV + SignalR\\one \texttt{RunSession}/client};
+  \node[box,fill=boxgray,minimum height=1.15cm] (sim) at (7.6,-2.6) {\textbf{DipLabSim.Simulation}\\\texttt{LabEngine}: same models,\\solvers, ZOH controllers, \texttt{RunLog}};
   \draw[arr] (web.15) -- node[above,font=\scriptsize,align=center]{HTTP (REST): defaults, metadata,\\preview, auto-calculate, run, export-csv} (api.165);
-  \draw[arr,<->] (web.345) -- node[below,font=\scriptsize,align=center]{SignalR (WebSocket): commands, ExportCsv $\to$\\$\leftarrow$ \texttt{FrameBatch}, about 14.3/s} (api.195);
+  \draw[arr,<->,sigblue] (web.345) -- node[below,font=\scriptsize,align=center,text=sigblue]{SignalR (WebSocket): commands, ExportCsv $\to$\\$\leftarrow$ \texttt{FrameBatch}, about 14.3/s} (api.195);
   \draw[arr] (api) -- (sim);
 \end{tikzpicture}
 \caption{Web laboratory. The browser only draws and sends commands; all physics, validation, scenario playback and CSV generation run in C\# on the server.}
@@ -484,10 +502,10 @@ Default gains are factored algebraically from a discrete LQR design ($Q=\mathrm{
 \begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[font=\footnotesize,>=Stealth,
-  m/.style={draw,rounded corners=2pt,minimum width=3.1cm,minimum height=1.0cm,align=center,thick,fill=white}]
-  \node[m] (s) at (0,0) {\textbf{SwingUp}\\energy shaping + PFL\\look-ahead rollout};
-  \node[m] (c) at (5.3,0) {\textbf{Capture}\\$1.5\,\text{s}$ shadow simulation\\of the saturated LQR};
-  \node[m] (b) at (10.6,0) {\textbf{Balance}\\unchanged LQR};
+  m/.style={draw=black!65,rounded corners=3pt,minimum width=3.1cm,minimum height=1.0cm,align=center,thick}]
+  \node[m,fill=boxcream] (s) at (0,0) {\textbf{SwingUp}\\energy shaping + PFL\\look-ahead rollout};
+  \node[m,fill=boxblue] (c) at (5.3,0) {\textbf{Capture}\\$1.5\,\text{s}$ shadow simulation\\of the saturated LQR};
+  \node[m,fill=boxgreen] (b) at (10.6,0) {\textbf{Balance}\\unchanged LQR};
   \draw[->,thick] (s) -- node[above,align=center]{$V<\alpha c_{\text{sat}}$ or\\window predicted} (c);
   \draw[->,thick] (c) -- node[above]{test passes} (b);
   \draw[->,thick] (c.south) to[bend left=22] node[below]{test fails} (s.south);
